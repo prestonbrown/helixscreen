@@ -56,7 +56,7 @@ class AmsEnvironmentOverlay : public OverlayBase {
   public:
     ~AmsEnvironmentOverlay() override;
 
-    // === OverlayBase Interface ===
+    // OverlayBase Interface
 
     void init_subjects() override;
     void register_callbacks() override;
@@ -90,7 +90,7 @@ class AmsEnvironmentOverlay : public OverlayBase {
         return "AMS Environment";
     }
 
-    // === Public API ===
+    // Public API
 
     /**
      * @brief Show the overlay over a set of zones.
@@ -139,7 +139,7 @@ class AmsEnvironmentOverlay : public OverlayBase {
   private:
     friend struct AmsEnvironmentOverlayTestAccess;
 
-    // === Internal Methods ===
+    // Internal Methods
 
     /// Update all subjects from backend state
     void update_from_backend();
@@ -253,7 +253,7 @@ class AmsEnvironmentOverlay : public OverlayBase {
     /// backend must refuse rather than guess which box to act on.
     [[nodiscard]] int acting_unit_index() const;
 
-    // === State ===
+    // State
 
     /// Alias for overlay_root_ to match existing pattern
     helix::ui::WidgetRef& overlay_ = overlay_root_;
@@ -296,7 +296,7 @@ class AmsEnvironmentOverlay : public OverlayBase {
     /// The breathing glow behind the unit's picture while it dries.
     DryerHalo dryer_halo_;
 
-    // === Subjects (managed by SubjectManager) ===
+    // Subjects (managed by SubjectManager)
 
     SubjectManager subjects_;
 

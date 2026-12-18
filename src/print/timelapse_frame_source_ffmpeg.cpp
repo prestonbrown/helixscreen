@@ -81,7 +81,7 @@ Child spawn_reader(const std::vector<std::string>& args) {
 
 } // namespace
 
-// --- The backend ---
+// The backend
 
 bool player_backend_available() {
     return ffmpeg_on_path();
@@ -148,7 +148,7 @@ std::optional<VideoInfo> probe_stream(StreamedVideo& video, const std::atomic<bo
     return probe_video(url, cancel);
 }
 
-// --- FfmpegFrameSource ---
+// FfmpegFrameSource
 
 FfmpegFrameSource::FfmpegFrameSource(std::string path, ArgvFn argv)
     : path_(std::move(path)), argv_(std::move(argv)) {}

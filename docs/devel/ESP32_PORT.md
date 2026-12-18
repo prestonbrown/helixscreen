@@ -68,6 +68,12 @@ cut, it removes:
 |---|---|---|
 | `HELIX_HAS_CONSOLE=0` | The G-code console, its settings overlay and the home Console widget | The Advanced page's G-code Console row hides on `platform_console_supported` (0 on the firmware), and the widget is not in the home catalog |
 | `HELIX_HAS_SNAKE_GAME=0` | The Snake easter egg | Seven taps on the About page's printer name do nothing |
+| `HELIX_HAS_TOOL_MAP_EDITOR=0` | The Tool Map editor, its draft model and the backends' batch apply (`apply_tool_map()`, `tool_map_defaults()`, the batch hooks) | The AMS device operations Tool Map row stays hidden |
+| `HELIX_HAS_AMS_STATISTICS=0` | The filament Statistics screen, its service counters, over-limit pill and toast, and the Happy Hare / AFC statistics readers (#1918) | The Statistics row in AMS device operations stays hidden |
+| `HELIX_HAS_PATH_SENSORS=0` | Path sensors as ground truth (#1918): the backends' `IPathSensors`, the Happy Hare `homing` and sensor-object reads, the rule that clamps the drawn tip at an empty sensor, the canvas's sensor marks, "!" and homing ring, and the Sensors readout. The canvas draws the tracked position alone | The AMS device operations Sensors row stays hidden: `ams_path_sensor_count` and `ams_path_sensor_conflict` still register at 0 for the XML that binds them |
+| `HELIX_HAS_PAUSE_COUNTDOWN=0` | The pause countdown ("Heater off in 4:59", then "Idle timeout in ..."): `ui_ams_pause_countdown.cpp`, the countdown text, Happy Hare's `IPauseDeadlines` and its `hotend_off_time` / `idle_timeout_time` subscription (#1918). `ReactorClock` stays: next-spool and the dryer read it | The countdown line on the paused print card and the filament fault dialogs stays hidden. `excluded_subsystems_stub.cpp` registers `ams_pause_countdown` empty and `ams_pause_countdown_shown` at 0 for the `pause_countdown_line` that binds them |
+| `HELIX_HAS_AMS_DEVICE_EXTRAS=0` | Filament system device extras (#1918): Happy Hare 4.x's Device Ops controls (`append_v4_controls_locked()` / `execute_v4_control()`: FlowGuard, sync feedback and its buttons, fans), next-spool assignment (`INextSpoolAssign` on Happy Hare and AFC, `helix::ui::assign_next_load()`, AmsState's next-load line and its countdown), the spool editor's TD-1 Measured row, and the buffer modal's Flow help. `ReactorClock` stays: the dryer reads it | Those Device Ops rows are not offered. The sidebar's next-load row, the editor's Measured row and the Flow (i) stay hidden: `ams_next_load_spool`, `ams_edit_measured_shown` and `buf_flow_help_available` still register at 0, and their callbacks do nothing. The status, toolchange target, Enable, selector and clog bar with its peaks stay |
+| `HELIX_HAS_LAYOUT_TEMPLATES=0` | Home layout templates: loading Glance and Pro (`load_template_overlay()`), applying and previewing them, and the HomePanel picker | Every page follows the default table. `home_layout_templates_shipped` registers at 0, so Edit Mode shows no Layout button and the + adds an empty page; the picker callbacks do nothing |
 | `HELIX_HAS_SIDE_BAND=0` | The ultrawide side band (`src/ui/ui_side_band.cpp`): Motion beside Controls and the AMS view beside Filament. The K-Touch panel is never ultrawide, so nothing visible goes | None. `excluded_subsystems_stub.cpp` links no-op `SideBand` definitions: the band never shows, `SideBand::take_open_request()` is false so Motion and the AMS views open as overlays, and `controls_side_band`, `filament_side_band`, `motion_in_side_band` and `ams_in_side_band` still register at 0 for the XML that binds them |
 
 Measured with the app-component LTO build (#1916): with the console and Snake gates at 0 the app image went from 6,197,264 to 6,164,992 bytes, saving
@@ -158,8 +164,17 @@ bench-only values there, never in a committed file:
 | `CONFIG_HELIX_NET_HIL` / `CONFIG_HELIX_HTTP_HIL` | Test-only transport and HTTP-lane probes |
 | `CONFIG_HELIX_ASSET_CHECK=n` | Mount whatever the asset partition holds instead of checking it against the app's built-in asset hash (section "Flashing") |
 | `CONFIG_HELIX_OTA_MIRROR_URL` / `CONFIG_HELIX_OTA_TEST_PUBKEY` | Point over-the-air updates at a local mirror and trust a throwaway minisign key, for a bench test (section "Over-the-air updates") |
+| `CONFIG_HELIX_BENCH_ABORT_BEFORE_CONFIRM=y` | A newly installed image aborts instead of confirming itself, so the recovery app's fallback runs on the bench |
 
 `HELIX_SDKCONFIG_OVERLAY=<file>` layers one more file last; the debug-heap build uses it.
+
+A bench build without a local toolchain comes from the esp32-build workflow by hand, on any branch but `main` and
+`release/`: `gh workflow run esp32-build.yml --ref <branch> -f bench_pubkey=<RW... line> -f
+bench_mirror=http://<host>:<port> -f bench_version=<version> [-f bench_abort_before_confirm=true]`. It writes the
+key, the mirror and the abort into both apps' `sdkconfig.local` on the runner, builds the app to report
+`bench_version` (the label the mirror serves it under, as a release's image reports its tag), and uploads
+`esp32-flash-set-BENCH`, kept one day. The inputs show in the public run log: only the test public key and the
+mirror URL go there.
 
 ## Flashing
 
@@ -171,7 +186,9 @@ python -m esptool --chip esp32s3 -p /dev/ttyUSB0 -b 921600 \
     --before default_reset --after hard_reset write_flash @flash_args
 ```
 
-`flash_args` writes the bootloader, partition table, `otadata`, the app at `ota_0` and the asset image. It never
+Build `firmware/helixscreen-recovery` (`idf.py build` there) before the app: the app's `flash_args` then writes
+the bootloader, partition table, `otadata`, the recovery app at `factory`, the app at `ota_0` and the asset image.
+An app build without the recovery image warns, and a board flashed without it cannot update over the air. It never
 touches `nvs` (WiFi credentials) or `cfg` (`settings.json`), so a reflash keeps the printer and the network.
 Changing `partitions.csv` needs this full USB flash; OTA cannot move partitions. The release zip
 (`scripts/esp32_package_release.sh`) carries a merged factory image that stops short of `cfg` and refuses to build
@@ -189,24 +206,71 @@ and shows that message, unless `sdkconfig.local` sets `CONFIG_HELIX_ASSET_CHECK=
 (`<mirror>/releases/v<VERSION.txt>/helixscreen-esp32-ktouch-storage-v<VERSION.txt>.bin`), so the whole update and
 recovery path runs against a local mirror. Such a build also sets `CONFIG_HELIX_OTA_MIRROR_URL`: against the
 production mirror it fetches the published storage image, which hashes wrong, and stops at "Reflash over USB". A
-configure with `HELIX_RELEASE_TAG` set (every build the release workflow packages, dry runs included) fails when
-`CONFIG_HELIX_ASSET_CHECK` is off, `CONFIG_HELIX_OTA_TEST_PUBKEY` is set or `CONFIG_HELIX_OTA_MIRROR_URL` is not the
-default, and packaging refuses a storage image whose hash is not the one the app was built with.
+configure with `HELIX_RELEASE_TAG` set (every build the release workflow packages, dry runs included) fails on
+any bench setting from the table above (`bench_guard.cmake` names each one it finds), and packaging refuses a
+storage image whose hash is not the one the app was built with.
 
 Without a dev setup, the same images install from a browser through the helixscreen.org/flash web flasher, or from
 a release zip with esptool; [`../user/guide/install-esp32.md`](../user/guide/install-esp32.md) has both.
 
 ## Over-the-air updates
 
-The board installs a newer release into its inactive app slot (prestonbrown/helixscreen#2221). The decisions are
-platform-free in `include/system/ota_update.h` with host tests (`[ota_update]`); the board's side is
-`components/helixapp/ota_update_esp.cpp` and `asset_recovery_esp.cpp`.
+The board has one 11.5MB app slot (`ota_0`) and a recovery app in `factory` (`firmware/helixscreen-recovery`,
+prestonbrown/helixscreen#2221). The app cannot write the slot it runs from, so the recovery app installs every
+update. The decisions are platform-free in `include/system/ota_update.h` and `include/system/recovery_plan.h` with
+host tests (`[ota_update]`, `[recovery_plan]`); the board's side is `components/helixapp/ota_update_esp.cpp`,
+`asset_recovery_esp.cpp`, `components/recovery_handoff/` (shared by both apps) and the recovery project.
 
 - The channel's `manifest.json` and `.minisig` come from the plain-HTTP mirror (`CONFIG_HELIX_OTA_MIRROR_URL`,
   `dl.helixscreen.org`). The signature must verify for that channel (`release_signature`), the tag must be
   `v<version>`, and the version must be newer than the installed one; an older one needs the user's confirmation.
-- The app image (`assets["esp32-ktouch"].app`) streams into the inactive slot through an incremental SHA-256. The
-  slot becomes the boot slot only when the whole image arrived at the manifest's size and hash.
+- When the channel serves a newer release, the app writes an install request (channel, version, image sha256 and
+  size) to NVS namespace `recovery`, selects `factory` (which erases `otadata`) and restarts. Recovery checks the
+  signed manifest again with the same rules, installs only the exact image the request pins (a replayed or newer
+  manifest voids it), streams the image (`assets["esp32-ktouch"].main`) into `ota_0` through an incremental
+  SHA-256, and selects `ota_0` only when the whole image arrived at the manifest's size and hash. A power cut
+  anywhere in that boots recovery again, which still holds the request and starts over.
+- The bootloader starts recovery whenever `otadata` is blank or `ota_0` fails: a start that never confirmed
+  (`ota_health_confirm()`), an app that marked itself invalid, or an image that does not verify. Recovery then
+  reinstalls: the last release it installed that confirmed, else the newest release of the saved channel, stable
+  or beta other than the one that failed, else the failed one once more, else it waits an hour and asks again. A
+  channel's release older than the last good, the failed or recovery's own version is never taken, so a replayed
+  old manifest cannot roll the board back. A release flashed over USB is recorded as the last good one before the
+  first update replaces it.
+- Recovery never holds an intact app hostage: a request that fails three times (no manifest, a failed download, no
+  network) is dropped and the app boots again; three recovery crashes in a row (panic or watchdog, counted in RTC
+  memory) boot an intact app untouched; an intact app whose saved network does not answer is booted
+  back rather than held behind the portal; each attempt is marked running in NVS, so one the board
+  dies in counts whatever the reset reason; three of those (or brownouts) with no app to boot stop recovery on a
+  dim "power supply is too weak" notice that retries after 1, 4, then 24 hours; recovery's backlight is a fixed 40%; ota_0 is written header-last, so a cut or refused install never
+  leaves a bootable image; the setup portal retries the saved network every 3 minutes and gives up
+  after 20. A request recovery gives up without installing (no WiFi, dropped after its attempts, or no longer
+  served) leaves a note (`req_note`, `system/request_note.h`) and clears the request; the app shows "Update to vX didn't run" with the
+  reason once it confirms, then clears the note and any request left in NVS. The app never reports its own version, so
+  a note naming the release that did install says nothing. A rollback leaves its note before its download starts.
+- Every start recovery hands to the app must confirm (about 7 s in), or the bootloader marks it aborted. Recovery
+  records in NVS what it set out to do (`doing`, `recovery::Doing`): an aborted ota_0 is a cut start only when it
+  was starting the app or waiting to; a cut install attempt of recovery's own counts as an interrupted attempt. A start
+  cut by a power-on or brownout reset did not fail: recovery starts the same image again, with no download, up to
+  twice (`recovery::kUnconfirmedRetries`). Past that a brownout reinstalls the last good release when it is
+  another version (an update whose own start draws more than the supply carries; the app then says "Update to vX was
+  rolled back"), else waits on the "too weak to start HelixScreen" notice (1, 4, then 24 hours, then one more start;
+  a power-on during the wait starts it once more at once). A rollback that recovery gives up (no network, no mirror)
+  leaves the update whole: it says the download failed and starts the update again after 10 minutes
+  (`recovery::kRollbackRetryWaitS`); a brownout during the rollback takes the supply's wait; a power cycle during
+  it starts the update. Any other reset counts
+  as a failed start. A panic or watchdog reset is always a failed start. A failed NVS write is logged, and while one
+  has failed no start is retried on a count or flag that may not have stuck and nothing waits on a grant that may not
+  be stored: an intact app starts, anything else is installed. The count clears when an install
+  activates or the app hands off.
+- Recovery reads a manifest of at most 32 KB (`ota::kMaxRecoveryManifestBytes`, checked for every release by
+  `check-esp32-manifest.sh`), only with a declared length and when the heap can hold it while it is parsed.
+- Recovery joins the WiFi network the app saved (NVS `wifi`, `ssid`/`psk`). With none, it opens the
+  `HelixScreen-XXXX` access point and a form at `http://192.168.4.1`, saves the network the board joins, and the app
+  then starts with it. It does this only before a download: a fresh install boots the app, whose own setup asks for
+  the network and the printer address.
+- Its screen is a 1-bit canvas in internal RAM fed from the panel's bounce interrupt, so it stays steady through
+  flash writes; no LVGL, no touch.
 - The asset partition has no twin. The first boot of the new app finds the old assets, shows the recovery screen
   and fetches the asset image its build recorded, writing the partition's header sector last so an interrupted
   write never mounts. Once written, the recovery mounts them and boots the app in the same run (a restart would

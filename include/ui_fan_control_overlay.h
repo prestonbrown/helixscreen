@@ -53,7 +53,7 @@ class FanControlOverlay : public OverlayBase {
     ~FanControlOverlay() override;
 
     //
-    // === OverlayBase Implementation ===
+    // OverlayBase Implementation
     //
 
     const char* xml_component() const override {
@@ -172,20 +172,20 @@ class FanControlOverlay : public OverlayBase {
     void unsubscribe_from_fan_speeds();
 
     //
-    // === Injected Dependencies ===
+    // Injected Dependencies
     //
 
     helix::PrinterState& printer_state_;
     helix::IMoonrakerAPI* api_ = nullptr;
 
     //
-    // === Widget References ===
+    // Widget References
     //
 
     lv_obj_t* fans_container_ = nullptr; ///< Single flex-wrap container for all fans
 
     //
-    // === Animated FanDial Instances ===
+    // Animated FanDial Instances
     //
 
     /**
@@ -208,7 +208,7 @@ class FanControlOverlay : public OverlayBase {
     std::vector<AnimatedFanDial> animated_fan_dials_;
 
     //
-    // === Auto Fan Card Tracking ===
+    // Auto Fan Card Tracking
     //
 
     struct AutoFanCard {
@@ -231,7 +231,7 @@ class FanControlOverlay : public OverlayBase {
     std::vector<AutoFanCard> auto_fan_cards_;
 
     //
-    // === Observer Guards ===
+    // Observer Guards
     //
 
     ObserverGuard fans_observer_;                    ///< Structural changes (fan discovery)
@@ -243,7 +243,7 @@ class FanControlOverlay : public OverlayBase {
     bool fans_rebuild_pending_ = false; ///< Coalesces rapid fans_version observer notifications
 
     //
-    // === Fan Icon Spin Animation ===
+    // Fan Icon Spin Animation
     //
 
     void update_auto_fan_animation(AutoFanCard& card, int speed_pct);

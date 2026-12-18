@@ -5,6 +5,7 @@
 
 #include "ams_backend.h"
 #include "ams_backend_registry.h"
+#include "ams_path_sensors.h"
 #include "ams_runout_grace.h"
 #include "ams_step_operation.h"
 #include "ams_types.h"
@@ -32,6 +33,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -1102,8 +1104,37 @@ class AmsState {
      * already normalized its firmware counter to a 0-based index (-1 = none yet).
      * Empty string when not applicable.
      */
+    lv_subject_t* get_next_load_text_subject() {
+        return &ams_next_load_text_;
+    }
+    lv_subject_t* get_next_load_spool_subject() {
+        return &ams_next_load_spool_;
+    }
+
+#if HELIX_HAS_AMS_DEVICE_EXTRAS
+    /// The status line for a spool pending the next load: "Next load: #12 PLA",
+    /// the material only when @p material names one, with the time left as m:ss
+    /// when the assignment expires at @p expires_at (wall-clock seconds, 0 for
+    /// never), read at @p now.
+    [[nodiscard]] static std::string next_load_text(int spool_id, std::string_view material,
+                                                    int64_t expires_at, int64_t now);
+#endif
+
     lv_subject_t* get_toolchange_text_subject() {
         return &toolchange_text_;
+    }
+    /// The tool ("T3") a change under way is loading: the one the firmware names, else the
+    /// target lane's mapped tool; "" when none.
+    lv_subject_t* get_toolchange_next_text_subject() {
+        return &toolchange_next_text_;
+    }
+    /// That lane's color (0xRRGGBB).
+    lv_subject_t* get_toolchange_next_color_subject() {
+        return &toolchange_next_color_;
+    }
+    /// 1 while the toolchange line has a tool to name.
+    lv_subject_t* get_toolchange_next_shown_subject() {
+        return &toolchange_next_shown_;
     }
     lv_subject_t* get_ams_current_toolchange_subject() {
         return &ams_current_toolchange_;
@@ -1171,6 +1202,44 @@ class AmsState {
     lv_subject_t* get_feeder_open_subject() {
         return &ams_feeder_open_;
     }
+
+    /**
+     * @brief The sensors on the filament path and what they say about the active lane
+     *
+     * Read from the backend's IPathSensors on every sync. `ams_path_sensor_count` is how many
+     * there are (0 without the capability), `ams_path_sensor_conflict` is 1 while
+     * path_truth() shows a conflict, and `ams_path_sensors_version` moves whenever either
+     * list or verdict changes. Main thread. Without HELIX_HAS_PATH_SENSORS only the count and
+     * conflict subjects exist, at 0, for the XML that binds them.
+     */
+    lv_subject_t* get_path_sensor_count_subject() {
+        return &ams_path_sensor_count_;
+    }
+    lv_subject_t* get_path_sensor_conflict_subject() {
+        return &ams_path_sensor_conflict_;
+    }
+#if HELIX_HAS_PATH_SENSORS
+    [[nodiscard]] const std::vector<PathSensor>& path_sensors() const {
+        return path_sensors_;
+    }
+    /// The active lane's verdict (classify_path_truth()); drawn is NONE with no active lane.
+    [[nodiscard]] const PathTruth& path_truth() const {
+        return path_truth_;
+    }
+    /// The active lane's route, in path order: what path_truth().conflict_sensor indexes.
+    [[nodiscard]] const std::vector<PathSensor>& path_truth_route() const {
+        return path_truth_route_;
+    }
+    /// The global slot path_truth() judged, -1 for none.
+    [[nodiscard]] int path_truth_slot() const {
+        return path_truth_slot_;
+    }
+    lv_subject_t* get_path_sensors_version_subject() {
+        return &ams_path_sensors_version_;
+    }
+    /// Enable or disable one path sensor through the backend that publishes it.
+    AmsError set_path_sensor_enabled(const std::string& id, bool enabled);
+#endif // HELIX_HAS_PATH_SENSORS
 
     /**
      * @brief Get slot count subject
@@ -1295,6 +1364,12 @@ class AmsState {
      */
     lv_subject_t* get_path_lane_motion_subject() {
         return &path_lane_motion_;
+    }
+
+    /// The firmware's bowden progress (IGateSelector::get_bowden_progress()): 0-100 share of
+    /// the bowden holding filament during a bowden move, -1 otherwise.
+    lv_subject_t* get_path_bowden_progress_subject() {
+        return &path_bowden_progress_;
     }
 
     /// The first lane of @p info that moves on its own, as `global_index * 3 + LaneMotion`; -1
@@ -1494,6 +1569,7 @@ class AmsState {
         lv_subject_t* mode_text;
         lv_subject_t* danger_pct;
         lv_subject_t* peak_pct;
+        lv_subject_t* peak_lo_pct;
         lv_subject_t* center_text;
         lv_subject_t* label_left;
         lv_subject_t* label_right;
@@ -2435,6 +2511,16 @@ class AmsState {
     /// Every backend-derived subject back to its init_subjects() value.
     void reset_backend_subjects();
     void sync_system_subjects(const AmsSystemInfo& info);
+    /// The pending target slot and the toolchange line's tool, color and visibility, from
+    /// one rule whether the backend or the sidebar names the target. @p tool is the tool
+    /// the firmware names, -1 to take the lane's mapped tool.
+    void publish_pending_target(const AmsSystemInfo& info, int slot, int tool);
+#if HELIX_HAS_AMS_DEVICE_EXTRAS
+    /// The spool assigned to the next load (AmsSystemInfo::pending_spool_id),
+    /// and its countdown while the firmware holds it for a limited time.
+    void sync_next_load(const AmsSystemInfo& info);
+    void refresh_next_load_text();
+#endif
     /// Push or drop the AMS tool topology in ToolState.
     void sync_tool_topology(AmsBackend* backend, const AmsSystemInfo& info);
     /// Heat-blocked and can-cancel subjects, and the swap preheat latch on a
@@ -2449,6 +2535,11 @@ class AmsState {
     void sync_bypass(AmsBackend* backend, const AmsSystemInfo& info);
     /// ams_feeder_open from the backend's frame-side feeder, 0 without one.
     void sync_feeder(AmsBackend* backend);
+#if HELIX_HAS_PATH_SENSORS
+    /// path_sensors(), path_truth() and their subjects; arms the recheck a pending conflict
+    /// needs to cross its window without another status frame.
+    void sync_path_sensors(AmsBackend* backend, const AmsSystemInfo& info);
+#endif
     /// Bump tool_map_version when the physical or applied routing moved.
     void sync_tool_routing(AmsBackend* backend, const AmsSystemInfo& info);
     /// On a backend whose lane record is a lane's only identity, tell it when
@@ -2673,6 +2764,17 @@ class AmsState {
     helix::Subject ams_cards_compact_{};
     helix::Subject ams_cards_env_line_{};
     helix::Subject ams_feeder_open_{};
+    helix::Subject ams_path_sensor_count_{};
+    helix::Subject ams_path_sensor_conflict_{};
+#if HELIX_HAS_PATH_SENSORS
+    helix::Subject ams_path_sensors_version_{};
+    std::vector<PathSensor> path_sensors_;
+    std::vector<PathSensor> path_truth_route_;
+    PathTruth path_truth_;
+    int path_truth_slot_ = -1;
+    PathTruthTracker path_truth_tracker_;
+    helix::ui::LvglTimerGuard path_truth_recheck_timer_;
+#endif
     helix::Subject slots_version_{};
     helix::Subject tool_map_version_{};
     /// First-gate (port) filament-present flag for the ACTIVE tool (#991).
@@ -2703,6 +2805,10 @@ class AmsState {
     /// observer can rerun the action-detail derivation without re-querying the
     /// backend). Updated from sync_from_backend() and set_action_detail().
     std::string last_operation_detail_;
+    /// The backend refused commands through unit_link_refusal() at the last sync.
+    bool last_unit_refused_ = false;
+    std::optional<bool> last_selector_homed_;
+    std::optional<AmsSystemInfo::BowdenTravel> last_bowden_travel_;
 
     /// fault_cause()'s held answer; cleared when the fault does.
     std::string fault_cause_;
@@ -2924,11 +3030,28 @@ class AmsState {
     helix::Subject ams_number_of_toolchanges_{}; // Total expected toolchanges
     helix::Subject toolchange_text_{};           // "2 / 5" formatted display
     char toolchange_text_buf_[32]{};
+    // The lane the change under way is loading (pending_target_slot): its tool and color.
+    helix::Subject toolchange_next_text_{}; // "T3", "" when no tool is named or mapped
+    char toolchange_next_text_buf_[16]{};
+    helix::Subject toolchange_next_color_{}; // 0xRRGGBB
+    helix::Subject toolchange_next_shown_{}; // 1 while toolchange_next_text_ names a tool
+    helix::Subject ams_next_load_spool_{};   // Spoolman id the next load takes, 0 for none
+    helix::Subject ams_next_load_text_{};    // "Next load: #12 PLA (4:32)"
+    // Translated, with a Spoolman material: ru "Следующая загрузка: #12345 PLA+ Silk
+    // (14:59)" is 61 bytes.
+    char ams_next_load_text_buf_[96]{};
+    helix::Subject ams_next_load_text_short_{}; // The same line without the material
+    char ams_next_load_text_short_buf_[64]{};
+#if HELIX_HAS_AMS_DEVICE_EXTRAS
+    int64_t next_load_expires_at_ = 0; // Wall-clock seconds; 0 when it does not expire
+    helix::ui::LvglTimerGuard next_load_tick_;
+#endif
 
     // Filament path visualization subjects
     helix::Subject path_topology_{};
     helix::Subject path_filament_segment_{};
     helix::Subject path_lane_motion_{};
+    helix::Subject path_bowden_progress_{};
 
     // Dryer subjects (for AMS systems with integrated drying)
     helix::Subject dryer_supported_{};
@@ -2959,7 +3082,7 @@ class AmsState {
 
     helix::Subject buffer_present_{};    // 0/1: a proportional reading exists (widget gate)
     helix::Subject buffer_slider_{};     // 0/1: it has a set point, so the slider draws
-    helix::Subject buffer_bias_pct_{};   // -100 tight .. +100 loose; 0 for a fill gauge
+    helix::Subject buffer_bias_pct_{};   // -100 expanded .. +100 compressed; 0 for a fill gauge
     helix::Subject buffer_status_{};     // ClogMeterStatus of the reading
     helix::Subject buffer_gauge_{};      // BufferGauge: 0 bias, 1 fill
     helix::Subject buffer_value_pct_{};  // fill gauge: the pressure, 0..100
@@ -2991,6 +3114,7 @@ class AmsState {
     char clog_meter_mode_text_buf_[32]{};
     helix::Subject clog_meter_danger_pct_{};  // 0-100, where danger zone starts
     helix::Subject clog_meter_peak_pct_{};    // 0-100, peak-hold marker position
+    helix::Subject clog_meter_peak_lo_pct_{}; // 0-100, the symmetrical mode's low-end peak
     helix::Subject clog_meter_center_text_{}; // Enhanced center display
     char clog_meter_center_text_buf_[32]{};
     helix::Subject clog_meter_label_left_{}; // Left endpoint label

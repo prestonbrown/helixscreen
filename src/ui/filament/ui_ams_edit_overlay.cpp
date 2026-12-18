@@ -230,9 +230,7 @@ std::vector<std::string> hoist_recents(const std::vector<std::string>& base,
 
 } // namespace
 
-// ============================================================================
 // Construction / Destruction
-// ============================================================================
 
 AmsEditOverlay::AmsEditOverlay()
     : picker_search_debounce_(
@@ -247,9 +245,7 @@ lv_obj_t* AmsEditOverlay::find_widget(const char* name) const {
     return overlay_root_ ? lv_obj_find_by_name(overlay_root_, name) : nullptr;
 }
 
-// ============================================================================
 // Pure selection decisions
-// ============================================================================
 
 AmsEditOverlay::SpoolEditSelection AmsEditOverlay::selection_from_slot(const SlotInfo& info) {
     SpoolEditSelection sel;
@@ -294,9 +290,7 @@ std::string AmsEditOverlay::selected_type(const SpoolEditSelection& sel,
     return filament::compose_family_type(sel.family, sel.variant);
 }
 
-// ============================================================================
 // Public API
-// ============================================================================
 
 bool AmsEditOverlay::show_for_target(lv_obj_t* parent, SpoolTarget target, IMoonrakerAPI* api,
                                      bool open_on_picker) {
@@ -366,8 +360,11 @@ bool AmsEditOverlay::show_for_slot(lv_obj_t* parent, int slot_index, const SlotI
         spdlog::error("[AmsEditOverlay] Failed to push overlay for slot {}", slot_index);
         return false;
     }
-    // After show(): the first one initialises the subjects this writes.
+    // After show(): the first one initializes the subjects these write.
     load_lane_settings();
+#if HELIX_HAS_AMS_DEVICE_EXTRAS
+    update_measured_row(initial_info);
+#endif
 
     open_lane_page(initial_info, open_on_picker);
     observe_lane();
@@ -471,7 +468,14 @@ void AmsEditOverlay::follow_lane() {
         return;
     }
     const std::optional<spool_assign::LaneScreen> now = lane_screen_now();
-    if (!now || now == lane_screen_seen_) {
+    if (!now) {
+        return;
+    }
+    if (now == lane_screen_seen_) {
+#if HELIX_HAS_AMS_DEVICE_EXTRAS
+        // Same spool in the lane: a scan can still land on it while it is open.
+        update_measured_row(AmsState::instance().get_backend()->get_slot_info(slot_index_));
+#endif
         return;
     }
     const int page = lv_subject_get_int(&page_subject_);
@@ -492,6 +496,9 @@ void AmsEditOverlay::follow_lane() {
                  follow == spool_assign::LaneFollow::ToSummary ? "summary" : "empty");
     start_lane_session(fresh);
     load_lane_settings();
+#if HELIX_HAS_AMS_DEVICE_EXTRAS
+    update_measured_row(fresh);
+#endif
     open_lane_page(fresh, false);
     update_ui();
     update_sync_button_state();
@@ -660,9 +667,7 @@ void AmsEditOverlay::load_swapped_spool() {
     fetch_linked_spool();
 }
 
-// ============================================================================
 // OverlayBase Hooks
-// ============================================================================
 
 lv_obj_t* AmsEditOverlay::create(lv_obj_t* parent) {
     if (!OverlayBase::create(parent)) {
@@ -741,9 +746,7 @@ void AmsEditOverlay::on_deactivating(DeactivateReason reason) {
     spdlog::debug("[AmsEditOverlay] on_deactivating()");
 }
 
-// ============================================================================
 // Subject Management
-// ============================================================================
 
 void AmsEditOverlay::init_subjects() {
     init_subjects_guarded([this]() {
@@ -843,6 +846,10 @@ void AmsEditOverlay::init_subjects() {
         UI_MANAGED_SUBJECT_INT(tag_product_subject_, 0, "ams_edit_tag_product", subjects_);
         UI_MANAGED_SUBJECT_INT(tag_color_subject_, 0, "ams_edit_tag_color", subjects_);
         UI_MANAGED_SUBJECT_INT(tag_temps_subject_, 0, "ams_edit_tag_temps", subjects_);
+        UI_MANAGED_SUBJECT_INT(measured_shown_subject_, 0, "ams_edit_measured_shown", subjects_);
+        UI_MANAGED_SUBJECT_INT(measured_color_subject_, 0, "ams_edit_measured_color", subjects_);
+        UI_MANAGED_SUBJECT_STRING(measured_text_subject_, measured_text_buf_, "",
+                                  "ams_edit_measured_text", subjects_);
         UI_MANAGED_SUBJECT_STRING(temp_text_subject_, temp_buf_, "", "ams_edit_temp_text",
                                   subjects_);
         UI_MANAGED_SUBJECT_STRING(weight_text_subject_, weight_buf_, "", "ams_edit_weight_text",
@@ -892,9 +899,7 @@ void AmsEditOverlay::deinit_subjects() {
     deinit_subjects_base(subjects_);
 }
 
-// ============================================================================
 // Identity dropdowns
-// ============================================================================
 
 void AmsEditOverlay::fill_dropdown(const char* name, const std::vector<Option>& options_list,
                                    const std::string& selected_payload) {
@@ -1166,9 +1171,7 @@ void AmsEditOverlay::handle_option_selected(int row, int index) {
     update_sync_button_state();
 }
 
-// ============================================================================
 // View Switching
-// ============================================================================
 
 void AmsEditOverlay::set_view(int view) {
     lv_subject_set_int(&view_mode_subject_, view);
@@ -2472,9 +2475,7 @@ void AmsEditOverlay::repopulate() {
     spdlog::debug("[AmsEditOverlay] Repopulated view {}", view);
 }
 
-// ============================================================================
 // Summary / temps / weight
-// ============================================================================
 
 void AmsEditOverlay::update_summary() {
     update_spool_disagreement();
@@ -2601,9 +2602,7 @@ void AmsEditOverlay::update_temp_display() {
     update_tag_badges();
 }
 
-// ============================================================================
 // Internal Methods
-// ============================================================================
 
 void AmsEditOverlay::update_ui() {
     if (!overlay_root_) {
@@ -2706,9 +2705,7 @@ bool AmsEditOverlay::save_is_disabled(int view, bool save_in_flight, bool dirty)
     return (view == kViewEditor) ? !dirty : false;
 }
 
-// ============================================================================
 // Lane settings: Assigned Tool and Endless Spool backup
-// ============================================================================
 
 void AmsEditOverlay::load_lane_settings() {
     lane_original_ = {};
@@ -2851,9 +2848,7 @@ bool AmsEditOverlay::commit_lane_settings() {
     return all_written;
 }
 
-// ============================================================================
 // Colour staging (shared by the grid, the HSV view and Reset to tag)
-// ============================================================================
 
 uint32_t AmsEditOverlay::pending_color() const {
     return details_color_set_ ? details_color_ : working_info_.color_rgb;
@@ -3075,6 +3070,28 @@ void AmsEditOverlay::handle_color_mode(int mode_index) {
     set_draft_colors(colors);
 }
 
+#if HELIX_HAS_AMS_DEVICE_EXTRAS
+void AmsEditOverlay::update_measured_row(const SlotInfo& info) {
+    if (!subjects_initialized_) {
+        return;
+    }
+    lv_subject_set_int(&measured_shown_subject_, info.has_scan() ? 1 : 0);
+    measured_rgb_ = info.scanned_color_rgb.value_or(0);
+    lv_subject_set_int(&measured_color_subject_, static_cast<int>(measured_rgb_));
+    const std::string td = info.scanned_td >= 0.0f
+                               ? fmt::format(fmt::runtime(lv_tr("TD {:.1f}")), info.scanned_td)
+                               : std::string{};
+    lv_subject_set_string(&measured_text_subject_, td.c_str());
+}
+
+void AmsEditOverlay::use_measured_color() {
+    if (lv_subject_get_int(&measured_shown_subject_) == 0) {
+        return;
+    }
+    set_draft_colors({measured_rgb_});
+}
+#endif // HELIX_HAS_AMS_DEVICE_EXTRAS
+
 void AmsEditOverlay::handle_recent_color(int index) {
     if (index < 0 || static_cast<size_t>(index) >= color_row_.size()) {
         return;
@@ -3198,9 +3215,7 @@ void AmsEditOverlay::handle_reset_to_tag() {
     update_sync_button_state();
 }
 
-// ============================================================================
 // More section / weight / logistics
-// ============================================================================
 
 AmsEditOverlay::ShownWeight AmsEditOverlay::shown_spool_weight() const {
     // A spool going in reads the size it is being given. An unknown size is a
@@ -3299,9 +3314,7 @@ void AmsEditOverlay::read_detail_fields() {
     detail_working_.comment = text_of("detail_field_comment");
 }
 
-// ============================================================================
 // Scan QR / label printing
-// ============================================================================
 
 void AmsEditOverlay::handle_scan_qr() {
 #if !defined(HELIX_PLATFORM_ESP32)
@@ -3419,9 +3432,7 @@ void AmsEditOverlay::release_new_spool_label() {
 }
 #endif
 
-// ============================================================================
 // Save Orchestration
-// ============================================================================
 
 void AmsEditOverlay::apply_material_defaults(const std::string& material) {
     // No product: temperatures follow the material's database range.
@@ -3498,9 +3509,7 @@ void AmsEditOverlay::close_editor(bool saved) {
     helix::nav::go_back();
 }
 
-// ============================================================================
 // Event Handlers
-// ============================================================================
 
 bool AmsEditOverlay::handle_clear_spool() {
     // A target is no lane: its owner clears it, never the backend.
@@ -4681,9 +4690,7 @@ void AmsEditOverlay::offer_similar_filament(
     }
 }
 
-// ============================================================================
 // Callback Registration
-// ============================================================================
 
 void AmsEditOverlay::register_callbacks() {
     register_xml_callbacks({
@@ -4722,6 +4729,13 @@ void AmsEditOverlay::register_callbacks() {
              }
          }},
         {"ams_edit_color_page_cb", [](lv_event_t*) { get_ams_edit_overlay().open_color_page(); }},
+        // Without device extras the Measured row never shows, so its button has nothing to do.
+        {"ams_edit_use_measured_cb",
+         [](lv_event_t*) {
+#if HELIX_HAS_AMS_DEVICE_EXTRAS
+             get_ams_edit_overlay().use_measured_color();
+#endif
+         }},
         {"ams_edit_seg_cb",
          [](lv_event_t* e) {
              if (const auto i = helix::ui::event_user_int(e)) {

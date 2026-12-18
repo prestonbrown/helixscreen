@@ -42,6 +42,7 @@ std::optional<SweepResult> run_on_mock(float rate, MotorRippleRunner::Mode mode)
     req.geometry[MotorId::StepperY] = {40.0f, 1.0f, 200};
     req.toggle.enable_gcode = "STEPPER_RESONANCE_DAMP_ENABLE";
     req.toggle.disable_gcode = "STEPPER_RESONANCE_DAMP_DISABLE";
+    req.toggle.restore_gcode = "STEPPER_RESONANCE_DAMP_DISABLE";
     std::optional<SweepResult> out;
     MotorRippleRunner::Callbacks cb;
     cb.on_done = [&out](const SweepResult& r) { out = r; };

@@ -43,14 +43,21 @@ translations:
   '%dm %02ds': '%dm %02ds'
   '%ds': '%ds'
   '%lu days ago': '%lu days ago'
+  '%lu disabled': '%lu disabled'
   '%lu hours ago': '%lu hours ago'
   '%lu min ago': '%lu min ago'
+  '%lu sensor': '%lu sensor'
+  '%lu sensors': '%lu sensors'
   '%s Dryer': '%s Dryer'
   '%s Filament': '%s Filament'
   '%s Humidity': '%s Humidity'
+  '%s entry': '%s entry'
+  '%s exit': '%s exit'
   '%s has about %.0fg but %s needs about %.0fg. Start anyway?': '%s has about %.0fg but %s needs about %.0fg. Start anyway?'
   '%s has no lane assigned. Pick one before printing.': '%s has no lane assigned. Pick one before printing.'
   '%s needs filament in %s, which is empty — this print will run out.': '%s needs filament in %s, which is empty — this print will run out.'
+  '%s reads empty, but the filament should be past it.': '%s reads empty, but the filament should be past it.'
+  '%s sees filament the system does not expect there.': '%s sees filament the system does not expect there.'
   '%s unsaved': '%s unsaved'
   '%s uses %s, which has filament but no material set — the printer will not start until you set it.': '%s uses %s, which has filament but no material set — the printer will not start until you set it.'
   '%s uses %s, which has filament but no material set. A calibration this print runs needs it.': '%s uses %s, which has filament but no material set. A calibration this print runs needs it.'
@@ -87,6 +94,7 @@ translations:
   "'{}' and '{}' already exist. Replace the stored meshes?": "'{}' and '{}' already exist. Replace the stored meshes?"
   '(Auto: {})': '(Auto: {})'
   (Empty): (Empty)
+  (best {}): (best {})
   (different grade): (different grade)
   (incompatible): (incompatible)
   (multi-tool): (multi-tool)
@@ -351,6 +359,7 @@ translations:
   ASA: ASA
   AUTO FANS: AUTO FANS
   AUTO STATE: AUTO STATE
+  AVERAGE SWAP TIME: AVERAGE SWAP TIME
   Abort: Abort
   Abort already in progress: Abort already in progress
   Abort failed: Abort failed
@@ -426,6 +435,7 @@ translations:
   Adjust the dock position again and rerun the check.: Adjust the dock position again and rerun the check.
   Adjust the other belt: Adjust the other belt
   Adjust the tensioners until both belts match.: Adjust the tensioners until both belts match.
+  Adjusting bed screws: Adjusting bed screws
   Adjustments stay active until restart. Save after print completes.: Adjustments stay active until restart. Save after print completes.
   Adjusts individual characteristics of your heaters for optimal control: Adjusts individual characteristics of your heaters for optimal control
   Advanced: Advanced
@@ -436,10 +446,12 @@ translations:
   ? 'After backing off, the {1} endstop still reads as triggered: the switch is stuck, its signal is inverted, or the retract distance is too short.'
   : 'After backing off, the {1} endstop still reads as triggered: the switch is stuck, its signal is inverted, or the retract distance is too short.'
   After connecting the {}, we recommend recalibrating input shaping to ensure print quality.: After connecting the {}, we recommend recalibrating input shaping to ensure print quality.
+  After load: After load
   After parking, the head does not read as docked.: After parking, the head does not read as docked.
   After running the commands, tap Check Again below.: After running the commands, tap Check Again below.
   ? 'After the cut and retract, the toolhead sensor still sees filament: the cut failed, the tip is stuck in the gears, or the sensor is dirty.'
   : 'After the cut and retract, the toolhead sensor still sees filament: the cut failed, the tip is stuck in the gears, or the sensor is dirty.'
+  After unload: After unload
   Afterwards, Vertical Artifact Check in this menu shows how much it helped.: Afterwards, Vertical Artifact Check in this menu shows how much it helped.
   Air filter: Air filter
   Alert: Alert
@@ -473,6 +485,7 @@ translations:
   'Also waiting to be saved: {}. Save and Discard include them.': 'Also waiting to be saved: {}. Save and Discard include them.'
   Always Show Bypass Spool: Always Show Bypass Spool
   Always show Android navigation bar instead of using gestures: Always show Android navigation bar instead of using gestures
+  'Amber: the reading disagrees with where the filament should be.': 'Amber: the reading disagrees with where the filament should be.'
   Ambient Transfer: Ambient Transfer
   AmsIdentify: AmsIdentify
   An earlier install is still finishing...: 'An earlier install is still finishing...'
@@ -554,6 +567,7 @@ translations:
   Assign Spool: Assign Spool
   Assign a role to enable sensor monitoring: Assign a role to enable sensor monitoring
   Assign a slot first: Assign a slot first
+  Assign to next load failed: Assign to next load failed
   Assigned Tool: Assigned Tool
   Assigned {}: Assigned {}
   Assisted Retract: Assisted Retract
@@ -686,8 +700,10 @@ translations:
   Bed {} / {}: Bed {} / {}
   Bed {} °C: Bed {} °C
   Before: Before
+  Before load: Before load
   Before starting: Before starting
   Before the test: Before the test
+  Before unload: Before unload
   Before you start: Before you start
   Below target: Below target
   Belt A: Belt A
@@ -711,6 +727,7 @@ translations:
   Beta: Beta
   'Beta features: OFF': 'Beta features: OFF'
   'Beta features: ON': 'Beta features: ON'
+  Big and calm: Big and calm
   Big steps first, then 0.01.: Big steps first, then 0.01.
   Big steps first, then 0.01. Never force the nozzle into the bed.: Big steps first, then 0.01. Never force the nozzle into the bed.
   Big steps until the paper first drags, then 0.01. Never force the nozzle into the bed.: Big steps until the paper first drags, then 0.01. Never force the nozzle into the bed.
@@ -847,6 +864,7 @@ translations:
   Calibrate Y: Calibrate Y
   Calibrate All Tools: Calibrate All Tools
   Calibrate a motor the firmware reports as uncalibrated: Calibrate a motor the firmware reports as uncalibrated
+  Calibrate again: Calibrate again
   Calibrate at: Calibrate at
   Calibrate bed: Calibrate bed
   Calibrate heater: Calibrate heater
@@ -871,10 +889,16 @@ translations:
   Calibrating: Calibrating
   'Calibrating Probe...': 'Calibrating Probe...'
   'Calibrating bed mesh...': 'Calibrating bed mesh...'
+  Calibrating extrusion flow: Calibrating extrusion flow
+  Calibrating homing: Calibrating homing
+  Calibrating input shaper: Calibrating input shaper
+  Calibrating motor vibration compensation: Calibrating motor vibration compensation
   Calibrating the extruder encoder: Calibrating the extruder encoder
   Calibrating the extruder offset: Calibrating the extruder offset
   Calibrating the motor: Calibrating the motor
   Calibrating the probe: Calibrating the probe
+  Calibrating toolhead offsets: Calibrating toolhead offsets
+  Calibrating toolhead park positions: Calibrating toolhead park positions
   Calibrating {} axis...: Calibrating {} axis...
   Calibrating...: Calibrating...
   Calibrating... (about 1 minute): Calibrating... (about 1 minute)
@@ -927,6 +951,7 @@ translations:
   Cancel Print: Cancel Print
   Cancel Scheduled Pause: Cancel Scheduled Pause
   Cancel macro not configured: Cancel macro not configured
+  Cancel next load failed: Cancel next load failed
   Cancel print: Cancel print
   Cancel sent. The printer finishes its start sequence, then stops before printing.: Cancel sent. The printer finishes its start sequence, then stops before printing.
   Cancel stops listening; the toolhead finishes its lap first. The E-stop stops it at once.: Cancel stops listening; the toolhead finishes its lap first. The E-stop stops it at once.
@@ -1201,6 +1226,7 @@ translations:
   Clog Auto: Clog Auto
   Clog Detection: Clog Detection
   Clog Manual: Clog Manual
+  Clog Settings: Clog Settings
   Clog and flow health while printing: Clog and flow health while printing
   Clog detection: Clog detection
   Clog in head T{1}: Clog in head T{1}
@@ -1244,6 +1270,9 @@ translations:
   Compare your belt paths: Compare your belt paths
   ? Compares the two belt paths of a CoreXY printer with the accelerometer, so you can even out their tension. Run it on the Belt Tension screen.
   : Compares the two belt paths of a CoreXY printer with the accelerometer, so you can even out their tension. Run it on the Belt Tension screen.
+  Compensation: Compensation
+  Compensation off: Compensation off
+  Compensation on: Compensation on
   Complete: Complete
   Complete!: Complete!
   Completed: Completed
@@ -1542,6 +1571,7 @@ translations:
   Cut the filament end square and push it into this head's feeder until it grabs, then load the head again.: Cut the filament end square and push it into this head's feeder until it grabs, then load the head again.
   Cut tip: Cut tip
   Cutter and purge chute calibration: Cutter and purge chute calibration
+  Cutter blade cuts: Cutter blade cuts
   Cutter blade didn't sever filament: Cutter blade didn't sever filament
   Cutter calibration completed: Cutter calibration completed
   'Cutter calibration failed: {}': 'Cutter calibration failed: {}'
@@ -1581,6 +1611,7 @@ translations:
   'Default: %s nozzle, %s bed, %s flow': 'Default: %s nozzle, %s bed, %s flow'
   Defaults restored: Defaults restored
   Define macros in your printer.cfg: Define macros in your printer.cfg
+  Degraded: Degraded
   Delete: Delete
   Delete File?: Delete File?
   Delete Print Record: Delete Print Record
@@ -1636,11 +1667,13 @@ translations:
   Disable Bypass: Disable Bypass
   Disable Motors?: Disable Motors?
   Disable the security PIN: Disable the security PIN
+  Disabled: Disabled
   Disabling motors...: Disabling motors...
   Disarmed: Disarmed
   Discard: Discard
   Discard Changes?: Discard Changes?
   Discard all: Discard all
+  Discard changes?: Discard changes?
   'Discard failed: {}': 'Discard failed: {}'
   Disconnected: Disconnected
   Disconnected Time: Disconnected Time
@@ -1798,6 +1831,8 @@ translations:
   Enable assisted retraction at hub: Enable assisted retraction at hub
   Enable audio feedback: Enable audio feedback
   Enable brush wipe after purging: Enable brush wipe after purging
+  Enable failed: Enable failed
+  Enable it to use its lanes.: Enable it to use its lanes.
   Enable or disable the hub cutter: Enable or disable the hub cutter
   Enable plugin?: Enable plugin?
   Enable purging during tool changes: Enable purging during tool changes
@@ -1819,6 +1854,7 @@ translations:
   Endless Spool change failed: Endless Spool change failed
   Endless Spool is configured in its package, not from here: Endless Spool is configured in its package, not from here
   Endless Spool is on but no two slots hold matching filament, so nothing will switch on runout: Endless Spool is on but no two slots hold matching filament, so nothing will switch on runout
+  Endless Spool is turned off: Endless Spool is turned off
   Endless Spool is turned off on this MMU: Endless Spool is turned off on this MMU
   Endless Spool state unknown: Endless Spool state unknown
   Endstop {1} is stuck triggered: Endstop {1} is stuck triggered
@@ -1883,6 +1919,7 @@ translations:
   Every extruder's temperature at once: Every extruder's temperature at once
   Every toolhead reads as docked.: Every toolhead reads as docked.
   Every unit keeps its filament gripped: Every unit keeps its filament gripped
+  Everything at hand: Everything at hand
   Everything else was saved. Change them in Spoolman.: Everything else was saved. Change them in Spoolman.
   Everything else was saved. Rename the material as one word using letters, digits, and + - _ . ( ) /: Everything else was saved. Rename the material as one word using letters, digits, and + - _ . ( ) /
   Everything else was saved. Rename the material using letters, digits, spaces, and + - _ . ( ) /: Everything else was saved. Rename the material using letters, digits, spaces, and + - _ . ( ) /
@@ -1937,6 +1974,7 @@ translations:
   Extruder Unload Speed: Extruder Unload Speed
   Extruder and CFS disagree on filament state — inspect both sensors: Extruder and CFS disagree on filament state — inspect both sensors
   Extruder distances and sensor configuration: Extruder distances and sensor configuration
+  Extruder entry: Extruder entry
   Extruder heats automatically based on material: Extruder heats automatically based on material
   Extruder motor calibration: Extruder motor calibration
   Extruder motor calibration failed: Extruder motor calibration failed
@@ -2047,6 +2085,7 @@ translations:
   'Failed to set temperature: {}': 'Failed to set temperature: {}'
   'Failed to set {} temp: {}': 'Failed to set {} temp: {}'
   Failed to show confirmation dialog: Failed to show confirmation dialog
+  Failed to show dialog: Failed to show dialog
   Failed to start Z offset calibration: Failed to start Z offset calibration
   Failed to start bed heating: Failed to start bed heating
   'Failed to start installer: ': 'Failed to start installer: '
@@ -2206,6 +2245,7 @@ translations:
   Filament stuck in the extruder: Filament stuck in the extruder
   Filament stuck inside the CFS hub: Filament stuck inside the CFS hub
   Filament stuck on the nozzle: Filament stuck on the nozzle
+  Filament system disabled: Filament system disabled
   Filament system found: Filament system found
   Filament system not responding: Filament system not responding
   Filament tracking & label printing: Filament tracking & label printing
@@ -2221,6 +2261,7 @@ translations:
   'File not found: {}': 'File not found: {}'
   Filename: Filename
   Files: Files
+  Fill it yourself: Fill it yourself
   Filter: Filter
   Filter Fan: Filter Fan
   Find the print speeds that shake the printer: Find the print speeds that shake the printer
@@ -2278,6 +2319,9 @@ translations:
   Flow calibration is on for a filament and nozzle pair that does not allow it.: Flow calibration is on for a filament and nozzle pair that does not allow it.
   Flow calibration not allowed for {}: Flow calibration not allowed for {}
   Flow type: Flow type
+  "Flow: how much of the gear's feed the extruder takes.": "Flow: how much of the gear's feed the extruder takes."
+  FlowGuard: FlowGuard
+  FlowGuard tripped: FlowGuard tripped
   Flowguard: Flowguard
   'Flushing Filament...': 'Flushing Filament...'
   Flying Toasters: Flying Toasters
@@ -2360,6 +2404,7 @@ translations:
   Give a material your slicer sends its own offset: Give a material your slicer sends its own offset
   Give each feature its own pin and check its spelling against the board's sample configuration, then restart Klipper.: Give each feature its own pin and check its spelling against the board's sample configuration, then restart Klipper.
   Give each home screen widget its own card: Give each home screen widget its own card
+  Glance: Glance
   Glass: Glass
   Glass Effects: Glass Effects
   Global: Global
@@ -2368,10 +2413,14 @@ translations:
   Good: Good
   Good Accuracy: Good Accuracy
   Good Enough: Good Enough
+  Good afternoon: Good afternoon
+  Good evening: Good evening
   Good match: Good match
+  Good morning: Good morning
   Got it: Got it
   Gradient: Gradient
   Gray: Gray
+  Great: Great
   'Green mark: the tension the printer aims for': 'Green mark: the tension the printer aims for'
   Grid: Grid
   Grip filament: Grip filament
@@ -2397,6 +2446,7 @@ translations:
   Hands off the printer. Every pluck is judged against this quiet, so a fan's steady hum is never read as a belt.: Hands off the printer. Every pluck is judged against this quiet, so a fan's steady hum is never read as a belt.
   Hang on, we'll be right back!: Hang on, we'll be right back!
   Happy Hare MMU: Happy Hare MMU
+  Happy Hare's Spoolman mode is pull: Happy Hare's Spoolman mode is pull
   Hardware: Hardware
   Hardware Health: Hardware Health
   Hardware Keyboard: Hardware Keyboard
@@ -2450,6 +2500,7 @@ translations:
   Heater connection lost: 'Heater connection lost'
   Heater fault: 'Heater fault'
   Heater not heating as expected: Heater not heating as expected
+  Heater off in {}: Heater off in {}
   Heater offline: Heater offline
   Heater over-temperature: 'Heater over-temperature'
   Heater power: Heater power
@@ -2625,6 +2676,7 @@ translations:
   Hub & Cutter: Hub & Cutter
   Hub Bowden Length: Hub Bowden Length
   Hub Cutter: Hub Cutter
+  Hub output: Hub output
   'Hub: clear': 'Hub: clear'
   'Hub: filament': 'Hub: filament'
   Hue: Hue
@@ -2661,6 +2713,7 @@ translations:
   Identify: Identify
   'Identify failed: {}': 'Identify failed: {}'
   Idle: Idle
+  Idle timeout in {}: Idle timeout in {}
   If Moonraker is local or your screen is attached to the printer directly, we'll connect automatically: If Moonraker is local or your screen is attached to the printer directly, we'll connect automatically
   If Moonraker is local or your screen is attached to the printer, we'll connect automatically: If Moonraker is local or your screen is attached to the printer, we'll connect automatically
   If the extruder has no tension lever, see your printer's manual.: If the extruder has no tension lever, see your printer's manual.
@@ -2900,6 +2953,7 @@ translations:
   LEFT: LEFT
   LOAD CELLS: LOAD CELLS
   LOADED: LOADED
+  LOADING HEALTH: LOADING HEALTH
   LOCKED: LOCKED
   LOT-2024-001: LOT-2024-001
   LOUD: LOUD
@@ -2998,6 +3052,7 @@ translations:
   Level the bed with the manual leveling procedure.: Level the bed with the manual leveling procedure.
   Leveling Gantry...: Leveling Gantry...
   Leveling made things worse: Leveling made things worse
+  Leveling the bed: Leveling the bed
   Library: Library
   Lifting the nozzle clear of the print: Lifting the nozzle clear of the print
   Light: Light
@@ -3041,6 +3096,7 @@ translations:
   'Load canceled: nozzle target dropped': 'Load canceled: nozzle target dropped'
   'Load canceled: the active tool changed': 'Load canceled: the active tool changed'
   Load complete: Load complete
+  Load errors: Load errors
   Load failed: Load failed
   Load filament: Load filament
   Load filament before resuming: Load filament before resuming
@@ -3085,6 +3141,7 @@ translations:
   Loading the lane: Loading the lane
   Loading vendors...: Loading vendors...
   Loading...: Loading...
+  Loads: Loads
   "Local network access is off: allow HelixScreen's Nearby devices permission in Android settings.": "Local network access is off: allow HelixScreen's Nearby devices permission in Android settings."
   Locale: Locale
   'Locale: ': 'Locale: '
@@ -3146,6 +3203,7 @@ translations:
   MDI Icons: MDI Icons
   MISSING CONFIGURED: MISSING CONFIGURED
   MMU command failed: MMU command failed
+  MMU restarts: MMU restarts
   MOTION & LEVELING: MOTION & LEVELING
   MOTORS: MOTORS
   MPC: MPC
@@ -3262,6 +3320,7 @@ translations:
   ? Measure up from the plate. Sharp corners with no bulge and no gap mark the right K. Each row is a height range and the K the printer reported while it printed.
   : Measure up from the plate. Sharp corners with no bulge and no gap mark the right K. Each row is a height range and the K the printer reported while it printed.
   Measure your own: Measure your own
+  Measured: Measured
   Measured (shaper off): Measured (shaper off)
   Measured by the HelixPrint plugin: Measured by the HelixPrint plugin
   Measured filament diameter: Measured filament diameter
@@ -3355,6 +3414,7 @@ translations:
   Move speed multipliers: Move speed multipliers
   ? Move the axis away from the switch and run QUERY_ENDSTOPS. If it still reads TRIGGERED, invert the pin or replace the switch.
   : Move the axis away from the switch and run QUERY_ENDSTOPS. If it still reads TRIGGERED, invert the pin or replace the switch.
+  Move the gear until the buffer rests on its spring: Move the gear until the buffer rests on its spring
   Move the printhead to the middle and the bed to the bottom by hand: Move the printhead to the middle and the bed to the bottom by hand
   Move the printhead to the middle and the bed to the bottom by hand.: Move the printhead to the middle and the bed to the bottom by hand.
   Move the toolhead end to end by hand to spread it.: Move the toolhead end to end by hand to spread it.
@@ -3401,6 +3461,7 @@ translations:
   : Naming the part fan lets MPC account for its cooling. Klipper restarts, then this heater is calibrated. That takes several minutes at temperature.
   Needs attention: Needs attention
   Needs repair from a web interface: Needs repair from a web interface
+  Needs sync feedback on, or an encoder: Needs sync feedback on, or an encoder
   Needs the {} package to switch spools: Needs the {} package to switch spools
   Needs you: Needs you
   Needs you, about {}: Needs you, about {}
@@ -3437,6 +3498,8 @@ translations:
   Next Zone: Next Zone
   Next Zone (~{} min): Next Zone (~{} min)
   Next Layer: Next Layer
+  'Next load: #{}': 'Next load: #{}'
+  'Next load: #{} ({}:{:02})': 'Next load: #{} ({}:{:02})'
   'Next strip: {} higher': 'Next strip: {} higher'
   'Next strip: {} lower': 'Next strip: {} lower'
   Next {} in {:.1f} mm: Next {} in {:.1f} mm
@@ -3476,6 +3539,7 @@ translations:
   No answer from the printer; it may still be calibrating: No answer from the printer; it may still be calibrating
   "No answer: check the IP address and that this device is on the printer's Wi-Fi, not mobile data.": "No answer: check the IP address and that this device is on the printer's Wi-Fi, not mobile data."
   "No answer: check the IP address and that this device is on the printer's network.": "No answer: check the IP address and that this device is on the printer's network."
+  No backup: No backup
   No buffer data available: No buffer data available
   No camera — use USB barcode scanner: No camera — use USB barcode scanner
   No chamber temperature sensor detected: No chamber temperature sensor detected
@@ -3626,6 +3690,7 @@ translations:
   Not in use yet. Klipper holds it until a save or a restart.: Not in use yet. Klipper holds it until a save or a restart.
   Not in your spools? Set it up: Not in your spools? Set it up
   Not loaded by its feeder: Not loaded by its feeder
+  Not measured: Not measured
   Not now: Not now
   Not sure: Not sure
   Not turned: Not turned
@@ -3691,9 +3756,7 @@ translations:
   Nozzle changed: Nozzle changed
   'Nozzle clean complete': 'Nozzle clean complete'
   Nozzle clog detected: Nozzle clog detected
-  Nozzle diameter: Nozzle diameter
   Nozzle did not reach {} — {} canceled: Nozzle did not reach {} — {} canceled
-  Nozzle flow: Nozzle flow
   Nozzle heater tuned: Nozzle heater tuned
   Nozzle interval: Nozzle interval
   Nozzle min cannot exceed max: Nozzle min cannot exceed max
@@ -3707,7 +3770,6 @@ translations:
   Nozzle offset calibration started...: Nozzle offset calibration started...
   Nozzle offset calibration timed out: Nozzle offset calibration timed out
   Nozzle size: Nozzle size
-  Nozzle size and flow type per head: Nozzle size and flow type per head
   Nozzle target set to {}: Nozzle target set to {}
   Nozzle temp must be %d-%s: Nozzle temp must be %d-%s
   Nozzle tip to block top: Nozzle tip to block top
@@ -3749,6 +3811,7 @@ translations:
   'On': 'On'
   On a bed-slinger the Y motor is measured only with an accelerometer on the bed.: On a bed-slinger the Y motor is measured only with an accelerometer on the bed.
   On and Off macros must be different: On and Off macros must be different
+  On its own: On its own
   On-screen Alerts: On-screen Alerts
   On/Off: On/Off
   On/Off (state-aware): On/Off (state-aware)
@@ -3848,6 +3911,7 @@ translations:
   PRINTING: PRINTING
   PROBE SENSORS: PROBE SENSORS
   PTFE tube connection loose: PTFE tube connection loose
+  Page Layout: Page Layout
   Pair: Pair
   Pair Bluetooth Printer: Pair Bluetooth Printer
   Pair Bluetooth Scanner: Pair Bluetooth Scanner
@@ -3892,18 +3956,21 @@ translations:
   Past Y {:.1f} mm, X moves only in {:.1f} mm steps: Past Y {:.1f} mm, X moves only in {:.1f} mm steps
   Path A: Path A
   Path B: Path B
+  Path Sensors: Path Sensors
   Pause: Pause
   Pause Layer: Pause Layer
   Pause at Layer: Pause at Layer
   Pause macro not configured: Pause macro not configured
   Pause on Detection: Pause on Detection
   Pause the print first, then load, unload, or change filament: Pause the print first, then load, unload, or change filament
+  Pause the print on a clog or tangle: Pause the print on a clog or tangle
   Pause the print when a failure is seen (off = warn only): Pause the print when a failure is seen (off = warn only)
   Pause, resume, or stop the print: Pause, resume, or stop the print
   Paused: Paused
   Paused (attention needed): Paused (attention needed)
   Paused by a command: Paused by a command
   'Paused by {}: {}': 'Paused by {}: {}'
+  Pauses: Pauses
   ? Pauses a print at a chosen layer, for a filament swap or an insert. During a print, set the layer from the preview card on the print status screen.
   : Pauses a print at a chosen layer, for a filament swap or an insert. During a print, set the layer from the preview card on the print status screen.
   Pauses on runout: Pauses on runout
@@ -3915,6 +3982,7 @@ translations:
   'Peak:': 'Peak:'
   Peaks {} Hz: Peaks {} Hz
   Pending spool: Pending spool
+  Perfect: Perfect
   Performance: Performance
   Permission denied. Check printer configuration.: Permission denied. Check printer configuration.
   Phomemo (Bluetooth): Phomemo (Bluetooth)
@@ -3979,6 +4047,7 @@ translations:
   Point camera at QR code on spool: Point camera at QR code on spool
   Pole Position Nights · V10 engine sound by Edvvc (CC BY-SA 3.0): Pole Position Nights · V10 engine sound by Edvvc (CC BY-SA 3.0)
   Polymaker: Polymaker
+  Poor: Poor
   Poor Accuracy: Poor Accuracy
   Poor match: Poor match
   Port: Port
@@ -3997,6 +4066,7 @@ translations:
   Power off the printer.: Power off the printer.
   Power off, let the printer cool, check that nothing blocks the axis, then restart.: Power off, let the printer cool, check that nothing blocks the axis, then restart.
   Power off, seat the toolhead again and check its connector. If it happens again, the hotend sensor needs replacing.: Power off, seat the toolhead again and check its connector. If it happens again, the hotend sensor needs replacing.
+  Power supply too weak for full brightness: Power supply too weak for full brightness
   Power the printer off and on and reseat the IFS cable. IFS_F15 resets the driver.: Power the printer off and on and reseat the IFS cable. IFS_F15 resets the driver.
   Power the printer off and on, and check the toolhead cables and their connectors.: Power the printer off and on, and check the toolhead cables and their connectors.
   Power the printer off and on. Check that every toolhead is seated and its cable is connected.: Power the printer off and on. Check that every toolhead is seated and its cable is connected.
@@ -4030,6 +4100,7 @@ translations:
   Preheating and homing...: Preheating and homing...
   Preload: Preload
   Preload failed: Preload failed
+  Preloading: Preloading
   Prepare the toolhead: Prepare the toolhead
   'Prepared': 'Prepared'
   Preparing: Preparing
@@ -4202,6 +4273,7 @@ translations:
   Prints Trend: Prints Trend
   Prints on its own, about {}: Prints on its own, about {}
   'Private:': 'Private:'
+  Pro: Pro
   Probe: Probe
   Probe Accuracy Failed: Probe Accuracy Failed
   Probe Accuracy Test: Probe Accuracy Test
@@ -4406,6 +4478,7 @@ translations:
   Reinstall it afterwards by following {}.: Reinstall it afterwards by following {}.
   Reinstall it afterwards.: Reinstall it afterwards.
   Relative vibration: Relative vibration
+  Release Buffer Spring: Release Buffer Spring
   Release all stepper motors. Position will be lost.: Release all stepper motors. Position will be lost.
   Release filament: Release filament
   Release or grip the filament by hand: Release or grip the filament by hand
@@ -4413,11 +4486,13 @@ translations:
   Release {}'s tensioner, let the spring settle, lock it: Release {}'s tensioner, let the spring settle, lock it
   Released: Released
   Releases the motors: Releases the motors
+  Reload: Reload
   Reload the saved bed mesh?: Reload the saved bed mesh?
   Remaining: Remaining
   Remaining (g): Remaining (g)
   Remaining Weight (g): Remaining Weight (g)
   Remaining weight: Remaining weight
+  Remap tools and Endless Spool backups: Remap tools and Endless Spool backups
   Remember slot spool details across an eject: Remember slot spool details across an eject
   Reminder Intervals: Reminder Intervals
   Reminder intervals: Reminder intervals
@@ -4461,6 +4536,7 @@ translations:
   Replace a worn nozzle or hotend: Replace a worn nozzle or hotend
   Replace the chamber air filter: Replace the chamber air filter
   Replace the filter element.: Replace the filter element.
+  Replace this page?: Replace this page?
   Replay Welcome Tour: Replay Welcome Tour
   Replenish ignores color: Replenish ignores color
   'Replenishing filament...': 'Replenishing filament...'
@@ -4501,6 +4577,7 @@ translations:
   Reset tags: Reset tags
   Reset Sync Feedback: Reset Sync Feedback
   Reset Tags: Reset Tags
+  Reset this counter to 0? Do this after servicing the part.: Reset this counter to 0? Do this after servicing the part.
   Reset to Default: Reset to Default
   Reset to defaults: Reset to defaults
   Reset to original values: Reset to original values
@@ -4677,6 +4754,8 @@ translations:
   : 'SAVE_CONFIG failed: {}. Z-offset was applied but not saved. Run SAVE_CONFIG manually or the offset will be lost on restart.'
   SAVE_CONFIG wants to save '{2}' in section [{1}], but an included configuration file already sets it.: SAVE_CONFIG wants to save '{2}' in section [{1}], but an included configuration file already sets it.
   SCREEN: SCREEN
+  SENSORS: SENSORS
+  SERVICE COUNTERS: SERVICE COUNTERS
   SETTINGS: SETTINGS
   SHIPPED IMAGES: SHIPPED IMAGES
   SOFTWARE: SOFTWARE
@@ -4882,6 +4961,7 @@ translations:
   Selecting slot...: Selecting slot...
   Selector: Selector
   Selector Speed: Selector Speed
+  Selector not homed: Selector not homed
   Self-Test: Self-Test
   Send G-code and read the replies: Send G-code and read the replies
   Send Report: Send Report
@@ -4896,6 +4976,7 @@ translations:
   Sensor Response: Sensor Response
   Sensor Source: Sensor Source
   Sensor Temperature: Sensor Temperature
+  Sensor change failed: Sensor change failed
   Sensor fault: Sensor fault
   Sensor mismatch — check extruder and CFS sensors: Sensor mismatch — check extruder and CFS sensors
   Sensor to Nozzle: Sensor to Nozzle
@@ -4917,6 +4998,7 @@ translations:
   Servo Down: Servo Down
   Servo Move: Servo Move
   Servo Up: Servo Up
+  Servo down moves: Servo down moves
   Session Duration: Session Duration
   Session Start: Session Start
   'Set ': 'Set '
@@ -5100,6 +5182,7 @@ translations:
   Spool: Spool
   'Spool #': 'Spool #'
   'Spool #{}': 'Spool #{}'
+  'Spool #{} goes to the next lane loaded': 'Spool #{} goes to the next lane loaded'
   Spool Info: Spool Info
   Spool Not Found: Spool Not Found
   Spool Size: Spool Size
@@ -5147,6 +5230,7 @@ translations:
   Spools on the bed!: Spools on the bed!
   'Spools on the bed: start drying, or confirm none were placed': 'Spools on the bed: start drying, or confirm none were placed'
   Spools removed: Spools removed
+  Spools with the same letter take over from each other on runout.: Spools with the same letter take over from each other on runout.
   Sport: Sport
   Square Corner Velocity: Square Corner Velocity
   Stable: Stable
@@ -5201,6 +5285,7 @@ translations:
   Static: Static
   Station: Station
   Station Clock: Station Clock
+  Statistics: Statistics
   Status: Status
   Status for companion displays: Status for companion displays
   Status icons: Status icons
@@ -5277,6 +5362,9 @@ translations:
   Suppress raw debug output from printer firmware modules: Suppress raw debug output from printer firmware modules
   Surfaces inherit app background tokens for light and dark modes.: Surfaces inherit app background tokens for light and dark modes.
   Swap to another slot automatically when one runs out: Swap to another slot automatically when one runs out
+  Swaps: Swaps
+  Swaps since a problem: Swaps since a problem
+  Swaps, slot health and service counters: Swaps, slot health and service counters
   Sweep: Sweep
   Sweep belts: Sweep belts
   Switch Printer: Switch Printer
@@ -5323,11 +5411,13 @@ translations:
   System is {}: System is {}
   T0, T1, T2: T0, T1, T2
   TANGLE: TANGLE
+  TD {:.1f}: TD {:.1f}
   TD-1 filament color detection: TD-1 filament color detection
   TEMPERATURE SENSORS: TEMPERATURE SENSORS
   THEME COLORS: THEME COLORS
   THERMAL & AIR: THERMAL & AIR
   'TOGGLE: {}': 'TOGGLE: {}'
+  TOTALS: TOTALS
   TPU: TPU
   TZ V6 2.0: TZ V6 2.0
   Tab: Tab
@@ -5343,6 +5433,7 @@ translations:
   Tap Extrude more until clean filament comes out of the nozzle, then tap Done.: Tap Extrude more until clean filament comes out of the nozzle, then tap Done.
   Tap Firmware Restart to recover — on K2 this also bounces the rpi MCU bridge: Tap Firmware Restart to recover — on K2 this also bounces the rpi MCU bridge
   Tap Resume to try the load again from {}.: Tap Resume to try the load again from {}.
+  Tap a tool to pick the filament it uses.: Tap a tool to pick the filament it uses.
   Tap again to confirm this orientation: Tap again to confirm this orientation
   Tap an empty spot inside the enclosure: Tap an empty spot inside the enclosure
   Tap any tile to open its full controls or toggle its state.: Tap any tile to open its full controls or toggle its state.
@@ -5400,6 +5491,7 @@ translations:
   'Tensioner: {}': 'Tensioner: {}'
   Tensioning belts...: Tensioning belts...
   Tensioning the belts: Tensioning the belts
+  Terrible: Terrible
   Tertiary: Tertiary
   Test: Test
   Test All Lanes: Test All Lanes
@@ -5545,6 +5637,7 @@ translations:
   The dryer is no longer reported by the printer.: The dryer is no longer reported by the printer.
   'The dryer is not answering. Set up ff-vds: {}': 'The dryer is not answering. Set up ff-vds: {}'
   The emergency stop was pressed on a screen or in a web interface, and the printer shut down.: The emergency stop was pressed on a screen or in a web interface, and the printer shut down.
+  The everyday screen: The everyday screen
   ? The exact stopping point could not be found. The print resumes at the start of the next layer and skips the rest of this one.
   : The exact stopping point could not be found. The print resumes at the start of the next layer and skips the rest of this one.
   The extruder cannot pull it smoothly. Check the spool for a tangle or knot, and the PTFE tube for a severe bend: The extruder cannot pull it smoothly. Check the spool for a tangle or knot, and the PTFE tube for a severe bend
@@ -5682,6 +5775,7 @@ translations:
   The nozzle temperature asked for is outside the allowed range.: The nozzle temperature asked for is outside the allowed range.
   'The nozzle temperature reading is out of range: its sensor is loose or damaged.': 'The nozzle temperature reading is out of range: its sensor is loose or damaged.'
   The nozzle waited too long; start again.: The nozzle waited too long; start again.
+  The number on each color is its backup on runout.: The number on each color is its backup on runout.
   The old filament would not purge: The old filament would not purge
   The part on the bed is too tall to clear. Remove it, then tap Cleared.: The part on the bed is too tall to clear. Remove it, then tap Cleared.
   The pass stopped: The pass stopped
@@ -5836,6 +5930,7 @@ translations:
   The saved password was not accepted. Enter the password.: The saved password was not accepted. Enter the password.
   The saved position is kept. Reconnect or restart the screen to be offered the resume again.: The saved position is kept. Reconnect or restart the screen to be offered the resume again.
   The scanning probe calibrates against it and saves the result: The scanning probe calibrates against it and saves the result
+  The screen lost power each time it started. Use a stronger power supply before trying it again.: The screen lost power each time it started. Use a stronger power supply before trying it again.
   The screen will lose its connection to the printer for a few seconds.: The screen will lose its connection to the printer for a few seconds.
   The second run calibrates the motor: The second run calibrates the motor
   The sensor in this CFS unit cannot be read. Check its connection, or the unit may need service: The sensor in this CFS unit cannot be read. Check its connection, or the unit may need service
@@ -5863,6 +5958,8 @@ translations:
   The tool change under way finished, and the tool was not parked: The tool change under way finished, and the tool was not parked
   The tool change under way finished, and {} was not put back on the carriage: The tool change under way finished, and {} was not put back on the carriage
   The tool list is read when HelixScreen connects. Restart now to apply the change.: The tool list is read when HelixScreen connects. Restart now to apply the change.
+  ? The tool map on the printer changed since you opened this. Apply replaces it with yours. Reload starts over from the printer's map.
+  : The tool map on the printer changed since you opened this. Apply replaces it with yours. Reload starts over from the printer's map.
   The toolhead drives into the cutter to find its position: The toolhead drives into the cutter to find its position
   The toolhead drives into the cutter. Unload the filament first.: The toolhead drives into the cutter. Unload the filament first.
   The toolhead has filament but no AMS slot reports it loaded. Pull it out manually before printing. Start anyway?: The toolhead has filament but no AMS slot reports it loaded. Pull it out manually before printing. Start anyway?
@@ -5900,6 +5997,8 @@ translations:
   The unload finishes on its own, but the plate will not move.: The unload finishes on its own, but the plate will not move.
   The update ended, but the printer still offers it. Check the printer before using it.: The update ended, but the printer still offers it. Check the printer before using it.
   The update failed: The update failed
+  The updater couldn't join WiFi. Try again when it's back.: The updater couldn't join WiFi. Try again when it's back.
+  The updater stopped. Try the update again.: The updater stopped. Try the update again.
   'The {0} motor was not measured: {1}.': 'The {0} motor was not measured: {1}.'
   'The update stopped reporting. Its result is unknown: check the printer before using it.': 'The update stopped reporting. Its result is unknown: check the printer before using it.'
   The update's result is unknown: The update's result is unknown
@@ -5928,6 +6027,7 @@ translations:
   'These tools have no matching filament loaded:': 'These tools have no matching filament loaded:'
   This .3mf has no sliced plate to print.: This .3mf has no sliced plate to print.
   This .3mf has to be converted to G-code before it can be queued. Print it from here instead.: This .3mf has to be converted to G-code before it can be queued. Print it from here instead.
+  The printer's tools changed. Reopen the Tool Map.: The printer's tools changed. Reopen the Tool Map.
   ? 'The probe before the print disagrees with the saved bed mesh: a different plate, a different temperature, or debris on the bed.'
   : 'The probe before the print disagrees with the saved bed mesh: a different plate, a different temperature, or debris on the bed.'
   'The probe never touched the plate: the PEI plate is not placed correctly.': 'The probe never touched the plate: the PEI plate is not placed correctly.'
@@ -5935,6 +6035,8 @@ translations:
   : 'The probe read as triggered before it started moving: it did not retract, the nozzle is touching the bed, or its signal is inverted.'
   The probe was already triggered before the move started.: The probe was already triggered before the move started.
   The printer's firmware sets this nozzle size: The printer's firmware sets this nozzle size
+  The printer's map changed: The printer's map changed
+  The printer's motors are calibrated. The switch is saved on the printer.: The printer's motors are calibrated. The switch is saved on the printer.
   The printer's state could no longer be read, so the remaining steps did not run.: The printer's state could no longer be read, so the remaining steps did not run.
   The printer's status isn't known yet, so a print may be running.: The printer's status isn't known yet, so a print may be running.
   The probe was used before the printer was homed.: The probe was used before the printer was homed.
@@ -6125,6 +6227,7 @@ translations:
   Time: Time
   Time Format: Time Format
   Time offset: Time offset
+  Time paused: Time paused
   Time to wait before escalating to emergency stop: Time to wait before escalating to emergency stop
   'Time: ': 'Time: '
   Timelapse: Timelapse
@@ -6153,6 +6256,8 @@ translations:
   Tips: Tips
   Tips database format error: Tips database format error
   Tips database not found: Tips database not found
+  Tips hidden while idle: Tips hidden while idle
+  Tips show while idle: Tips show while idle
   Title: Title
   'To make videos, run this on your printer via SSH:': 'To make videos, run this on your printer via SSH:'
   ? To map filament, HelixScreen rewrites the job file before printing it. This printer's Moonraker is too old for the HelixPrint plugin to restore the original filename afterwards, so the finished job is listed under the rewritten name. Filament Mapping itself works normally.
@@ -6184,6 +6289,7 @@ translations:
   Tool: Tool
   Tool Change Failed: Tool Change Failed
   Tool Changer: Tool Changer
+  Tool Map: Tool Map
   Tool Numbers: Tool Numbers
   Tool Offsets: Tool Offsets
   Tool Offsets Measured: Tool Offsets Measured
@@ -6197,6 +6303,8 @@ translations:
   'Tool cycle failed: {}': 'Tool cycle failed: {}'
   Tool cycle finished: Tool cycle finished
   Tool is seated: Tool is seated
+  Tool map applied: Tool map applied
+  Tool map not applied: Tool map not applied
   Tool may be half seated: Tool may be half seated
   Tool offset calibration complete: Tool offset calibration complete
   Tool offsets: Tool offsets
@@ -6216,6 +6324,7 @@ translations:
   Toolhead Y: Toolhead Y
   Toolhead change stopped at {}: Toolhead change stopped at {}
   'Toolhead did not return to park: {}': 'Toolhead did not return to park: {}'
+  Toolhead exit: Toolhead exit
   Toolhead jam: Toolhead jam
   Toolhead lost homing: Toolhead lost homing
   Toolhead maintenance due: Toolhead maintenance due
@@ -6232,6 +6341,7 @@ translations:
   Tools Used: Tools Used
   'Tools: ': 'Tools: '
   Top Cover: Top Cover
+  Total: Total
   Total Prints: Total Prints
   'Total print time: {} h': 'Total print time: {} h'
   Touch & Input: Touch & Input
@@ -6273,6 +6383,7 @@ translations:
   Turbo: Turbo
   Turbo Inner: Turbo Inner
   Turbo Outer: Turbo Outer
+  Turn Endless Spool on, then edit the backups: Turn Endless Spool on, then edit the backups
   Turn Endless Spool on, then set the Backup Gate: Turn Endless Spool on, then set the Backup Gate
   'Turn LED off when the print ends': 'Turn LED off when the print ends'
   Turn Off: Turn Off
@@ -6360,6 +6471,7 @@ translations:
   'Unload at end': 'Unload at end'
   Unload before reading the tag: Unload before reading the tag
   Unload complete. Pull the filament out of {}.: Unload complete. Pull the filament out of {}.
+  Unload errors: Unload errors
   Unload failed: Unload failed
   Unload filament: Unload filament
   Unload filament and power off the printer.: Unload filament and power off the printer.
@@ -6389,6 +6501,7 @@ translations:
   Unloading filament before drying...: Unloading filament before drying...
   Unloading filament...: Unloading filament...
   Unloading the other lane: Unloading the other lane
+  Unloads: Unloads
   Unloads After Print: Unloads After Print
   Unloads cut the filament, so no formed tip comes out to tune.: Unloads cut the filament, so no formed tip comes out to tune.
   Unlock: Unlock
@@ -6424,6 +6537,8 @@ translations:
   Update the HelixPrint plugin to 1.5.0 to hide old PRINT_START calls.: Update the HelixPrint plugin to 1.5.0 to hide old PRINT_START calls.
   'Update the INDX heater model too? {} now holds {}: density {:.2f}, heat capacity {:.2f}.': 'Update the INDX heater model too? {} now holds {}: density {:.2f}, heat capacity {:.2f}.'
   Update the helper macros to save per material.: Update the helper macros to save per material.
+  Update to v{} didn't run: Update to v{} didn't run
+  Update to v{} was rolled back: Update to v{} was rolled back
   Update your security PIN: Update your security PIN
   Update {} from {} to {}?: Update {} from {} to {}?
   Update {} system packages?: Update {} system packages?
@@ -6432,6 +6547,7 @@ translations:
   Updates: Updates
   Updates & Data: Updates & Data
   Updating Configuration...: Updating Configuration...
+  Updating firmware: Updating firmware
   Updating the main board: Updating the main board
   Updating the system: Updating the system
   Updating toolhead {}: Updating toolhead {}
@@ -6455,6 +6571,7 @@ translations:
   Use DHCP: Use DHCP
   Use G10/G11 firmware retraction: Use G10/G11 firmware retraction
   Use Hyperlapse: Use Hyperlapse
+  Use Measured Color: Use Measured Color
   Use New Address: Use New Address
   Use This Height: Use This Height
   Use Unload before Eject: Use Unload before Eject
@@ -6462,6 +6579,7 @@ translations:
   Use existing: Use existing
   Use existing filament?: Use existing filament?
   Use first HID scanner found: Use first HID scanner found
+  Use for Next Load: Use for Next Load
   Use printer type to select image: Use printer type to select image
   Use Scan: Use Scan
   Use the home layout set on the printer's own screen: Use the home layout set on the printer's own screen
@@ -6575,6 +6693,7 @@ translations:
   Welcome to HelixScreen: Welcome to HelixScreen
   Went past {} by {:.1f} Hz. Back it off a little.: Went past {} by {:.1f} Hz. Back it off a little.
   What We Collect: What We Collect
+  What each sensor on the filament path reads now.: What each sensor on the filament path reads now.
   What fills the printer's disk, and cleanup: What fills the printer's disk, and cleanup
   What happens next: What happens next
   What happens when a print ends: What happens when a print ends
@@ -6689,6 +6808,7 @@ translations:
   You, about {} min: You, about {} min
   'You: about {} min at the start, then it runs on its own': 'You: about {} min at the start, then it runs on its own'
   Your PID values are kept. You can switch back here any time.: Your PID values are kept. You can switch back here any time.
+  Your arrangement on this page is replaced. Widget settings stay.: Your arrangement on this page is replaced. Widget settings stay.
   Your completed prints will appear here: Your completed prints will appear here
   ? 'Your file asks for outer walls at {0:.0f} mm/s. This printer shook hardest at {1:.0f}-{2:.0f} mm/s in its last Vertical Artifact Check, which can print fine vertical lines on walls along X or Y. {3} (Orca: Outer wall speed; PrusaSlicer: External perimeters).'
   : 'Your file asks for outer walls at {0:.0f} mm/s. This printer shook hardest at {1:.0f}-{2:.0f} mm/s in its last Vertical Artifact Check, which can print fine vertical lines on walls along X or Y. {3} (Orca: Outer wall speed; PrusaSlicer: External perimeters).'
@@ -6704,6 +6824,7 @@ translations:
   : Your printer's firmware manages HelixScreen's software, so the HelixPrint plugin has to be provided by the firmware. It can't be installed from this screen.
   Your printer's firmware manages its configuration, so set these values there.: Your printer's firmware manages its configuration, so set these values there.
   Your printer's manual has the parts and lubricant for your model.: Your printer's manual has the parts and lubricant for your model.
+  Your tool map changes have not been applied.: Your tool map changes have not been applied.
   Your usual build plate is on: Your usual build plate is on
   Your value holds to the top: Your value holds to the top
   Your {0} is set up for {1}, but it looks stock.: Your {0} is set up for {1}, but it looks stock.
@@ -6867,6 +6988,7 @@ translations:
   just now: just now
   knock: knock
   last 60 s · LOOSE up, TIGHT down: last 60 s · LOOSE up, TIGHT down
+  last 60 s · TENSION up, COMPRESSION down: last 60 s · TENSION up, COMPRESSION down
   last 60 s · pressure, target dashed: last 60 s · pressure, target dashed
   last K {}: last K {}
   last measured {}: last measured {}
@@ -7008,9 +7130,11 @@ translations:
   '{:.1f} Hz apart': '{:.1f} Hz apart'
   '{:.1f} Hz left out: far from the other plucks': '{:.1f} Hz left out: far from the other plucks'
   '{:.1f} to {:.1f} mm': '{:.1f} to {:.1f} mm'
+  '{:.1f}% slip': '{:.1f}% slip'
   '{:.2f} mm range': '{:.2f} mm range'
   '{} (out of range)': '{} (out of range)'
   '{} ({})': '{} ({})'
+  '{} / {} mm': '{} / {} mm'
   '{} Extruders': '{} Extruders'
   '{} Hardware Issues': '{} Hardware Issues'
   '{} Issues Detected': '{} Issues Detected'
@@ -7031,6 +7155,7 @@ translations:
   '{} available': '{} available'
   '{} axes homed': '{} axes homed'
   '{} axis homed': '{} axis homed'
+  '{} backup': '{} backup'
   '{} bands, {} apart. Prints a {:.0f} mm square, {:.0f} mm tall.': '{} bands, {} apart. Prints a {:.0f} mm square, {:.0f} mm tall.'
   "{} can't refill automatically": "{} can't refill automatically"
   '{} cannot be skipped: its name has characters the printer cannot be sent': '{} cannot be skipped: its name has characters the printer cannot be sent'
@@ -7066,7 +7191,9 @@ translations:
   '{} disabled': '{} disabled'
   '{} disconnected': '{} disconnected'
   '{} enabled': '{} enabled'
+  '{} failed': '{} failed'
   '{} failed: {}': '{} failed: {}'
+  '{} feeds': '{} feeds'
   '{} filament': '{} filament'
   '{} filament is tangled': '{} filament is tangled'
   '{} filament sensors available': '{} filament sensors available'
@@ -7099,6 +7226,7 @@ translations:
   '{} is installed, but its Endless Spool setting could not be read - do not count on Endless Spool.': '{} is installed, but its Endless Spool setting could not be read - do not count on Endless Spool.'
   '{} is out of the unit.': '{} is out of the unit.'
   '{} is out of {}.': '{} is out of {}.'
+  '{} is over its service limit': '{} is over its service limit'
   '{} is still printing. The print keeps running after you switch.': '{} is still printing. The print keeps running after you switch.'
   '{} is looser': '{} is looser'
   '{} is not available on this device. Printing original file.': '{} is not available on this device. Printing original file.'
@@ -7117,6 +7245,7 @@ translations:
   '{} kept changing while saving': '{} kept changing while saving'
   '{} kept crashing the panel; pick a printer to connect': '{} kept crashing the panel; pick a printer to connect'
   '{} linked to Spoolman spool #{} from its tag': '{} linked to Spoolman spool #{} from its tag'
+  '{} loads': '{} loads'
   '{} m': '{} m'
   '{} macro not configured': '{} macro not configured'
   '{} maintenance tasks are due': '{} maintenance tasks are due'
@@ -7145,6 +7274,7 @@ translations:
   "{} of {} steps didn't finish": "{} of {} steps didn't finish"
   '{} of {} steps finished. Review them, then save them all at once.': '{} of {} steps finished. Review them, then save them all at once.'
   '{} on the linked spool': '{} on the linked spool'
+  '{} over limit': '{} over limit'
   '{} packages to update': '{} packages to update'
   '{} plucks agree, {} heard': '{} plucks agree, {} heard'
   '{} preset': '{} preset'
@@ -7158,6 +7288,7 @@ translations:
   '{} ran out, and the printer has not said what it was printing.': '{} ran out, and the printer has not said what it was printing.'
   ? "{} runs a nonlinear model, so this value was not applied: a classic K would replace only part of it. To use {} as linear_advance, enter it in the extruder's config section."
   : "{} runs a nonlinear model, so this value was not applied: a classic K would replace only part of it. To use {} as linear_advance, enter it in the extruder's config section."
+  '{} runs out into': '{} runs out into'
   '{} sensor not found: {}': '{} sensor not found: {}'
   '{} serial': '{} serial'
   '{} set to {}': '{} set to {}'
@@ -7209,3 +7340,8 @@ translations:
   RUNNING: "RUNNING"
   NOT AVAILABLE HERE: "NOT AVAILABLE HERE"
   The plugin didn't say why.: "The plugin didn't say why."
+  '• Below 100%: the extruder pulls less than the gear feeds.': '• Below 100%: the extruder pulls less than the gear feeds.'
+  • It never means the nozzle over-extrudes.: • It never means the nozzle over-extrudes.
+  '• Amber: the reading disagrees with where the filament should be.': '• Amber: the reading disagrees with where the filament should be.'
+  '• Disabled: ignored until switched back on, and the firmware remembers it.': '• Disabled: ignored until switched back on, and the firmware remembers it.'
+  '• Homing: a homing move is seeking this sensor.': '• Homing: a homing move is seeking this sensor.'

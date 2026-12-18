@@ -79,7 +79,7 @@ So the main page is never more than two taps of Home away.
 **With the Add page tile.** A tile with a **+** and the caption **Add page** sits one swipe past your last page.
 
 1. Swipe to your last page, then once more. The **Add page** tile slides in.
-2. Tap the **+**. The new page is created and you land on it, empty and ready for widgets (see [Adding a Widget](home-edit-mode.md#adding-a-widget)).
+2. Tap the **+**. Pick how the page starts: **Empty**, or one of the layouts **Glance**, **Balanced** or **Pro** (see [Choosing a Page Layout](home-edit-mode.md#choosing-a-page-layout)). The new page is created and you land on it. An empty page is ready for widgets (see [Adding a Widget](home-edit-mode.md#adding-a-widget)).
 
 The tile works whether or not you are in Edit Mode.
 

@@ -54,7 +54,7 @@ class PrinterManagerOverlay : public OverlayBase {
     // Non-copyable (inherited from OverlayBase)
 
     //
-    // === OverlayBase Interface ===
+    // OverlayBase Interface
     //
 
     /**
@@ -119,7 +119,7 @@ class PrinterManagerOverlay : public OverlayBase {
     void on_ui_destroyed() override;
 
     //
-    // === Internal Methods ===
+    // Internal Methods
     //
 
     /**
@@ -146,7 +146,7 @@ class PrinterManagerOverlay : public OverlayBase {
     void observe_chip_inputs();
 
     //
-    // === Subject State ===
+    // Subject State
     //
 
     SubjectManager subjects_;
@@ -177,7 +177,7 @@ class PrinterManagerOverlay : public OverlayBase {
     char version_buf_[32] = {};
 
     //
-    // === Widget References ===
+    // Widget References
     //
 
     /// Printer image widget (set programmatically - exception to declarative rule)

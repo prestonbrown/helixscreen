@@ -316,6 +316,9 @@ namespace {
 /// Moonraker's file endpoint serving one klippy.log body.
 class KlippyLogServer : public test::LoopbackHttpServer {
   public:
+    ~KlippyLogServer() {
+        stop();
+    }
     explicit KlippyLogServer(std::string log) : log_(std::move(log)) {
         service().GET("/server/files/klippy.log", [this](HttpRequest*, HttpResponse* resp) {
             resp->body = log_;

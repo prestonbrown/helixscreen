@@ -28,17 +28,13 @@
 #include <string>
 #include <vector>
 
-// ============================================================================
 // Global Instance
-// ============================================================================
 
 WizardFilamentSensorSelectStep* get_wizard_filament_sensor_select_step() {
     return &helix::lazy_global<WizardFilamentSensorSelectStep>("WizardFilamentSensorSelectStep");
 }
 
-// ============================================================================
 // Constructor / Destructor
-// ============================================================================
 
 WizardFilamentSensorSelectStep::WizardFilamentSensorSelectStep() {
     spdlog::debug("[{}] Instance created", get_name());
@@ -58,9 +54,7 @@ WizardFilamentSensorSelectStep::~WizardFilamentSensorSelectStep() {
     screen_root_ = nullptr;
 }
 
-// ============================================================================
 // AMS Sensor Detection
-// ============================================================================
 
 bool WizardFilamentSensorSelectStep::is_standalone(const std::string& name) {
     return is_standalone_filament_sensor(get_printer_state().get_discovery(), name,
@@ -86,9 +80,7 @@ void WizardFilamentSensorSelectStep::filter_standalone_sensors() {
                  standalone_sensors_.size(), all_sensors.size());
 }
 
-// ============================================================================
 // Subject Initialization
-// ============================================================================
 
 void WizardFilamentSensorSelectStep::init_subjects() {
     spdlog::debug("[{}] Initializing subjects", get_name());
@@ -102,9 +94,7 @@ void WizardFilamentSensorSelectStep::init_subjects() {
     spdlog::debug("[{}] Subjects initialized", get_name());
 }
 
-// ============================================================================
 // Static Callbacks (XML event_cb pattern)
-// ============================================================================
 
 static void on_runout_sensor_dropdown_changed(lv_event_t* e) {
     auto* dropdown = static_cast<lv_obj_t*>(lv_event_get_current_target(e));
@@ -117,9 +107,7 @@ static void on_runout_sensor_dropdown_changed(lv_event_t* e) {
     }
 }
 
-// ============================================================================
 // Callback Registration
-// ============================================================================
 
 void WizardFilamentSensorSelectStep::register_callbacks() {
     lv_xml_register_event_cb(nullptr, "on_runout_sensor_dropdown_changed",
@@ -127,9 +115,7 @@ void WizardFilamentSensorSelectStep::register_callbacks() {
     spdlog::debug("[{}] Registered dropdown callback", get_name());
 }
 
-// ============================================================================
 // Dropdown Population
-// ============================================================================
 
 void WizardFilamentSensorSelectStep::populate_dropdowns() {
     if (!screen_root_)
@@ -172,9 +158,7 @@ std::string WizardFilamentSensorSelectStep::get_klipper_name_for_index(int dropd
     return sensor_items_[static_cast<size_t>(dropdown_index)];
 }
 
-// ============================================================================
 // Screen Creation
-// ============================================================================
 
 lv_obj_t* WizardFilamentSensorSelectStep::create(lv_obj_t* parent) {
     spdlog::debug("[{}] Creating filament sensor select screen", get_name());
@@ -246,9 +230,7 @@ lv_obj_t* WizardFilamentSensorSelectStep::create(lv_obj_t* parent) {
     return screen_root_;
 }
 
-// ============================================================================
 // Refresh
-// ============================================================================
 
 void WizardFilamentSensorSelectStep::schedule_deferred_refresh() {
     // Re-arming must not stack a second one-shot behind a still-pending one.
@@ -324,9 +306,7 @@ void WizardFilamentSensorSelectStep::refresh() {
     populate_dropdowns();
 }
 
-// ============================================================================
 // Skip Logic
-// ============================================================================
 
 size_t WizardFilamentSensorSelectStep::get_standalone_sensor_count() const {
     // Query FilamentSensorManager directly as the single source of truth
@@ -361,9 +341,7 @@ void WizardFilamentSensorSelectStep::auto_configure_single_sensor() {
     }
 }
 
-// ============================================================================
 // Cleanup
-// ============================================================================
 
 void WizardFilamentSensorSelectStep::cleanup() {
     spdlog::debug("[{}] Cleaning up resources", get_name());
@@ -403,9 +381,7 @@ void WizardFilamentSensorSelectStep::cleanup() {
     spdlog::debug("[{}] Cleanup complete", get_name());
 }
 
-// ============================================================================
 // Validation
-// ============================================================================
 
 bool WizardFilamentSensorSelectStep::is_validated() const {
     return true;

@@ -17,6 +17,8 @@ struct ClogMeterFeed {
     lv_subject_t* warning = nullptr;
     lv_subject_t* danger_pct = nullptr;
     lv_subject_t* peak_pct = nullptr;
+    /// Optional: a feed with none draws no low-end peak.
+    lv_subject_t* peak_lo_pct = nullptr;
     SubjectLifetime lifetime;
 };
 
@@ -80,6 +82,7 @@ class ClogMeterModel {
     ObserverGuard warning_obs_;
     ObserverGuard danger_obs_;
     ObserverGuard peak_obs_;
+    ObserverGuard peak_lo_obs_;
 };
 
 } // namespace helix::ui

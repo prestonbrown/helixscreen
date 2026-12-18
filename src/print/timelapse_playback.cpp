@@ -13,7 +13,7 @@
 
 namespace helix::timelapse {
 
-// --- Routing ---
+// Routing
 
 VideoOpenAction choose_video_open_action(const VideoOpenInputs& in) {
     if (in.decoder_available && in.board_can_decode && !in.print_active) {
@@ -43,7 +43,7 @@ bool inapp_player_supported(PlatformTier tier) {
     return tier != PlatformTier::EMBEDDED;
 }
 
-// --- Probe parsing ---
+// Probe parsing
 
 namespace {
 
@@ -216,7 +216,7 @@ double effective_fps(double fps) {
     return (fps > 0.5 && fps <= 240.0) ? fps : 30.0;
 }
 
-// --- Formats and sizes ---
+// Formats and sizes
 
 RawPixelFormat raw_format_for_display_bpp(int bits_per_pixel) {
     if (bits_per_pixel == 16) {
@@ -326,21 +326,7 @@ double elapsed_label_seconds(bool scrubbing, int scrub_permille, double presente
     return duration_s * std::min(scrub_permille, 1000) / 1000.0;
 }
 
-std::string format_clock(double seconds) {
-    const long total = seconds > 0 ? static_cast<long>(seconds) : 0;
-    const long h = total / 3600;
-    const long m = (total / 60) % 60;
-    const long s = total % 60;
-    char buf[32];
-    if (h > 0) {
-        std::snprintf(buf, sizeof(buf), "%ld:%02ld:%02ld", h, m, s);
-    } else {
-        std::snprintf(buf, sizeof(buf), "%ld:%02ld", m, s);
-    }
-    return buf;
-}
-
-// --- Pacing and presentation ---
+// Pacing and presentation
 
 PaceDecision pace_frame(int64_t index, double fps, double elapsed_s, double lead_s,
                         double max_late_s) {
@@ -394,7 +380,7 @@ bool StallWatch::stalled(double now_s) const {
     return now_s - last_progress_s_ > limit_s_;
 }
 
-// --- Assembler ---
+// Assembler
 
 FrameAssembler::FrameAssembler(size_t frame_bytes) : frame_bytes_(frame_bytes), buf_(frame_bytes) {}
 
@@ -422,7 +408,7 @@ bool FrameAssembler::commit(size_t n) {
     return filled_ == frame_bytes_;
 }
 
-// --- Exchange ---
+// Exchange
 
 void FrameExchange::publish(std::vector<uint8_t>& frame, FrameSize size, int64_t index,
                             double due_s, double now_s, uint64_t generation) {

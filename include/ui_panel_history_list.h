@@ -117,7 +117,7 @@ class HistoryListPanel : public OverlayBase {
     ~HistoryListPanel() override;
 
     //
-    // === OverlayBase Implementation ===
+    // OverlayBase Implementation
     //
 
     /**
@@ -152,7 +152,7 @@ class HistoryListPanel : public OverlayBase {
     }
 
     //
-    // === Lifecycle Hooks ===
+    // Lifecycle Hooks
     //
 
     /**
@@ -179,7 +179,7 @@ class HistoryListPanel : public OverlayBase {
 
   public:
     //
-    // === Public API ===
+    // Public API
     //
 
     /**
@@ -226,7 +226,7 @@ class HistoryListPanel : public OverlayBase {
     friend struct helix::ui::HistoryListPanelTestAccess;
 
     //
-    // === Widget References ===
+    // Widget References
     //
 
     lv_obj_t* list_content_ = nullptr;  ///< Scrollable content area
@@ -237,7 +237,7 @@ class HistoryListPanel : public OverlayBase {
     lv_obj_t* sort_dropdown_ = nullptr; ///< Sort dropdown
 
     //
-    // === State ===
+    // State
     //
 
     std::vector<PrintHistoryJob> jobs_;               ///< Source of truth - all jobs
@@ -252,7 +252,7 @@ class HistoryListPanel : public OverlayBase {
     ObserverGuard connection_observer_;
 
     //
-    // === Dependencies ===
+    // Dependencies
     //
 
     std::unique_ptr<helix::ui::HistoryListView> list_view_; ///< Virtual scroll view
@@ -279,13 +279,13 @@ class HistoryListPanel : public OverlayBase {
     helix::ui::SearchDebounce search_debounce_;
 
     //
-    // === Subject Manager for RAII cleanup ===
+    // Subject Manager for RAII cleanup
     //
 
     SubjectManager subjects_; ///< RAII manager for automatic subject cleanup
 
     //
-    // === Subject for panel state binding ===
+    // Subject for panel state binding
     //
 
     helix::Subject subject_panel_state_{};      ///< 0 = LOADING, 1 = EMPTY, 2 = HAS_JOBS
@@ -302,7 +302,7 @@ class HistoryListPanel : public OverlayBase {
     char empty_hint_buf_[64] = {};
 
     //
-    // === Detail Overlay State ===
+    // Detail Overlay State
     //
 
     helix::ui::WidgetRef detail_overlay_; ///< Detail overlay widget (created on first use)
@@ -361,7 +361,7 @@ class HistoryListPanel : public OverlayBase {
     char detail_spools_buf_[512] = {};
 
     //
-    // === Internal Methods ===
+    // Internal Methods
     //
 
     /**
@@ -431,7 +431,7 @@ class HistoryListPanel : public OverlayBase {
     static const char* get_status_color(PrintJobStatus status);
 
     //
-    // === Click Handlers ===
+    // Click Handlers
     //
 
     /**
@@ -453,7 +453,7 @@ class HistoryListPanel : public OverlayBase {
     static void on_row_clicked_static(lv_event_t* e);
 
     //
-    // === Detail Overlay Methods ===
+    // Detail Overlay Methods
     //
 
     /**
@@ -503,7 +503,7 @@ class HistoryListPanel : public OverlayBase {
     void handle_view_timelapse();
 
     //
-    // === Filter/Sort Event Handlers ===
+    // Filter/Sort Event Handlers
     //
 
     /**
@@ -538,7 +538,7 @@ class HistoryListPanel : public OverlayBase {
     void refresh_filter_indicator();
 
     //
-    // === Infinite Scroll ===
+    // Infinite Scroll
     //
 
     /**

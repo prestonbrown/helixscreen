@@ -240,6 +240,8 @@ void XMLTestFixture::setup_global_xml_registrations_once() {
     // every test that instantiated it until these were registered.
     lv_xml_register_component_from_file("A:ui_xml/components/preview_stack.xml");
     lv_xml_register_component_from_file("A:ui_xml/components/progress_bar.xml");
+    // The pause countdown line inside print_status_preview_card and both AMS fault modals.
+    lv_xml_register_component_from_file("A:ui_xml/components/pause_countdown_line.xml");
 
     // Register favorite macro widget callbacks, subjects, and the new modal component
     helix::register_favorite_macro_widgets();

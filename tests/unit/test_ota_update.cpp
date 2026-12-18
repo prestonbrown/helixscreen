@@ -154,6 +154,34 @@ TEST_CASE("OTA select: a signed newer release names its app image", "[ota_update
           "http://dl.helixscreen.org/beta/manifest.json");
 }
 
+TEST_CASE("OTA select: a board takes only the image its flash layout names", "[ota_update]") {
+    const std::string bytes = image_bytes(5000);
+    std::string manifest = manifest_json("1.3.0", helix::sha256_hex(bytes), bytes.size());
+    // Publish a second image beside `app` under `main`, with a different size.
+    const std::string main_entry =
+        R"(,"main":{"url":"https://x/releases/v1.3.0/helixscreen-esp32-ktouch-main-v1.3.0.bin","sha256":")" +
+        std::string(64, 'b') + R"(","size":7000})";
+    manifest.insert(manifest.size() - 3, main_entry);
+    const std::string sig = sign_for(manifest, "stable");
+
+    const Selection two_slot = select_from(manifest, sig);
+    REQUIRE(two_slot.verdict == Verdict::Available);
+    CHECK(two_slot.release.app.file_name == "helixscreen-esp32-ktouch-app-v1.3.0.bin");
+
+    const Selection single_slot =
+        select_release(manifest, sig, "stable", test_keys(), "1.2.0", kBoard, kSlotBytes,
+                       DowngradePolicy::Refuse, "main");
+    REQUIRE(single_slot.verdict == Verdict::Available);
+    CHECK(single_slot.release.app.file_name == "helixscreen-esp32-ktouch-main-v1.3.0.bin");
+    CHECK(single_slot.release.app.size == 7000);
+
+    // A release that publishes only the two-slot image has nothing for a single-slot board.
+    const std::string old_only = manifest_json("1.3.0", helix::sha256_hex(bytes), bytes.size());
+    CHECK(select_release(old_only, sign_for(old_only, "stable"), "stable", test_keys(), "1.2.0",
+                         kBoard, kSlotBytes, DowngradePolicy::Refuse, "main")
+              .verdict == Verdict::NoBuild);
+}
+
 TEST_CASE("OTA select: a manifest whose signature does not hold is refused", "[ota_update]") {
     const std::string manifest = manifest_json("1.3.0", std::string(64, 'a'), 5000);
     const std::string sig = sign_for(manifest, "stable");

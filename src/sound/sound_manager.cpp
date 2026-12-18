@@ -495,20 +495,20 @@ std::shared_ptr<SoundBackend> SoundManager::create_backend() {
 #endif
 
 #ifdef HELIX_HAS_PCM_PIPE
-    // Last host-side resort: PCM piped to the rootfs player (aplay), for a
-    // board with a playback card the static binary cannot open itself (K1
-    // series). Probed, not assumed: a board without a card or player falls
-    // through to the M300 gate exactly as before.
+    // A board with a playback card whose static binary cannot open it (K1
+    // series): stream PCM to the rootfs `aplay`. Probed after JzPwm so a
+    // piezo board keeps its piezo; with no player or no card this falls
+    // through to the M300 gate.
     if (PcmPipeSoundBackend::available()) {
-        auto pipe_backend = std::make_shared<PcmPipeSoundBackend>();
-        std::string player =
+        const std::string player =
             PcmPipeSoundBackend::find_player(std::getenv(PcmPipeSoundBackend::kPlayerEnv));
-        if (pipe_backend->initialize(player)) {
+        auto pcm_backend = std::make_shared<PcmPipeSoundBackend>();
+        if (pcm_backend->initialize(player)) {
             spdlog::info("[SoundManager] Using PCM pipe backend ({})", player);
-            return pipe_backend;
+            return pcm_backend;
         }
     }
-    spdlog::debug("[SoundManager] PCM pipe player not available, falling back");
+    spdlog::debug("[SoundManager] PCM pipe not available, falling back");
 #endif
 
     spdlog::debug("[SoundManager] No host audio backend available");

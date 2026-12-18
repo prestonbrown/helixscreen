@@ -64,7 +64,7 @@ void draw_nozzle_creality_k1(lv_layer_t* layer, int32_t cx, int32_t cy,
         lv_draw_fill_dsc_init(&fill);
         fill.opa = LV_OPA_COVER;
 
-        // === TAPERED ISOMETRIC TOP (top surface of the sloped section) ===
+        // TAPERED ISOMETRIC TOP (top surface of the sloped section)
         for (int32_t d = 0; d <= body_depth; d++) {
             float iso_factor = (float)d / (float)body_depth;
             int32_t y_offset = (int32_t)(iso_factor * body_depth / 2);
@@ -78,7 +78,7 @@ void draw_nozzle_creality_k1(lv_layer_t* layer, int32_t cx, int32_t cy,
             lv_draw_fill(layer, &fill, &row);
         }
 
-        // === TAPERED FRONT FACE — per-scanline fill for slope ===
+        // TAPERED FRONT FACE — per-scanline fill for slope
         for (int32_t dy = 0; dy <= slope_height; dy++) {
             float factor = (float)dy / (float)slope_height;
             int32_t half_w = top_half_width + (int32_t)(slope_inset * factor);
@@ -91,7 +91,7 @@ void draw_nozzle_creality_k1(lv_layer_t* layer, int32_t cx, int32_t cy,
             helix::nr_draw_bevel_row(layer, cx, half_w, y_row, base_color, 15);
         }
 
-        // === TAPERED RIGHT SIDE ===
+        // TAPERED RIGHT SIDE
         for (int32_t dy = 0; dy <= slope_height; dy++) {
             float factor = (float)dy / (float)slope_height;
             int32_t half_w = top_half_width + (int32_t)(slope_inset * factor);
@@ -108,7 +108,7 @@ void draw_nozzle_creality_k1(lv_layer_t* layer, int32_t cx, int32_t cy,
             }
         }
 
-        // === LEFT EDGE HIGHLIGHT (diagonal from narrow top to full width) ===
+        // LEFT EDGE HIGHLIGHT (diagonal from narrow top to full width)
         lv_draw_line_dsc_t line_dsc;
         lv_draw_line_dsc_init(&line_dsc);
         line_dsc.color = nr_lighten(front_light, 30);

@@ -9,6 +9,23 @@ YELLOW='\033[1;33m'
 RED='\033[0;31m'
 NC='\033[0m' # No Color
 
+# Platforms --platform accepts besides "all". Usage, validation and the error
+# message all read this one list.
+VALID_PLATFORMS=(pi pi32 ad5m cc1 k1)
+
+# Join the arguments after the separator: join_by ", " a b c -> "a, b, c".
+join_by() {
+    local sep="$1"
+    shift
+    local out="${1:-}"
+    shift || true
+    local item
+    for item in "$@"; do
+        out+="${sep}${item}"
+    done
+    printf '%s' "$out"
+}
+
 # Default values
 VERSION=""
 PLATFORM="all"
@@ -23,7 +40,7 @@ Usage: dev-release.sh [--version VERSION] [--platform PLATFORM] [--channel CHANN
 
 Options:
   --version VERSION   Version string (default: VERSION.txt + -dev.TIMESTAMP)
-  --platform PLATFORM Platform to upload (pi, ad5m, cc1, k1, or "all") (default: all available)
+  --platform PLATFORM $(join_by ", " "${VALID_PLATFORMS[@]}"), or "all" (default: all)
   --channel CHANNEL   Channel prefix in bucket (default: dev)
   --dry-run           Show what would be uploaded without actually uploading
   --help              Show this help message
@@ -66,6 +83,17 @@ while [[ $# -gt 0 ]]; do
             ;;
     esac
 done
+
+if [[ "$PLATFORM" != "all" ]]; then
+    platform_ok=false
+    for candidate in "${VALID_PLATFORMS[@]}"; do
+        [[ "$PLATFORM" == "$candidate" ]] && platform_ok=true
+    done
+    if [[ "$platform_ok" != true ]]; then
+        echo -e "${RED}Error: Invalid platform '${PLATFORM}'. Must be $(join_by ", " "${VALID_PLATFORMS[@]}"), or all${NC}" >&2
+        exit 1
+    fi
+fi
 
 # A local dev build must never overwrite a user-facing channel manifest. Both
 # stable and beta are served to real fleets, and the in-app updater only ever
@@ -170,11 +198,6 @@ if [[ "$PLATFORM" == "all" ]]; then
 
     echo -e "${GREEN}Found platforms: ${PLATFORMS[*]}${NC}"
 else
-    # Validate platform
-    if [[ ! "$PLATFORM" =~ ^(pi|pi32|ad5m|cc1|k1)$ ]]; then
-        echo -e "${RED}Error: Invalid platform '$PLATFORM'. Must be pi, pi32, ad5m, cc1, k1, or all${NC}" >&2
-        exit 1
-    fi
     PLATFORMS=("$PLATFORM")
 fi
 

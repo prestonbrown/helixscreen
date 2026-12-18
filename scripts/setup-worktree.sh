@@ -837,6 +837,54 @@ fi
 
 # Step 3: Create build directory structure and clone object files
 echo -e "${CYAN}Setting up build directory...${RESET}"
+
+# HELIX_BUILD_ROOT puts this worktree's build output on another drive: build/ becomes
+# a symlink to $HELIX_BUILD_ROOT/<worktree dir name>. A target left by an earlier
+# worktree of the same name holds another branch's build, so a fresh link empties it.
+# A build/ that already exists (a re-run) is kept as it is.
+if [[ -n "${HELIX_BUILD_ROOT:-}" ]]; then
+    if [[ "$HELIX_BUILD_ROOT" != /* || ! -d "$HELIX_BUILD_ROOT" ]]; then
+        echo -e "${RED}Error: HELIX_BUILD_ROOT must be an existing absolute directory (got '$HELIX_BUILD_ROOT')${RESET}" >&2
+        exit 1
+    fi
+    BUILD_ROOT_ABS="$(cd "$HELIX_BUILD_ROOT" && pwd -P)"
+    WT_DIR_NAME="$(basename "$WORKTREE_PATH")"
+    BUILD_TARGET="$BUILD_ROOT_ABS/$WT_DIR_NAME"
+    if [[ -z "$WT_DIR_NAME" || "$WT_DIR_NAME" == "." || "$WT_DIR_NAME" == "/" ]]; then
+        echo -e "${RED}Error: cannot derive a build directory name from '$WORKTREE_PATH'${RESET}" >&2
+        exit 1
+    fi
+    if [[ -L "$WORKTREE_PATH/build" ]]; then
+        mkdir -p "$BUILD_TARGET"
+        echo -e "  build/: ${GREEN}already linked to $(readlink "$WORKTREE_PATH/build")${RESET}"
+    elif [[ -e "$WORKTREE_PATH/build" ]]; then
+        echo -e "  build/: ${YELLOW}already a real directory; HELIX_BUILD_ROOT not applied${RESET}"
+    else
+        # The marker names the worktree that owns the target. Only a target marked
+        # for THIS worktree is emptied; an unmarked non-empty one holds someone
+        # else's data, and one marked for another path is a live sibling's build.
+        WT_REAL="$(realpath "$WORKTREE_PATH")"
+        MARKER="$BUILD_TARGET/.helix-build-owner"
+        if [[ -e "$BUILD_TARGET" ]]; then
+            if [[ -f "$MARKER" ]]; then
+                if [[ "$(cat "$MARKER")" != "$WT_REAL" ]]; then
+                    echo -e "${RED}Error: $BUILD_TARGET belongs to another worktree ($(cat "$MARKER")); not touching it${RESET}" >&2
+                    exit 1
+                fi
+            elif [[ -n "$(find "$BUILD_TARGET" -mindepth 1 -maxdepth 1 -print -quit)" ]]; then
+                echo -e "${RED}Error: $BUILD_TARGET exists without a .helix-build-owner marker; not touching it${RESET}" >&2
+                echo -e "  Move it away or pick another HELIX_BUILD_ROOT." >&2
+                exit 1
+            fi
+        fi
+        mkdir -p "$BUILD_TARGET"
+        find "$BUILD_TARGET" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+        printf '%s\n' "$WT_REAL" | tr -d '\n' > "$MARKER"
+        ln -s "$BUILD_TARGET" "$WORKTREE_PATH/build"
+        echo -e "  build/: ${GREEN}linked to $BUILD_TARGET${RESET}"
+    fi
+fi
+
 mkdir -p build/lib build/obj build/bin
 
 # Step 3b: Hardlink object files from main tree

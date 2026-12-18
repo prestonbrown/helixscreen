@@ -108,9 +108,7 @@ class MoonrakerAPI : public helix::IMoonrakerAPI {
     MoonrakerAPI(helix::IMoonrakerClient& client, helix::PrinterState& state);
     virtual ~MoonrakerAPI();
 
-    // ========================================================================
     // Temperature Control Operations
-    // ========================================================================
 
     /**
      * @brief Set target temperature for a heater
@@ -169,9 +167,7 @@ class MoonrakerAPI : public helix::IMoonrakerAPI {
                  SuccessCallback on_queued = nullptr, bool caller_surfaces_errors = true,
                  bool silent = false) override;
 
-    // ========================================================================
     // Power Device Control Operations
-    // ========================================================================
 
     // PowerDevice is defined in moonraker_types.h.
     // PowerDevicesCallback is inherited from IMoonrakerAPI.
@@ -197,9 +193,7 @@ class MoonrakerAPI : public helix::IMoonrakerAPI {
     void set_device_power(const std::string& device, const std::string& action,
                           SuccessCallback on_success, ErrorCallback on_error) override;
 
-    // ========================================================================
     // Sensor Operations
-    // ========================================================================
 
     // SensorsCallback is inherited from IMoonrakerAPI.
 
@@ -213,9 +207,7 @@ class MoonrakerAPI : public helix::IMoonrakerAPI {
      */
     void get_sensors(SensorsCallback on_success, ErrorCallback on_error = nullptr) override;
 
-    // ========================================================================
     // System Control Operations
-    // ========================================================================
 
     /**
      * @brief Execute custom G-code command
@@ -262,9 +254,7 @@ class MoonrakerAPI : public helix::IMoonrakerAPI {
     // is_safe_gcode_param() is a static utility declared on IMoonrakerAPI
     // (inherited here) so consumers can validate without the concrete type.
 
-    // ========================================================================
     // Object Exclusion Operations
-    // ========================================================================
 
     /**
      * @brief Exclude an object from the current print
@@ -350,9 +340,7 @@ class MoonrakerAPI : public helix::IMoonrakerAPI {
      */
     void machine_reboot(SuccessCallback on_success, ErrorCallback on_error) override;
 
-    // ========================================================================
     // Query Operations
-    // ========================================================================
 
     /**
      * @brief Query Klippy's state and state message (printer.info)
@@ -370,9 +358,7 @@ class MoonrakerAPI : public helix::IMoonrakerAPI {
      */
     void get_print_state(StringCallback on_result, ErrorCallback on_error) override;
 
-    // ========================================================================
     // Safety Limits Configuration
-    // ========================================================================
 
     /**
      * @brief Set safety limits explicitly (overrides auto-detection)
@@ -432,9 +418,7 @@ class MoonrakerAPI : public helix::IMoonrakerAPI {
      */
     void query_configfile(JsonCallback on_success, ErrorCallback on_error) override;
 
-    // ========================================================================
     // HTTP Base URL Configuration
-    // ========================================================================
 
     /**
      * @brief Set the HTTP base URL for file transfers and REST operations
@@ -477,9 +461,7 @@ class MoonrakerAPI : public helix::IMoonrakerAPI {
      */
     bool ensure_http_base_url() override;
 
-    // ========================================================================
     // Connection and Subscription Proxies
-    // ========================================================================
 
     /// Check if the client is currently connected to Moonraker
     bool is_connected() const override;
@@ -519,9 +501,7 @@ class MoonrakerAPI : public helix::IMoonrakerAPI {
                          std::function<void(const std::vector<GcodeStoreEntry>&)> on_success,
                          helix::SharedCallback<void(const MoonrakerError&)> on_error) override;
 
-    // ========================================================================
     // Database Operations
-    // ========================================================================
 
     /// Get a value from Moonraker's database
     void database_get_item(const std::string& namespace_name, const std::string& key,
@@ -544,9 +524,7 @@ class MoonrakerAPI : public helix::IMoonrakerAPI {
                               helix::SharedCallback<void()> on_success = nullptr,
                               ErrorCallback on_error = nullptr) override;
 
-    // ========================================================================
     // Internal Access
-    // ========================================================================
 
     /**
      * @brief Get reference to underlying client transport
@@ -592,9 +570,7 @@ class MoonrakerAPI : public helix::IMoonrakerAPI {
      */
     void notify_build_volume_changed() override;
 
-    // ========================================================================
     // Sub-API Accessors (Delegated)
-    // ========================================================================
 
     /**
      * @brief Get Advanced API for calibration, bed mesh, macros, etc.

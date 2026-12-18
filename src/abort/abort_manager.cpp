@@ -90,9 +90,7 @@ void AbortManager::deinit_subjects() {
     spdlog::trace("[AbortManager] Subjects deinitialized");
 }
 
-// ============================================================================
 // Public API
-// ============================================================================
 
 void AbortManager::start_abort(Entry entry) {
     if (is_aborting()) {
@@ -241,9 +239,7 @@ lv_subject_t* AbortManager::get_progress_message_subject() {
     return &progress_message_subject_;
 }
 
-// ============================================================================
 // State Machine Transitions
-// ============================================================================
 
 void AbortManager::try_heater_interrupt() {
     // If no API, just stay in TRY_HEATER_INTERRUPT state
@@ -509,9 +505,7 @@ void AbortManager::complete_abort(const char* message) {
     }
 }
 
-// ============================================================================
 // Internal Callbacks
-// ============================================================================
 
 void AbortManager::on_heater_interrupt_success() {
     if (abort_state_ != State::TRY_HEATER_INTERRUPT) {
@@ -719,9 +713,7 @@ void AbortManager::on_print_state_during_cancel(PrintJobState state) {
     }
 }
 
-// ============================================================================
 // Helper Methods
-// ============================================================================
 
 void AbortManager::set_state(State new_state) {
     State old_state = abort_state_.exchange(new_state);
@@ -818,9 +810,7 @@ void AbortManager::update_visibility() {
     spdlog::debug("[AbortManager] Visibility updated: {}", visible ? "visible" : "hidden");
 }
 
-// ============================================================================
 // Static Timer Callbacks
-// ============================================================================
 
 void AbortManager::heater_interrupt_timer_cb(lv_timer_t* timer) {
     auto* self = static_cast<AbortManager*>(lv_timer_get_user_data(timer));

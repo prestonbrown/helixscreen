@@ -355,6 +355,13 @@ class AmsBackendHappyHareTestHelper : public AmsBackendHappyHare {
      * @brief Feed MMU JSON state through the normal notification pipeline
      * @param mmu_data JSON object representing printer.mmu data
      */
+    /// Feed one status notification's params, every object in it.
+    void feed_status(const nlohmann::json& params) {
+        nlohmann::json notification;
+        notification["params"] = nlohmann::json::array({params, 0.0});
+        handle_status_update(notification);
+    }
+
     void test_parse_mmu_state(const nlohmann::json& mmu_data) {
         nlohmann::json notification;
         nlohmann::json params;
@@ -445,6 +452,10 @@ class AmsBackendHappyHareTestHelper : public AmsBackendHappyHare {
     std::time_t& test_wall_clock(std::time_t start) {
         test_wall_ = start;
         test_set_clock([this] { return test_wall_; });
+        // The monotonic clock the reactor clock reads advances with the same wall.
+        HappyHareTestAccess::local_clock(*this) = [this] {
+            return helix::ReactorClock::LocalClock::time_point(std::chrono::seconds(test_wall_));
+        };
         return test_wall_;
     }
 
@@ -817,7 +828,7 @@ slot=-1 tool=-1 loaded=false action=Idle detail='' bypass=true units=1 hub=false
   events=1 toasts=''
 fault: paused
 slot=1 tool=1 loaded=false action=Idle detail='' bypass=true units=1 hub=true slot_sensors=true
-  pos=5 bowden=-1 unit=0 counts=4 seg=Output Tube fault='Filament is stuck in the extruder' rawgates=1,2,0,-1
+  pos=5 bowden=-1 unit=0 counts=4 seg=Toolhead fault='Filament is stuck in the extruder' rawgates=1,2,0,-1
   espooler='assist' fb='neutral' bias=0.250/-0.500 drive=true clog=2 enc=true/97/8.0/20.0/15.0/6.0 fg=true/false//0.10/0.80/-0.80 fgmode=1 led='gate_status' flow=99.5 purge=45.0
   tc=2/10 spoolman=Pull pending=7 endless=true ttg=1,0,2,3
   dryer=true/true/41.5/55.0/120/240/30 gatedry=
@@ -932,12 +943,15 @@ inline void connect_with_fixture(AmsBackendHappyHareTestHelper& helper,
                                  const nlohmann::json& fx) {
     HappyHareTestAccess::on_started(helper);
     REQUIRE(client.reply_to_last(
-        kObjectsQuery, nlohmann::json{{"result",
-                                       {{"status",
-                                         {{"configfile", {{"settings", fx["configfile_settings"]}}},
-                                          {"mmu_machine", fx.contains("mmu_machine")
-                                                              ? fx["mmu_machine"]
-                                                              : nlohmann::json::object()}}}}}}));
+        kObjectsQuery,
+        nlohmann::json{
+            {"result",
+             {{"status",
+               {{"configfile", {{"settings", fx["configfile_settings"]}}},
+                {"mmu_machine",
+                 fx.contains("mmu_machine") ? fx["mmu_machine"] : nlohmann::json::object()},
+                {"save_variables", fx.contains("save_variables") ? fx["save_variables"]
+                                                                 : nlohmann::json::object()}}}}}}));
     helix::ui::UpdateQueue::instance().drain();
 }
 
@@ -1048,7 +1062,8 @@ inline std::map<std::string, helix::printer::DeviceAction>
 v4_control_rows(const AmsBackendHappyHareTestHelper& helper) {
     std::map<std::string, helix::printer::DeviceAction> rows;
     for (auto& a : helper.get_device_actions()) {
-        if (a.id.rfind("sync_feedback", 0) == 0 || a.id.rfind("mmu_fan_", 0) == 0) {
+        if (a.id.rfind("sync_feedback", 0) == 0 || a.id.rfind("mmu_fan_", 0) == 0 ||
+            a.id == "flowguard") {
             rows.emplace(a.id, a);
         }
     }

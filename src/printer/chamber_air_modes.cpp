@@ -73,7 +73,7 @@ std::string percent_as_fraction(int pct) {
     return fmt::format("{:.2f}", std::clamp(pct, 0, 100) / 100.0);
 }
 
-// --- Z-Mod on the FlashForge Creator 5 Pro -----------------------------------
+// Z-Mod on the FlashForge Creator 5 Pro
 //
 // c5pro_generic.cfg: AIR_CIRCULATION_INTERNAL runs chamber_heat_fan 0.9 and
 // chamber_loop_fan 0.3 with the exhaust fans off ("ABS");
@@ -85,7 +85,7 @@ bool air_circulation_detect(const PrinterDiscovery& hw) {
            hw.has_macro("AIR_CIRCULATION_STOP");
 }
 
-// --- Snapmaker U1 Top Cover --------------------------------------------------
+// Snapmaker U1 Top Cover
 //
 // klippy/extras/purifier.py (firmware 2.x). The `purifier` object exists on every
 // U1; the cover is its accessory, reported by power_detected. Modes: 0 idle,

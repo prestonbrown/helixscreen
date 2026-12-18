@@ -2194,6 +2194,8 @@ void UpdateChecker::do_download(UpdateChecker& checker, InstallOrigin origin,
     };
 
     helix::tls::TransferFailure transfer;
+    // The primary and its mirror share one CA store load.
+    const helix::tls::TrustSession trust;
     const size_t result = helix::download_first_available(
         {url, worker.mirror_url},
         [&](const std::string& source) {
@@ -3729,6 +3731,8 @@ void UpdateChecker::recheck_for_channel() {
 
 void UpdateChecker::do_check() {
     spdlog::debug("[UpdateChecker] Worker thread started");
+    // Manifest, signature, GitHub fallback and changelog share one CA store load.
+    const helix::tls::TrustSession trust;
 
     try {
         // Record check time at start (under mutex for thread safety)

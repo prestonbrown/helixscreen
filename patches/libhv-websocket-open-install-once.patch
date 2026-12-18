@@ -1,13 +1,23 @@
 diff --git a/http/client/WebSocketClient.cpp b/http/client/WebSocketClient.cpp
+index 075071a..12cba38 100644
 --- a/http/client/WebSocketClient.cpp
 +++ b/http/client/WebSocketClient.cpp
-@@ -16,54 +16,16 @@
+@@ -16,63 +16,16 @@ WebSocketClient::WebSocketClient(EventLoopPtr loop)
      saved_reconn_cur_delay_ = 0;
      saved_reconn_cur_retry_cnt_ = 0;
      saved_reconn_valid_ = false;
 -}
- 
+-
 -WebSocketClient::~WebSocketClient() {
+-    // Detach the channel's close callback before teardown. ~TcpClientTmpl (base)
+-    // and the channel dtor run ~Channel -> close() -> the onclose lambda, which
+-    // was set to [this]{ notifyDisconnectThenReconnect(); } and captures this
+-    // TcpClient. During destruction (e.g. a Lua __gc dropping a still-open ws)
+-    // that would touch a partially-destroyed object (UAF). Clearing onclose makes
+-    // Channel::on_close a no-op (mirrors AsyncHttpClient::~AsyncHttpClient).
+-    if (channel) {
+-        channel->onclose = NULL;
+-    }
 -    stop();
 -}
 -
@@ -52,7 +62,7 @@ diff --git a/http/client/WebSocketClient.cpp b/http/client/WebSocketClient.cpp
 -    for (auto& header : headers) {
 -        http_req_->headers[header.first] = header.second;
 -    }
--
+ 
 +    // PATCH NOTE(helixscreen): install the TcpClient-level channel callbacks
 +    // exactly ONCE, here in the constructor. open() runs on the caller's
 +    // thread, and the loop thread may be invoking onConnection for the previous
@@ -65,12 +75,19 @@ diff --git a/http/client/WebSocketClient.cpp b/http/client/WebSocketClient.cpp
      onConnection = [this](const WebSocketChannelPtr& channel) {
          if (channel->isConnected()) {
              // TcpClient resets the reconnect backoff in its own onconnect, right
-@@ -220,7 +182,54 @@
+@@ -229,6 +182,60 @@ int WebSocketClient::open(const char* _url, const http_headers& headers) {
              }
          }
      };
 +}
- 
++
++// PATCH NOTE(helixscreen): stop() only; the channel's onclose is not cleared here. The
++// loop thread is still running when this destructor starts: createsocket() swaps
++// `channel` on that thread, and Channel::on_close may be invoking onclose, so reading
++// the member or reassigning the std::function races it. A teardown callback reaches
++// the owner only through its destruction guard (MoonrakerClient's destruction_guard_
++// and install-once trampolines), which covers the use-after-free clearing onclose
++// guards against.
 +WebSocketClient::~WebSocketClient() {
 +    stop();
 +}
@@ -116,7 +133,6 @@ diff --git a/http/client/WebSocketClient.cpp b/http/client/WebSocketClient.cpp
 +    for (auto& header : headers) {
 +        http_req_->headers[header.first] = header.second;
 +    }
-+
+ 
      state = CONNECTING;
      start();
-     return 0;

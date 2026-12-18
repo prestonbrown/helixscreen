@@ -4,6 +4,7 @@
 
 #include "ui_utils.h"
 
+#include "ams_lane_state.h"
 #include "core/subject.h"
 #include "filament_chip_model.h"
 #include "filament_variants.h"
@@ -63,12 +64,12 @@ IndexedSubjectPool s_row_translucent{"filament_picker_row", IndexedSubjectPool::
                                      "_translucent"};
 IndexedSubjectPool s_row_selected{"filament_picker_row", IndexedSubjectPool::Type::Int, 0,
                                   "_selected"};
-IndexedSubjectPool s_row_empty{"filament_picker_row", IndexedSubjectPool::Type::Int, 0, "_empty"};
+IndexedSubjectPool s_row_lane{"filament_picker_row", IndexedSubjectPool::Type::Int, 0, "_lane"};
 IndexedSubjectPool s_row_warn{"filament_picker_row", IndexedSubjectPool::Type::Int, 0, "_warn"};
 
 IndexedSubjectPool* const s_pools[] = {
     &s_row_label,  &s_row_material, &s_row_reason, &s_row_color, &s_row_colors,
-    &s_row_finish, &s_row_selected, &s_row_empty,  &s_row_warn,  &s_row_translucent};
+    &s_row_finish, &s_row_selected, &s_row_lane,   &s_row_warn,  &s_row_translucent};
 
 /// The picker on screen; the XML callbacks are global, so they reach it here.
 FilamentSlotPicker* s_shown = nullptr;
@@ -218,16 +219,16 @@ void FilamentSlotPicker::publish(const Options& options, const std::vector<std::
     for (std::size_t k = 0; k < rows_.size(); ++k) {
         const helix::AvailableSlot& slot = slots_[rows_[k]];
         s_row_label.set_string(k, helix::slot_row_label(slot, slots_));
-        s_row_material.set_string(k, slot.is_empty && !slot.ghost ? std::string(lv_tr("Empty"))
-                                                                  : slot.material);
+        const helix::ui::LaneState lane = helix::ui::lane_state_of(slot.is_empty, slot.ghost);
+        s_row_material.set_string(
+            k, lane == helix::ui::LaneState::Empty ? std::string(lv_tr("Empty")) : slot.material);
         s_row_reason.set_string(k, k < reasons.size() ? reasons[k] : std::string{});
         s_row_color.set_color(k, slot.color_rgb);
         s_row_colors.set_string(k, slot.multi_color_hexes);
         s_row_finish.set_string(k, helix::filament_finish_name(slot.finish));
         s_row_translucent.set_int(k, slot.translucent ? 1 : 0);
         s_row_selected.set_int(k, same_slot(slot, current_selection_) ? 1 : 0);
-        // 1: an empty bay; 2: a ghost, the spool it remembers drawn dimmed.
-        s_row_empty.set_int(k, slot.ghost ? 2 : slot.is_empty ? 1 : 0);
+        s_row_lane.set_int(k, static_cast<int>(lane));
         s_row_warn.set_int(
             k, !slot.is_empty && !expected_material_.empty() && !slot.material.empty() &&
                        !helix::FilamentMapper::materials_match(expected_material_, slot.material)

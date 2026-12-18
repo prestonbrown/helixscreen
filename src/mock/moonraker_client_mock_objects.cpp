@@ -7,7 +7,6 @@
 #include "mock/moonraker_client_mock_impl.h"
 #include "moonraker_client_mock_internal.h"
 #include "printer_discovery.h"
-#include "snapmaker_nozzle_offset.h"
 
 #include <spdlog/spdlog.h>
 
@@ -694,6 +693,12 @@ void register_object_handlers(std::unordered_map<std::string, MethodHandler>& re
                     self->impl().lane_tags_json();
             }
             self->impl().merge_mock_ams_hardware_status(status_obj, &objects);
+            if (objects.contains("save_variables")) {
+                const json hh_variables = self->impl().happy_hare_save_variables();
+                for (const auto& [key, value] : hh_variables.items()) {
+                    status_obj["save_variables"]["variables"][key] = value;
+                }
+            }
             // multiACE on a U1: both feeder sides at rest, so the backend's
             // first frame carries each head's channel state and Auto loading, and
             // the ACE units with them, so the backend reports every unit at once.
@@ -746,6 +751,11 @@ void register_object_handlers(std::unordered_map<std::string, MethodHandler>& re
             if (objects.contains("purifier")) {
                 if (auto purifier = self->impl().purifier_status(); !purifier.empty()) {
                     status_obj["purifier"] = purifier;
+                }
+            }
+            if (objects.contains("stepper_resonance_calibrate")) {
+                if (auto ps = self->impl().phase_stepping_status(); !ps.empty()) {
+                    status_obj["stepper_resonance_calibrate"] = ps;
                 }
             }
             for (auto it = objects.begin(); it != objects.end(); ++it) {
@@ -811,7 +821,9 @@ void register_object_handlers(std::unordered_map<std::string, MethodHandler>& re
                     status_obj[name] = status;
                 }
             }
-            for (const auto& [name, status] : self->impl().led_idle_status().items()) {
+            // Held in a local: items() over the returned temporary would outlive it.
+            const json led_idle_status = self->impl().led_idle_status();
+            for (const auto& [name, status] : led_idle_status.items()) {
                 if (objects.contains(name)) {
                     status_obj[name] = status;
                 }
@@ -820,29 +832,27 @@ void register_object_handlers(std::unordered_map<std::string, MethodHandler>& re
             if (self->impl().get_printer_type() ==
                     MoonrakerClientMock::PrinterType::CREALITY_K2_PLUS &&
                 objects.contains("extruder")) {
-                status_obj["extruder"]["nozzle_diameter"] = self->impl().nozzle_properties(0).first;
+                status_obj["extruder"]["nozzle_diameter"] =
+                    self->impl().fitted_nozzle(0).diameter_mm;
             }
 
-            // The U1 reports each head's calibrated offset and its fitted nozzle
-            // (kept outside the config; printer.control.nozzle_properties changes
-            // it) on its extruder, and the offset calibration state on
-            // machine_state_manager.
             if (self->impl().get_printer_type() == MoonrakerClientMock::PrinterType::SNAPMAKER_U1) {
                 if (objects.contains("machine_state_manager")) {
                     status_obj["machine_state_manager"]["main_state"] =
-                        self->impl().nozzle_calibration_active()
-                            ? helix::snapmaker::nozzle_offset::kMainStateXyzOffsetCalibrate
-                            : 0;
+                        self->impl().u1_main_state();
                 }
+                // The U1 reports each head's calibrated offset and fitted nozzle (kept
+                // outside the config; printer.control.nozzle_properties changes it) on
+                // its extruder, and the offset-calibration state on machine_state_manager.
                 for (int head = 0; head < 4; ++head) {
                     const std::string name =
                         head == 0 ? std::string("extruder") : "extruder" + std::to_string(head);
                     if (objects.contains(name)) {
                         const auto o = self->impl().nozzle_offset(head);
                         status_obj[name]["extruder_offset"] = {o[0], o[1], o[2]};
-                        const auto [diameter, volume_type] = self->impl().nozzle_properties(head);
-                        status_obj[name]["nozzle_diameter"] = diameter;
-                        status_obj[name]["nozzle_volume_type"] = volume_type;
+                        const auto fitted = self->impl().fitted_nozzle(head);
+                        status_obj[name]["nozzle_diameter"] = fitted.diameter_mm;
+                        status_obj[name]["nozzle_volume_type"] = fitted.volume_type;
                     }
                 }
             }
@@ -973,18 +983,20 @@ void register_object_handlers(std::unordered_map<std::string, MethodHandler>& re
             if (self->impl().get_printer_type() ==
                     MoonrakerClientMock::PrinterType::CREALITY_K2_PLUS &&
                 objects.contains("extruder")) {
-                status_obj["extruder"]["nozzle_diameter"] = self->impl().nozzle_properties(0).first;
+                status_obj["extruder"]["nozzle_diameter"] =
+                    self->impl().fitted_nozzle(0).diameter_mm;
             }
-            // The U1 reports each head's fitted nozzle on its extruder, here as
-            // in the objects query: the app reads it from this snapshot.
+
+            // The U1 reports each head's fitted nozzle on its extruder; the app reads
+            // it from this snapshot.
             if (self->impl().get_printer_type() == MoonrakerClientMock::PrinterType::SNAPMAKER_U1) {
                 for (int head = 0; head < 4; ++head) {
                     const std::string name =
                         head == 0 ? std::string("extruder") : "extruder" + std::to_string(head);
                     if (objects.contains(name)) {
-                        const auto [diameter, volume_type] = self->impl().nozzle_properties(head);
-                        status_obj[name]["nozzle_diameter"] = diameter;
-                        status_obj[name]["nozzle_volume_type"] = volume_type;
+                        const auto fitted = self->impl().fitted_nozzle(head);
+                        status_obj[name]["nozzle_diameter"] = fitted.diameter_mm;
+                        status_obj[name]["nozzle_volume_type"] = fitted.volume_type;
                     }
                 }
             }
@@ -1063,6 +1075,9 @@ void register_object_handlers(std::unordered_map<std::string, MethodHandler>& re
                 status_obj[MoonrakerClientMock::Impl::kMockLaneTagsObject] =
                     self->impl().lane_tags_json();
             }
+            if (const json* mmu_fields = helix::json_util::find_member(objects, "mmu")) {
+                self->impl().set_happy_hare_subscribed_fields(*mmu_fields);
+            }
             self->impl().merge_mock_ams_hardware_status(status_obj, &objects);
             // multiACE on a U1: both feeder sides at rest, so the backend's
             // first frame carries each head's channel state and Auto loading, and
@@ -1140,6 +1155,11 @@ void register_object_handlers(std::unordered_map<std::string, MethodHandler>& re
             if (objects.contains("purifier")) {
                 if (auto purifier = self->impl().purifier_status(); !purifier.empty()) {
                     status_obj["purifier"] = purifier;
+                }
+            }
+            if (objects.contains("stepper_resonance_calibrate")) {
+                if (auto ps = self->impl().phase_stepping_status(); !ps.empty()) {
+                    status_obj["stepper_resonance_calibrate"] = ps;
                 }
             }
             for (auto it = objects.begin(); it != objects.end(); ++it) {
@@ -1319,7 +1339,9 @@ void register_object_handlers(std::unordered_map<std::string, MethodHandler>& re
                     status_obj[name] = status;
                 }
             }
-            for (const auto& [name, status] : self->impl().led_idle_status().items()) {
+            // Held in a local: items() over the returned temporary would outlive it.
+            const json led_idle_status = self->impl().led_idle_status();
+            for (const auto& [name, status] : led_idle_status.items()) {
                 if (objects.contains(name)) {
                     status_obj[name] = status;
                 }

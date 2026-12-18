@@ -50,6 +50,15 @@ PrintStatusWidgetLayoutInput idle(int w, int h) {
     return in;
 }
 
+PrintStatusWidgetLayoutInput idle_tips(int w, int h) {
+    PrintStatusWidgetLayoutInput in = idle(w, h);
+    in.tips = true;
+    in.tip = {110, 50};
+    in.greeting = {80, 20};
+    in.greeting_full_w = 200;
+    return in;
+}
+
 } // namespace
 
 TEST_CASE("print status tile: printing, the rows arrive in priority order",
@@ -209,6 +218,89 @@ TEST_CASE("print status tile: idle shows the detail line where it fits",
     CHECK(decide_print_status_widget_layout(idle(200, 110)).show_up_next);
 }
 
+TEST_CASE("print status tile: idle tips outrank the print's name",
+          "[print_status_widget][layout]") {
+    // 100 high holds the name and the buttons (70), or the tip and the buttons
+    // (95), not all three: the tip wins.
+    auto v = decide_print_status_widget_layout(idle_tips(200, 100));
+    CHECK(v.rung == SizeRung::Glance);
+    CHECK(v.show_tip);
+    // Without tips the same box keeps the name.
+    CHECK(decide_print_status_widget_layout(idle(200, 100)).rung == SizeRung::Cell);
+    // Too narrow for the widest tip title: the name stays and no tip shows.
+    auto narrow = idle_tips(130, 100);
+    narrow.tip.w = 150;
+    v = decide_print_status_widget_layout(narrow);
+    CHECK(v.rung == SizeRung::Cell);
+    CHECK_FALSE(v.show_tip);
+}
+
+TEST_CASE("print status tile: idle tips, then the last print, then the greeting",
+          "[print_status_widget][layout]") {
+    // Name, buttons and tip (120), then the detail line (140).
+    auto v = decide_print_status_widget_layout(idle_tips(200, 140));
+    CHECK(v.rung == SizeRung::Cell);
+    CHECK(v.show_tip);
+    CHECK(v.show_detail);
+    CHECK_FALSE(v.show_greeting);
+    // Then the greeting, with the lifetime print time where the width holds both.
+    v = decide_print_status_widget_layout(idle_tips(200, 160));
+    CHECK(v.show_greeting);
+    CHECK(v.greeting_full);
+    v = decide_print_status_widget_layout(idle_tips(190, 160));
+    CHECK(v.show_greeting);
+    CHECK_FALSE(v.greeting_full);
+}
+
+TEST_CASE("print status tile: the tip takes the height a Cell gave the picture",
+          "[print_status_widget][layout]") {
+    // Every row (180) leaves 60, short of a picture as big as Wide's side one (80).
+    const auto v = decide_print_status_widget_layout(idle_tips(200, 240));
+    CHECK(v.show_tip);
+    CHECK_FALSE(v.show_thumb);
+    CHECK_FALSE(v.tall);
+    CHECK(v.tip_h == 50 + 60);
+    CHECK(v.used_h == 240);
+    // Without tips that height is the picture's.
+    CHECK(decide_print_status_widget_layout(idle(200, 240)).show_thumb);
+}
+
+TEST_CASE("print status tile: a tall idle tile puts the picture on top and keeps the tip's height",
+          "[print_status_widget][layout]") {
+    // Every row (180) leaves 80: a picture as big as Wide's side one.
+    auto v = decide_print_status_widget_layout(idle_tips(200, 260));
+    CHECK(v.tall);
+    CHECK(v.rung == SizeRung::Cell);
+    CHECK(v.show_thumb);
+    CHECK(v.tip_h == 50);
+    CHECK(v.used_h == 260);
+    // A Wide tile stacks too once its spare height outgrows the side picture
+    // (400 - 400 * 6 / 10 = 160).
+    v = decide_print_status_widget_layout(idle_tips(400, 339));
+    CHECK(v.rung == SizeRung::Wide);
+    CHECK_FALSE(v.tall);
+    v = decide_print_status_widget_layout(idle_tips(400, 340));
+    CHECK(v.rung == SizeRung::Cell);
+    CHECK(v.tall);
+    CHECK(v.show_detail);
+    CHECK(v.show_greeting);
+    CHECK(v.show_up_next);
+    // Printing never stacks for the tip.
+    auto printing_tall = idle_tips(400, 400);
+    printing_tall.active = true;
+    CHECK_FALSE(decide_print_status_widget_layout(printing_tall).tall);
+}
+
+TEST_CASE("print status tile: printing shows no tip", "[print_status_widget][layout]") {
+    auto in = printing(200, 300);
+    in.tips = true;
+    in.tip = {110, 50};
+    in.greeting = {80, 20};
+    const auto v = decide_print_status_widget_layout(in);
+    CHECK_FALSE(v.show_tip);
+    CHECK_FALSE(v.show_greeting);
+}
+
 TEST_CASE("print status tile: a box that holds no rung does not fit",
           "[print_status_widget][layout]") {
     CHECK_FALSE(decide_print_status_widget_layout(printing(89, 200)).fits);
@@ -224,19 +316,24 @@ TEST_CASE("print status tile: the shown parts never overrun the box",
     int boxes = 0;
     for (int w = 60; w <= 600 && first_overrun.empty(); w += 7) {
         for (int h = 15; h <= 420 && first_overrun.empty(); h += 5) {
-            for (const bool active : {true, false}) {
-                auto in = active ? printing(w, h) : idle(w, h);
+            for (const int kind : {0, 1, 2}) {
+                const bool active = kind == 0;
+                auto in = active ? printing(w, h) : kind == 1 ? idle(w, h) : idle_tips(w, h);
                 in.big_tile = true;
                 const auto v = decide_print_status_widget_layout(in);
                 if (!v.fits)
                     continue;
                 ++boxes;
-                const bool over = v.used_h > h || (v.show_detail && in.detail.w > w) ||
-                                  (v.show_temps && in.temps.w > w) ||
-                                  (v.show_up_next && in.up_next.w > w);
+                const bool over =
+                    v.used_h > h || (v.show_detail && in.detail.w > w) ||
+                    (v.show_temps && in.temps.w > w) || (v.show_up_next && in.up_next.w > w) ||
+                    (v.show_tip && in.tip.w > w) || (v.show_greeting && in.greeting.w > w) ||
+                    (v.greeting_full && in.greeting_full_w > w);
                 if (over) {
                     first_overrun = std::to_string(w) + "x" + std::to_string(h) +
-                                    (active ? " printing" : " idle");
+                                    (active      ? " printing"
+                                     : kind == 1 ? " idle"
+                                                 : " idle+tips");
                     break;
                 }
             }

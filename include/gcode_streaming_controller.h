@@ -193,9 +193,7 @@ class GCodeStreamingController {
     GCodeStreamingController(GCodeStreamingController&&) = delete;
     GCodeStreamingController& operator=(GCodeStreamingController&&) = delete;
 
-    // =========================================================================
     // File Operations
-    // =========================================================================
 
     /**
      * @brief Open a local G-code file for streaming
@@ -273,9 +271,7 @@ class GCodeStreamingController {
      */
     std::string get_source_name() const;
 
-    // =========================================================================
     // Layer Access
-    // =========================================================================
 
     /**
      * @brief Get parsed segments for a layer
@@ -364,9 +360,7 @@ class GCodeStreamingController {
      */
     void wait_for_prefetch_idle();
 
-    // =========================================================================
     // Layer Information
-    // =========================================================================
 
     /**
      * @brief Get total number of layers
@@ -464,9 +458,7 @@ class GCodeStreamingController {
         index_mb_per_cpu_s_.store(mb_per_cpu_s, std::memory_order_relaxed);
     }
 
-    // =========================================================================
     // Cache Management
-    // =========================================================================
 
     /**
      * @brief Get cache hit rate
@@ -510,9 +502,7 @@ class GCodeStreamingController {
      */
     void respond_to_memory_pressure();
 
-    // =========================================================================
     // Metadata Access
-    // =========================================================================
 
     /**
      * @brief Resolve an object name index to a string

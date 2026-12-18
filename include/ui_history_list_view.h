@@ -39,7 +39,7 @@ class HistoryListView : public ContainerDeleteNet {
     HistoryListView(const HistoryListView&) = delete;
     HistoryListView& operator=(const HistoryListView&) = delete;
 
-    // === Setup / Cleanup ===
+    // Setup / Cleanup
 
     /**
      * @brief Initialize the list view
@@ -62,7 +62,7 @@ class HistoryListView : public ContainerDeleteNet {
      */
     void reset();
 
-    // === Population ===
+    // Population
 
     /**
      * @brief Populate view with job list
@@ -83,7 +83,7 @@ class HistoryListView : public ContainerDeleteNet {
      */
     void refresh_content(const std::vector<PrintHistoryJob>& jobs);
 
-    // === State Queries ===
+    // State Queries
 
     [[nodiscard]] bool is_initialized() const {
         return !pool_.empty();
@@ -99,31 +99,31 @@ class HistoryListView : public ContainerDeleteNet {
     }
 
   private:
-    // === Widget References ===
+    // Widget References
     lv_obj_t* container_ = nullptr;     ///< Where rows and spacers live
     lv_obj_t* scroll_parent_ = nullptr; ///< Scrollable parent (for reading scroll_y)
     lv_obj_t* leading_spacer_ = nullptr;
     lv_obj_t* trailing_spacer_ = nullptr;
 
-    // === Pool State ===
+    // Pool State
     std::vector<lv_obj_t*> pool_;
     std::vector<ssize_t> pool_indices_; ///< Maps pool slot -> job index in data vector
     RowClickCallback on_click_;
 
-    // === Visible Range ===
+    // Visible Range
     int visible_start_ = -1;
     int visible_end_ = -1;
     int total_items_ = 0; ///< Track data size to detect filter changes
 
-    // === Cached Dimensions ===
+    // Cached Dimensions
     int cached_row_height_ = 0;
     int cached_row_gap_ = 0;
 
-    // === Cached Spacer Heights (avoid redundant lv_obj_set_height -> relayout) ===
+    // Cached Spacer Heights (avoid redundant lv_obj_set_height -> relayout)
     int last_leading_height_ = -1;
     int last_trailing_height_ = -1;
 
-    // === Internal Methods ===
+    // Internal Methods
     /// Build one hidden pool row; false when the row component fails to create
     bool add_pool_row();
     void configure_row(lv_obj_t* row, size_t data_index, const PrintHistoryJob& job);
@@ -137,7 +137,7 @@ class HistoryListView : public ContainerDeleteNet {
     /// dangle; it must not outlive the tree (prestonbrown/helixscreen#1396).
     void on_netted_container_destroyed() override;
 
-    // === Static Callbacks ===
+    // Static Callbacks
     static void on_row_click_static(lv_event_t* e);
 };
 

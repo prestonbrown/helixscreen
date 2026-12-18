@@ -592,9 +592,7 @@ class Config {
      */
     void reset_to_defaults();
 
-    // ========================================================================
     // Multi-printer support
-    // ========================================================================
 
     /**
      * @brief Get the active printer's slug ID

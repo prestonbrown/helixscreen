@@ -580,7 +580,10 @@ void MoonrakerClientMock::Impl::populate_capabilities() {
               "defect_detection", "gcode_macro FILAMENT_DT_UPDATE", "gcode_macro FILAMENT_DT_QUERY",
               "gcode_macro EXTRUDER_OFFSET_ACTION_PROBE_CALIBRATE_ALL",
               "gcode_macro _EXTRUDER_OFFSET_ACTION_PRESTART",
-              "gcode_macro _EXTRUDER_OFFSET_ACTION_EXIT"}) {
+              "gcode_macro _EXTRUDER_OFFSET_ACTION_EXIT",
+              // Firmware 2.2.0's motor phase stepping.
+              "phase_stepping", "phase_stepping stepper_x", "phase_stepping stepper_y",
+              "phase_stepping_calibrate", "stepper_resonance_calibrate"}) {
             mock_objects.push_back(obj);
         }
         // The per-head hooks the offset calibration steps run.
@@ -690,6 +693,11 @@ void MoonrakerClientMock::Impl::populate_capabilities() {
     if (is_mock_happy_hare()) {
         mock_objects.push_back("mmu");
         mock_objects.push_back("mmu_machine");
+        // Happy Hare persists its statistics and counters in save_variables.
+        if (std::find(mock_objects.begin(), mock_objects.end(), "save_variables") ==
+            mock_objects.end()) {
+            mock_objects.push_back("save_variables");
+        }
     }
 
     // Probe objects: HELIX_MOCK_PROBE_TYPE, else the persona's own probe

@@ -913,6 +913,78 @@ bool AmsBackendAfc::load_sensor_at_hub(int slot_index) const {
     return false;
 }
 
+#if HELIX_HAS_PATH_SENSORS
+std::vector<PathSensor> AmsBackendAfc::path_sensors() const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    std::vector<PathSensor> out;
+    const auto state = [](bool reads) {
+        return reads ? PathSensorState::Triggered : PathSensorState::Empty;
+    };
+    for (int i = 0; i < system_info_.total_slots; ++i) {
+        const std::string lane = slots_.name_of(i);
+        const auto sensors = lane_sensors_.find(lane);
+        if (lane.empty() || sensors == lane_sensors_.end()) {
+            continue;
+        }
+        const AmsUnit* unit = system_info_.unit_for_slot(i);
+        PathSensor s;
+        s.slot = i;
+        s.unit = unit ? unit->unit_index : -1;
+        if (lane_has_prep_switch(unit_infos_, lane)) {
+            s.id = lane + "_prep";
+            s.place = PathSensorPlace::LaneEntry;
+            s.state = state(sensors->second.prep);
+            out.push_back(s);
+        }
+        s.id = lane + "_load";
+        s.place = PathSensorPlace::LaneExit;
+        s.state = state(sensors->second.load);
+        out.push_back(s);
+    }
+    for (const AmsUnit& unit : system_info_.units) {
+        if (unit.has_hub_sensor) {
+            PathSensor s;
+            s.id = "hub@" + std::to_string(unit.unit_index);
+            s.place = PathSensorPlace::HubOutput;
+            s.unit = unit.unit_index;
+            s.state = state(unit.hub_sensor_triggered);
+            out.push_back(s);
+        }
+    }
+    // With several heads, each head's sensors are on only its own lanes' routes.
+    const bool one_head = extruder_sensors_.size() == 1;
+    std::vector<const std::pair<const std::string, AfcExtruderSensors>*> heads;
+    for (const auto& entry : extruder_sensors_) {
+        heads.push_back(&entry);
+    }
+    std::sort(heads.begin(), heads.end(),
+              [](const auto* a, const auto* b) { return a->first < b->first; });
+    for (const auto* entry : heads) {
+        const std::string& head = entry->first;
+        const AfcExtruderSensors& e = entry->second;
+        PathSensor s;
+        s.shared_route = one_head;
+        if (e.start_sensor_fitted.value_or(false)) {
+            s.id = head + "_tool_start";
+            s.place = PathSensorPlace::ExtruderEntry;
+            s.state = state(e.tool_start);
+            out.push_back(s);
+        }
+        if (e.end_sensor_fitted.value_or(false)) {
+            s.id = head + "_tool_end";
+            s.place = PathSensorPlace::ToolEnd;
+            s.state = state(e.tool_end);
+            out.push_back(s);
+        }
+    }
+    return out;
+}
+
+AmsError AmsBackendAfc::set_path_sensor_enabled(const std::string& /*id*/, bool /*enabled*/) {
+    return AmsErrorHelper::not_supported("sensor enable");
+}
+#endif // HELIX_HAS_PATH_SENSORS
+
 bool AmsBackendAfc::names_extruder_unlocked(const std::string& lane_extruder,
                                             const std::string& section) const {
     // A lane names its extruder by Klipper name, resolved when its frame arrived;
@@ -1727,12 +1799,26 @@ void AmsBackendAfc::watch_print_lifecycle() {
 
 void AmsBackendAfc::on_print_lifecycle_changed() {
     bool arm = false;
+#if HELIX_HAS_AMS_STATISTICS
+    bool print_ended = false;
+#endif
     {
         std::lock_guard<std::mutex> lock(mutex_);
         arm = track_hub_strand_locked();
+#if HELIX_HAS_AMS_STATISTICS
+        const bool active =
+            api_ && job_holds_machine(api_->printer_state().print_state().get_print_lifecycle());
+        print_ended = job_was_active_ && !active;
+        job_was_active_ = active;
+#endif
     }
     if (arm)
         arm_hub_strand_timer();
+#if HELIX_HAS_AMS_STATISTICS
+    // A print's toolchanges and cuts are in afc_stats once it ends.
+    if (print_ended)
+        refresh_statistics();
+#endif
     emit_event(EVENT_STATE_CHANGED);
 }
 
@@ -2022,18 +2108,23 @@ void AmsBackendAfc::handle_status(const nlohmann::json& params) {
                     break;
                 }
             }
-            system_info_.filament_loaded = any_loaded;
-            // Only set current_slot as fallback when AFC state didn't provide
-            // an authoritative value (tool changers have ALL lanes loaded, so
-            // scanning for first loaded lane would pick the wrong one)
-            if (!current_slot_set_by_afc_state) {
-                system_info_.current_slot = any_loaded ? loaded_slot : -1;
-                spdlog::debug("[AMS AFC] Reconciliation: current_slot={} (from lane scan)",
-                              system_info_.current_slot);
-            } else {
-                spdlog::debug("[AMS AFC] Reconciliation: preserving current_slot={} (set by AFC "
-                              "state), scan found loaded_slot={}",
-                              system_info_.current_slot, loaded_slot);
+            // A machine with a carriage seats every lane in its own head, so the
+            // first LOADED lane says nothing about which head is mounted:
+            // apply_mount_state() alone decides current_slot and filament_loaded.
+            const bool carriage_machine = num_extruders_ > 1 || carriage_can_be_empty_;
+            if (!carriage_machine) {
+                system_info_.filament_loaded = any_loaded;
+                // Only set current_slot as fallback when AFC state didn't provide
+                // an authoritative value.
+                if (!current_slot_set_by_afc_state) {
+                    const int scanned = any_loaded ? loaded_slot : -1;
+                    if (scanned != system_info_.current_slot) {
+                        spdlog::debug("[AMS AFC] Reconciliation: current_slot={} (from lane scan, "
+                                      "was {})",
+                                      scanned, system_info_.current_slot);
+                    }
+                    system_info_.current_slot = scanned;
+                }
             }
         }
 
@@ -2055,18 +2146,25 @@ void AmsBackendAfc::handle_status(const nlohmann::json& params) {
         // tool's lane_loaded updated current_slot (more authoritative than the
         // default tool_to_slot_map used by reconciliation below).
         int slot_before_extruder = system_info_.current_slot;
+        // The toolchanger block below runs after the extruders, so this frame's
+        // swap state is read from the frame itself. "error" says nothing about a
+        // swap, so the previous reading stands.
+        const bool swap_in_flight = frame.toolchanger && !frame.toolchanger->status.empty() &&
+                                            frame.toolchanger->status != "error"
+                                        ? frame.toolchanger->status == "changing"
+                                        : system_info_.mount_state == MountState::CHANGING;
         bool extruder_set_active_slot = false;
         if (!extruder_names_.empty()) {
             for (const auto& ext_name : extruder_names_) {
                 if (auto it = frame.extruders.find(ext_name); it != frame.extruders.end()) {
-                    apply_extruder_object(ext_name, it->second);
+                    apply_extruder_object(ext_name, swap_in_flight, it->second);
                     state_changed = true;
                 }
             }
         } else {
             // Backward compat: single extruder fallback
             if (auto it = frame.extruders.find("extruder"); it != frame.extruders.end()) {
-                apply_extruder_object("extruder", it->second);
+                apply_extruder_object("extruder", swap_in_flight, it->second);
                 state_changed = true;
             }
         }
@@ -2146,9 +2244,15 @@ void AmsBackendAfc::handle_status(const nlohmann::json& params) {
             if (!tc.status.empty()) {
                 toolchanger_error_ = tc.status == "error";
             }
-            if (!tc.status.empty() && tc.status != "ready") {
+            // Only "changing" is a swap in flight. "uninitialized" and "initializing"
+            // follow every Klipper restart with the carriage in whatever state it
+            // was left, so they read the carriage like "ready" does. "error" says
+            // nothing about what is mounted, so the previous reading stands.
+            if (tc.status == "changing") {
                 system_info_.mount_state = MountState::CHANGING;
                 system_info_.mounted_tool = -1;
+            } else if (tc.status == "error") {
+                // keep mount_state and mounted_tool as they were
             } else if (system_info_.current_tool >= 0) {
                 system_info_.mount_state = MountState::MOUNTED;
                 system_info_.mounted_tool = system_info_.current_tool;
@@ -2173,8 +2277,11 @@ void AmsBackendAfc::handle_status(const nlohmann::json& params) {
         // Skip if AFC_extruder already set the slot for the active tool —
         // lane_loaded is more authoritative than the tool-to-slot map.
         // Uses the registry's live mapping (updated from lane "map" fields).
+        // current_tool is the outgoing tool until the swap lands, so no pass
+        // during one.
         if (!extruder_set_active_slot && !current_slot_set_by_afc_state &&
-            slots_.is_initialized() && system_info_.current_tool >= 0) {
+            system_info_.mount_state != MountState::CHANGING && slots_.is_initialized() &&
+            system_info_.current_tool >= 0) {
             int tool = system_info_.current_tool;
             int slot = slots_.slot_for_tool(tool);
             if (slot >= 0 && slot < slots_.slot_count()) {
@@ -3893,7 +4000,7 @@ void AmsBackendAfc::apply_buffer_health_to_units() {
     }
 }
 
-void AmsBackendAfc::apply_extruder_object(const std::string& ext_name,
+void AmsBackendAfc::apply_extruder_object(const std::string& ext_name, bool swap_in_flight,
                                           const afc::ExtruderObjectDelta& data) {
     // Per-extruder copy, keyed so slot_has_filament_at_toolhead() can attribute a
     // trip to the lane this extruder holds. Absent fields leave the previous
@@ -3968,6 +4075,10 @@ void AmsBackendAfc::apply_extruder_object(const std::string& ext_name,
             if (ext_tool < 0) {
                 spdlog::trace("[AMS AFC] Extruder {}: lane_loaded={} ignored (tool number "
                               "unresolved)",
+                              ext_name, lane);
+            } else if (swap_in_flight) {
+                // Mid-swap no head is on the carriage yet, so no lane is current.
+                spdlog::trace("[AMS AFC] Extruder {}: lane_loaded={} ignored (swap in flight)",
                               ext_name, lane);
             } else if (system_info_.current_slot < 0 || is_active_tool) {
                 current_lane_name_ = lane;
@@ -4500,6 +4611,10 @@ AmsBackendAfc::parse_configfile_topology(const nlohmann::json& response) {
             if (const auto* v = helix::json_util::find_member(it.value(), "form_tip")) {
                 topo.form_tip = helix::json_util::as_bool(*v);
             }
+#if HELIX_HAS_AMS_STATISTICS
+            topo.tool_cut_threshold =
+                helix::json_util::read_field<int64_t>(it.value(), "tool_cut_threshold");
+#endif
             continue;
         }
         if (key.rfind(kOpenamsPrefix, 0) == 0 && it.value().is_object()) {
@@ -4550,6 +4665,9 @@ void AmsBackendAfc::apply_configfile_topology(ConfigfileTopology topo) {
         tip_form_values_ = topo.tip_form;
         form_tip_cmd_ = std::move(topo.form_tip_cmd);
         afc_tool_cut_setting_ = topo.tool_cut;
+#if HELIX_HAS_AMS_STATISTICS
+        tool_cut_threshold_ = topo.tool_cut_threshold.value_or(afc::kDefaultToolCutThreshold);
+#endif
         afc_form_tip_setting_ = topo.form_tip;
         // What Klipper runs wins over the AFC.cfg copy and any runtime switch before it.
         if (topo.form_tip && tip_config_ && !form_tip_runtime_) {
@@ -6810,17 +6928,38 @@ std::optional<helix::ams::TagReading> AmsBackendAfc::tag_reading(int slot_index)
     if (!slot) {
         return std::nullopt;
     }
+    // Only what the spool's tag states. A TD-1 measurement is the slot's scan
+    // (SlotInfo::scanned_color_rgb), which the editor offers on its own row.
     helix::ams::TagReading reading =
         lane_rfid_tag_locked(slots_.name_of(slot_index)).value_or(helix::ams::TagReading{});
-    // The TD-1's color reading stands in where the tag states none.
-    if (!reading.color_rgb && slot->has_scan()) {
-        reading.color_rgb = *slot->scanned_color_rgb;
-    }
     if (reading.empty()) {
         return std::nullopt;
     }
     return reading;
 }
+
+#if HELIX_HAS_AMS_DEVICE_EXTRAS
+const char* AmsBackendAfc::next_spool_refusal() const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (system_info_.spoolman_url.empty()) {
+        return TR_NOOP("AFC has no Spoolman configured");
+    }
+    return nullptr;
+}
+
+AmsError AmsBackendAfc::assign_next_spool(int spool_id) {
+    if (spool_id < 0) {
+        return AmsErrorHelper::not_supported("Spool id " + std::to_string(spool_id));
+    }
+    if (spool_id == 0) {
+        return execute_gcode("SET_NEXT_SPOOL_ID");
+    }
+    if (const char* refusal = next_spool_refusal()) {
+        return AmsErrorHelper::not_supported(refusal);
+    }
+    return execute_gcode(fmt::format("SET_NEXT_SPOOL_ID SPOOL_ID={}", spool_id));
+}
+#endif // HELIX_HAS_AMS_DEVICE_EXTRAS
 
 void AmsBackendAfc::persist_slot_weight(int slot_index, float remaining_weight_g,
                                         float total_weight_g) {
@@ -6929,6 +7068,36 @@ AmsError AmsBackendAfc::set_tool_mapping_impl(int tool_number, int slot_index) {
 
     return AmsErrorHelper::success();
 }
+
+#if HELIX_HAS_TOOL_MAP_EDITOR
+AmsError AmsBackendAfc::apply_tool_mapping_batch(const std::vector<int>& target) {
+    int lanes = 0;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        lanes = slots_.slot_count();
+    }
+    for (int lane = 0; lane < lanes; ++lane) {
+        const auto wanted = std::find(target.begin(), target.end(), lane);
+        if (wanted == target.end()) {
+            continue;
+        }
+        const int tool = static_cast<int>(wanted - target.begin());
+        int holder = -1;
+        {
+            std::lock_guard<std::mutex> lock(mutex_);
+            holder = slots_.tool_for_slot(lane);
+        }
+        if (holder == tool) {
+            continue;
+        }
+        AmsError result = set_tool_mapping_impl(tool, lane);
+        if (!result.success()) {
+            return result;
+        }
+    }
+    return AmsErrorHelper::success();
+}
+#endif // HELIX_HAS_TOOL_MAP_EDITOR
 
 // Bypass Mode Operations
 

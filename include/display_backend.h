@@ -699,6 +699,17 @@ class DisplayBackend {
     }
 
     /**
+     * @brief Whether repainting the whole screen every ~20 ms costs little.
+     *
+     * Gates the black-overlay fade on boards whose backlight cannot fade
+     * (helix::select_sleep_fade). False for a CPU-blitted framebuffer, where a
+     * full-screen alpha blend per frame is slow; those boards switch instantly.
+     */
+    virtual bool full_redraw_is_cheap() const {
+        return true;
+    }
+
+    /**
      * @brief Make the next presented frame carry every pixel, not only the flushed areas.
      *
      * A backend that sends the GPU only the areas LVGL flushes keeps what it last
@@ -984,7 +995,7 @@ class DisplayBackend {
  *
  *  - `--rotate` / HELIX_DISPLAY_ROTATION with no `/display/rotate` key: the
  *    display is rotated and the key reads 0.
- *  - A DRM→fbdev rotation fallback that fails on a non-EGL build, or any rotation
+ *  - A DRM→fbdev rotation fallback that fails (a non-EGL build), or any rotation
  *    asked for on SDL: the key is non-zero and the display is NOT rotated -
  *    DisplayManager logs "Continuing without rotation" and leaves it at 0.
  *

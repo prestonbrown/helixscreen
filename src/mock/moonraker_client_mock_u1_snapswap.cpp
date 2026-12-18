@@ -131,6 +131,9 @@ nlohmann::json MoonrakerClientMock::Impl::u1_snapswap_status_json() const {
 nlohmann::json MoonrakerClientMock::Impl::mock_ams_hardware_status() const {
     nlohmann::json out = afc_status_json();
     out.update(happy_hare_status_json());
+    if (out.contains("mmu")) {
+        out["mmu"] = happy_hare_mmu_frame();
+    }
     out.update(ace_status_json());
     if (is_mock_u1_snapswap()) {
         out.update(u1_snapswap_status_json());
@@ -143,6 +146,11 @@ void MoonrakerClientMock::Impl::merge_mock_ams_hardware_status(nlohmann::json& i
     const nlohmann::json from = mock_ams_hardware_status();
     for (const auto& [name, value] : from.items()) {
         if (only && !only->contains(name)) {
+            continue;
+        }
+        // Moonraker answers a field list with those fields only.
+        if (name == "mmu" && only) {
+            into[name] = happy_hare_mmu_frame(&(*only)[name]);
             continue;
         }
         // A heater the caller already filled keeps its temperature fields.

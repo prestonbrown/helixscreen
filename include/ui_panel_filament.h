@@ -176,7 +176,7 @@ class FilamentPanel : public PanelBase {
     ~FilamentPanel() override;
 
     //
-    // === PanelBase Implementation ===
+    // PanelBase Implementation
     //
 
     /**
@@ -301,7 +301,7 @@ class FilamentPanel : public PanelBase {
     }
 
     //
-    // === Public API ===
+    // Public API
     //
 
     /**
@@ -395,7 +395,7 @@ class FilamentPanel : public PanelBase {
 
   private:
     //
-    // === Subjects (owned by this panel) ===
+    // Subjects (owned by this panel)
     //
 
     SubjectManager subjects_;
@@ -590,7 +590,7 @@ class FilamentPanel : public PanelBase {
     char material_bed_buf_[16];
 
     //
-    // === Instance State ===
+    // Instance State
     //
 
     int nozzle_current_ = 25;
@@ -730,7 +730,7 @@ class FilamentPanel : public PanelBase {
     ObserverGuard breakpoint_observer_; ///< Rebinds widgets after the ui_breakpoint <if> rebuilds
 
     //
-    // === Private Helpers ===
+    // Private Helpers
     //
 
     void update_temp_display();
@@ -799,7 +799,7 @@ class FilamentPanel : public PanelBase {
     bool has_known_op_material() const;
 
     //
-    // === Instance Handlers ===
+    // Instance Handlers
     //
 
     void handle_preset_button(int material_id);

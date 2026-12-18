@@ -164,9 +164,11 @@ ifeq ($(origin RANLIB),undefined)
 endif
 
 # Ccache integration - auto-detect and use if available (10x faster rebuilds)
+# CI passes CC="ccache gcc" and CXX="ccache g++" already; wrapping a compiler that is
+# already wrapped runs ccache on ccache, which fails. Each compiler is checked on its
+# own because an environment may wrap one and not the other.
 CCACHE := $(shell command -v ccache 2>/dev/null)
 ifneq ($(CCACHE),)
-    # Avoid double-wrapping when CC/CXX already include ccache (common in CI env).
     ifneq ($(notdir $(firstword $(CC))),ccache)
         CC := ccache $(CC)
     endif
@@ -557,11 +559,10 @@ else
     APP_SRCS := $(filter-out $(SRC_DIR)/sound/jz_pwm_sound_backend.cpp,$(APP_SRCS))
 endif
 
-# PCM piped to the rootfs player (aplay) for boards whose binary cannot reach
-# libasound (static musl) but whose userland ships alsa-utils and a card: the
-# Creality K1 series. Probed at runtime, after JzPwm: the player must be
-# executable and /dev/snd must list a playback stream, so a FlashForge board
-# without a card falls through to the M300 gate as before.
+# A board with an ALSA playback card and an `aplay` binary whose static musl
+# HelixScreen binary cannot reach libasound (the K1 series): PCM is piped to a
+# child player. Compiled into the unified MIPS build and probed at runtime after
+# jz_pwm, so an AD5X keeps its piezo and a board with neither falls through.
 ifneq (,$(filter mips k1 ad5x,$(PLATFORM_TARGET)))
     PCM_PIPE_CXXFLAGS := -DHELIX_HAS_PCM_PIPE
 else
@@ -752,8 +753,10 @@ else
     LIBHV_LIBS := $(LIBHV_LIB)
 endif
 
-# libhv generates include/hv headers during libhv-build. Track json.hpp so a
-# stale archive cannot be reused when generated headers are missing.
+# libhv's build generates the headers under include/hv/ (json.hpp among them). A
+# libhv built into build/ keeps its archive across a checkout that lost the
+# generated headers, so the header is tracked on its own: with a system or Yocto
+# libhv there is nothing to rebuild and the variable stays empty.
 ifneq ($(LIBHV_LIB),)
     LIBHV_JSON_HEADER := $(LIBHV_DIR)/include/hv/json.hpp
 else
@@ -1525,7 +1528,8 @@ $(OBJ_DIR)/ui/ui_tap_audit.o: $(XML_NAMES_INC)
 
 # Refresh CONTRIBUTORS.txt from git history (respects .mailmap).
 # Unions primary authors (%aN) with Co-authored-by trailer names so pair- and
-# co-authored work is credited too. Run before release to pick up new
+# co-authored work is credited too, minus the names in .contributors-exclude
+# (authors none of whose code ships any more). Run before release to pick up new
 # contributors, then commit the result.
 .PHONY: update-contributors
 update-contributors:
@@ -1540,7 +1544,9 @@ update-contributors:
 			| sed -E 's/ *<[^>]*>//'; \
 	} | sort -u \
 		| grep -ivE 'bot\b|\[bot\]|dependabot|github-actions|claude' \
-		| awk 'length >= 2' > CONTRIBUTORS.txt
+		| awk 'length >= 2' \
+		| awk 'NR == FNR { if ($$0 !~ /^#/ && $$0 != "") skip[$$0] = 1; next } !($$0 in skip)' \
+			.contributors-exclude - > CONTRIBUTORS.txt
 	@if [ -s $(BUILD_DIR)/.contrib-extras ]; then cat $(BUILD_DIR)/.contrib-extras >> CONTRIBUTORS.txt; fi
 	@rm -f $(BUILD_DIR)/.contrib-extras
 	@echo "$(GREEN)✓ CONTRIBUTORS.txt updated ($$(wc -l < CONTRIBUTORS.txt) contributors)$(RESET)"

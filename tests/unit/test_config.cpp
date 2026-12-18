@@ -2615,6 +2615,40 @@ TEST_CASE("Config::init() carries the update channel across the migration floor"
     }
 }
 
+// v9→v10: each "power" widget becomes the next power_device instance on its panel,
+// numbered past the highest one any page of that panel already holds.
+TEST_CASE("Config: v9→v10 renumbers power widgets past the panel's highest power_device",
+          "[core][config][migration][v10]") {
+    json power_page = {{"widgets", json::array({{{"id", "power"}}, {{"id", "temps"}}})}};
+    json v9_config = {
+        {"config_version", 9},
+        {"active_printer_id", "k1c"},
+        {"printers",
+         {{"show_printer_switcher", false},
+          {"k1c",
+           {{"panel_widgets",
+             {{"home",
+               {{"pages", json::array({{{"widgets", json::array({{{"id", "power_device:3"}}})}},
+                                       power_page,
+                                       {{"widgets", json::array({{{"id", "power"}}})}}})}}},
+              {"controls", {{"pages", json::array({power_page})}}}}}}}}}};
+
+    SettingsFile file("helix_test_v9_to_v10", v9_config);
+    BackupGuard guard;
+    Config test_config;
+    test_config.init(file.path);
+
+    const std::string home = "/printers/k1c/panel_widgets/home/pages/";
+    CHECK(test_config.get<std::string>(home + "1/widgets/0/id") == "power_device:4");
+    CHECK(test_config.get<std::string>(home + "2/widgets/0/id") == "power_device:5");
+    CHECK(test_config.get<std::string>(home + "1/widgets/0/config/device") == "__all__");
+    CHECK(test_config.get<std::string>(home + "1/widgets/0/config/icon") == "power_cycle");
+    CHECK(test_config.get<std::string>(home + "1/widgets/1/id") == "temps");
+    // Another panel counts from its own widgets.
+    CHECK(test_config.get<std::string>(
+              "/printers/k1c/panel_widgets/controls/pages/0/widgets/0/id") == "power_device:1");
+}
+
 // v10→v11 migration: PID heat rates to shared thermal path + strip heating phases
 
 TEST_CASE("Config: v10→v11 migration moves heat rates and strips heating phases",

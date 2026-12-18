@@ -77,9 +77,7 @@ class PrinterExcludedObjectsState {
         object_geometry_.clear();
     }
 
-    // ========================================================================
     // Setters
-    // ========================================================================
 
     /**
      * @brief Apply the exclude_object object of a Klipper status frame
@@ -143,9 +141,7 @@ class PrinterExcludedObjectsState {
      */
     void clear_objects();
 
-    // ========================================================================
     // Subject accessors
-    // ========================================================================
 
     /**
      * @brief Get excluded objects version subject
@@ -183,9 +179,7 @@ class PrinterExcludedObjectsState {
         return &defined_objects_count_;
     }
 
-    // ========================================================================
     // Query methods
-    // ========================================================================
 
     /**
      * @brief Get the current set of excluded objects

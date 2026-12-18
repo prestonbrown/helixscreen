@@ -25,9 +25,7 @@
 
 namespace helix {
 
-// ============================================================================
 // Category Helpers
-// ============================================================================
 
 const char* category_to_string(PrintStartOpCategory category) {
     // Delegate to the shared category_key() function from operation_patterns.h
@@ -35,9 +33,7 @@ const char* category_to_string(PrintStartOpCategory category) {
     return category_key(category);
 }
 
-// ============================================================================
 // PrintStartAnalysis Methods
-// ============================================================================
 
 bool PrintStartAnalysis::has_operation(PrintStartOpCategory category) const {
     return std::any_of(
@@ -102,15 +98,11 @@ std::string PrintStartAnalysis::summary() const {
     return ss;
 }
 
-// ============================================================================
 // Operation Detection Patterns - Now using shared operation_patterns.h
-// ============================================================================
 // All patterns are defined in operation_patterns.h and accessed via
 // kOperationKeywords[] and get_skip_variations()
 
-// ============================================================================
 // PrintStartAnalyzer Implementation
-// ============================================================================
 
 namespace {
 
@@ -644,9 +636,7 @@ PrintStartOpCategory PrintStartAnalyzer::categorize_operation(const std::string&
     return PrintStartOpCategory::UNKNOWN;
 }
 
-// ============================================================================
 // Parsing Helpers
-// ============================================================================
 
 std::vector<PrintStartOperation> PrintStartAnalyzer::detect_operations(const std::string& gcode) {
     std::vector<PrintStartOperation> operations;

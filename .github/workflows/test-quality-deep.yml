@@ -75,8 +75,8 @@ jobs:
     - name: Install build deps
       run: |
         sudo rm -f /etc/apt/sources.list.d/google-chrome*.list
-        sudo apt-get update
-        sudo apt-get install -y libsdl2-dev libfmt-dev libcairo2-dev libpango1.0-dev \
+        helix-apt update
+        helix-apt install -y libsdl2-dev libfmt-dev libcairo2-dev libpango1.0-dev \
           libpng-dev libjpeg-dev libnl-3-dev libnl-genl-3-dev
 
     - name: Apply submodule patches
@@ -119,8 +119,8 @@ jobs:
     - name: Install build deps
       run: |
         sudo rm -f /etc/apt/sources.list.d/google-chrome*.list
-        sudo apt-get update
-        sudo apt-get install -y libsdl2-dev libfmt-dev libcairo2-dev libpango1.0-dev \
+        helix-apt update
+        helix-apt install -y libsdl2-dev libfmt-dev libcairo2-dev libpango1.0-dev \
           libpng-dev libjpeg-dev libnl-3-dev libnl-genl-3-dev
 
     - name: Apply submodule patches

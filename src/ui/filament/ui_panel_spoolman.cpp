@@ -21,6 +21,7 @@
 #include "label_printer_settings.h"
 #include "label_printer_utils.h"
 #endif
+#include "filament_op_execute.h"
 #include "format_utils.h"
 #include "i18n_plural.h"
 #include "i_moonraker_api.h"
@@ -517,6 +518,14 @@ void SpoolmanPanel::handle_context_action(helix::ui::SpoolmanContextMenu::MenuAc
 
     case MenuAction::EDIT:
         show_edit_modal(spool_id);
+        break;
+
+    case MenuAction::NEXT_LOAD:
+        // The record in hand names the spool in the next-load line.
+        if (const SpoolInfo* spool = find_cached_spool(spool_id)) {
+            SpoolmanManager::cache_identity(*spool);
+        }
+        helix::ui::assign_next_load(spool_id);
         break;
 
 #if HELIX_HAS_LABEL_PRINTER

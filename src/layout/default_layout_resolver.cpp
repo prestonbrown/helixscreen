@@ -35,14 +35,16 @@ std::string capability_key(const json& by_bp, const std::string& base,
         return {};
     }
     const std::string prefix = base + '+';
-    for (auto it = by_bp.begin(); it != by_bp.end(); ++it) {
-        const std::string& key = it.key();
-        if (key.size() > prefix.size() && key.compare(0, prefix.size(), prefix) == 0 &&
+    // subject_value records each subject it reads, so nothing past the match is read.
+    std::string found;
+    ju::for_each_member(by_bp, [&](const std::string& key, const json&) {
+        if (found.empty() && key.size() > prefix.size() &&
+            key.compare(0, prefix.size(), prefix) == 0 &&
             subject_value(key.substr(prefix.size())) != 0) {
-            return key;
+            found = key;
         }
-    }
-    return {};
+    });
+    return found;
 }
 
 } // namespace
@@ -86,14 +88,14 @@ std::string choose_placement_key(const json& by_bp, UiBreakpoint breakpoint, int
                 !key.empty()) {
                 return key;
             }
-            if (by_bp.contains(tier + suffix)) {
+            if (ju::has_member(by_bp, tier + suffix)) {
                 return tier + suffix;
             }
         }
         if (std::string key = capability_key(by_bp, tier, subject_value); !key.empty()) {
             return key;
         }
-        if (by_bp.contains(tier)) {
+        if (ju::has_member(by_bp, tier)) {
             return tier;
         }
     }
@@ -125,10 +127,10 @@ void merge_entries(json& base, const json& overlay) {
     if (!base.is_array()) {
         base = json::array();
     }
-    for (const auto& entry : overlay) {
+    ju::for_each_element(overlay, [&](const json& entry) {
         const std::string key = entry_key(entry);
         if (key.empty()) {
-            continue;
+            return;
         }
         auto it = base.begin();
         while (it != base.end() && entry_key(*it) != key) {
@@ -143,7 +145,7 @@ void merge_entries(json& base, const json& overlay) {
         } else {
             base.push_back(entry);
         }
-    }
+    });
 }
 
 /// Per-key replacement of an object member: overlay `disabled` tiers and
@@ -157,13 +159,23 @@ void merge_object_member(json& base, const json& overlay, const char* key) {
     if (!b.is_object()) {
         b = json::object();
     }
-    for (auto it = o->begin(); it != o->end(); ++it) {
-        b[it.key()] = it.value();
-    }
+    ju::for_each_member(*o, [&](const std::string& k, const json& v) { b[k] = v; });
 }
 
 json apply_overlay(const json& table, const json& overlay) {
     json doc = table;
+    // A whole overlay is a complete arrangement: it keeps the table's candidate
+    // lists and replaces everything that places or declares, so an anchor the
+    // table gains later never leaks into it.
+    if (ju::safe_bool(overlay, "whole")) {
+        for (const char* key : {"anchors", "disabled", "gaps", "variants"}) {
+            const json* o = ju::find_member(overlay, key);
+            doc[key] =
+                o ? *o : (std::string_view(key) == "anchors" ? json::array() : json::object());
+        }
+        merge_object_member(doc, overlay, "candidate_lists");
+        return doc;
+    }
     if (const json* a = array_member(overlay, "anchors")) {
         merge_entries(doc["anchors"], *a);
     }
@@ -178,15 +190,14 @@ json apply_overlay(const json& table, const json& overlay) {
     if (!variants.is_object()) {
         variants = json::object();
     }
-    for (auto it = ov->begin(); it != ov->end(); ++it) {
-        json& v = variants[it.key()];
+    ju::for_each_member(*ov, [&](const std::string& name, const json& o) {
+        json& v = variants[name];
         // A bare-array variant is the anchors-only form of the object form.
         if (v.is_array()) {
-            v = json{{"anchors", v}};
+            v = ju::ObjectBuilder().add("anchors", std::move(v)).build();
         } else if (!v.is_object()) {
             v = json::object();
         }
-        const json& o = it.value();
         if (o.is_array()) {
             merge_entries(v["anchors"], o);
         } else if (o.is_object()) {
@@ -195,7 +206,7 @@ json apply_overlay(const json& table, const json& overlay) {
             }
             merge_object_member(v, o, "disabled");
         }
-    }
+    });
     return doc;
 }
 
@@ -215,14 +226,11 @@ bool read_rect(const json& at, int out[4]) {
 
 /// Whether every cell of an alternative lies inside a @p region_w x @p region_h box.
 bool cells_fit(const json& cells, int region_w, int region_h) {
-    for (const auto& cell : cells) {
+    return !ju::any_element(cells, [&](const json& cell) {
         const json* at = ju::find_member(cell, "at");
         int r[4];
-        if (!at || !read_rect(*at, r) || r[0] + r[2] > region_w || r[1] + r[3] > region_h) {
-            return false;
-        }
-    }
-    return true;
+        return !at || !read_rect(*at, r) || r[0] + r[2] > region_w || r[1] + r[3] > region_h;
+    });
 }
 
 /// The ids @p owner's `disabled` map switches off at @p bp on a @p cols x @p rows
@@ -250,11 +258,11 @@ Candidate read_candidate(const json& c) {
     }
     out.id = ju::safe_string(c, "id");
     if (const json* req = array_member(c, "requires")) {
-        for (const auto& r : *req) {
+        ju::for_each_element(*req, [&](const json& r) {
             if (r.is_string()) {
                 out.requires_.push_back(r.get<std::string>());
             }
-        }
+        });
     }
     return out;
 }
@@ -287,11 +295,11 @@ class Resolver {
         if (!ids) {
             return;
         }
-        for (const auto& id : *ids) {
+        ju::for_each_element(*ids, [&](const json& id) {
             if (id.is_string() && find_widget_def(id.get_ref<const std::string&>())) {
                 tier_disabled_.insert(id.get<std::string>());
             }
-        }
+        });
     }
 
     void place_anchor(const json& anchor) {
@@ -316,9 +324,7 @@ class Resolver {
             cfg = *ac;
         }
         if (const json* pc = ju::find_member(*p, "config"); pc && pc->is_object()) {
-            for (auto it = pc->begin(); it != pc->end(); ++it) {
-                cfg[it.key()] = it.value();
-            }
+            ju::for_each_member(*pc, [&](const std::string& k, const json& v) { cfg[k] = v; });
         }
         place(id, ju::safe_int(*p, "col", 0), ju::safe_int(*p, "row", 0),
               ju::safe_int(*p, "colspan", def->colspan), ju::safe_int(*p, "rowspan", def->rowspan),
@@ -413,15 +419,9 @@ class Resolver {
 
     /// True when any candidate in @p list qualifies.
     bool any_qualifies(const json* list) {
-        if (!list) {
-            return false;
-        }
-        for (const auto& c : *list) {
-            if (qualifies(read_candidate(c))) {
-                return true;
-            }
-        }
-        return false;
+        return list != nullptr && ju::any_element(*list, [this](const json& c) {
+                   return qualifies(read_candidate(c));
+               });
     }
 
     /// Fill the region at (@p rc, @p rr) from the first alternative that fits
@@ -441,45 +441,46 @@ class Resolver {
             if (!last && !any_qualifies(cell_candidates((*cells)[0], doc_))) {
                 continue;
             }
-            for (const auto& cell : *cells) {
+            ju::for_each_element(*cells, [&](const json& cell) {
                 int at[4];
                 read_rect(*ju::find_member(cell, "at"), at);
                 const json* list = cell_candidates(cell, doc_);
                 if (!list) {
-                    continue;
+                    return;
                 }
-                for (const auto& c : *list) {
+                ju::any_element(*list, [&](const json& c) {
                     Candidate cand = read_candidate(c);
-                    if (qualifies(cand)) {
-                        place(cand.id, rc + at[0], rr + at[1], at[2], at[3], json::object());
-                        break;
+                    if (!qualifies(cand)) {
+                        return false;
                     }
-                }
-            }
+                    place(cand.id, rc + at[0], rr + at[1], at[2], at[3], json::object());
+                    return true;
+                });
+            });
             return true;
         }
         return false;
     }
 
     void note_candidates(const json& alternatives) {
-        for (const auto& alt : alternatives) {
+        ju::for_each_element(alternatives, [&](const json& alt) {
             const json* cells = array_member(alt, "cells");
             if (!cells) {
-                continue;
+                return;
             }
-            for (const auto& cell : *cells) {
+            ju::for_each_element(*cells, [&](const json& cell) {
                 const json* list = cell_candidates(cell, doc_);
                 if (!list) {
-                    continue;
+                    return;
                 }
-                for (const auto& c : *list) {
+                ju::for_each_element(*list, [&](const json& c) {
                     Candidate cand = read_candidate(c);
                     if (!cand.id.empty() && find_widget_def(cand.id)) {
                         named_.insert(cand.id);
                     }
-                }
-            }
-        }
+                });
+            });
+        });
     }
 
     void place(const std::string& id, int col, int row, int colspan, int rowspan, json config) {
@@ -505,7 +506,8 @@ class Resolver {
 
 std::string make_signature(std::string_view tier, int cols, int rows,
                            const std::vector<std::string>& chain, std::string_view preset,
-                           const std::map<std::string, int>& consulted, int table_version = 0) {
+                           const std::map<std::string, int>& consulted, int table_version = 0,
+                           std::string_view template_name = {}, int template_version = 0) {
     std::string sig(tier);
     sig += '|' + std::to_string(cols) + '|' + std::to_string(rows) + '|';
     for (size_t i = 0; i < chain.size(); ++i) {
@@ -522,6 +524,11 @@ std::string make_signature(std::string_view tier, int cols, int rows,
     if (table_version > 0) {
         sig += "|table=" + std::to_string(table_version);
     }
+    if (!template_name.empty()) {
+        sig += "|template=";
+        sig += template_name;
+        sig += '@' + std::to_string(template_version);
+    }
     return sig;
 }
 
@@ -535,13 +542,10 @@ bool slot_fits_grid(const json& slot, int col, int row, int cols, int rows) {
     if (!alternatives) {
         return true;
     }
-    for (const auto& alt : *alternatives) {
+    return ju::any_element(*alternatives, [&](const json& alt) {
         const json* cells = array_member(alt, "cells");
-        if (cells && !cells->empty() && cells_fit(*cells, cols - col, rows - row)) {
-            return true;
-        }
-    }
-    return false;
+        return cells && !cells->empty() && cells_fit(*cells, cols - col, rows - row);
+    });
 }
 
 /// Whether @p list places anything at @p bp, and if so whether everything it
@@ -553,33 +557,39 @@ TierFit tier_fit(const json& list, const json* disabled_owner, UiBreakpoint bp, 
                  const std::function<int(const std::string&)>& subject_value) {
     const json* disabled = tier_disabled_ids(disabled_owner, bp, cols, rows, subject_value);
     bool authored = false;
-    for (const auto& entry : list) {
+    // Stops at the first entry that lands off the grid.
+    const bool off_grid = ju::any_element(list, [&](const json& entry) {
         const json* placements = entry.is_object() ? ju::find_member(entry, "placements") : nullptr;
         if (!placements || !placements->is_object()) {
-            continue;
+            return false;
         }
         const std::string key = choose_placement_key(*placements, bp, cols, rows, subject_value);
         const json* p = key.empty() ? nullptr : ju::find_member(*placements, key.c_str());
         if (!p || !p->is_object()) {
-            continue;
+            return false;
         }
         authored = true;
         if (cols <= 0 || rows <= 0) {
-            continue;
+            return false;
         }
         const int col = ju::safe_int(*p, "col", 0);
         const int row = ju::safe_int(*p, "row", 0);
-        if (disabled && std::find(disabled->begin(), disabled->end(),
-                                  json(ju::safe_string(entry, "id"))) != disabled->end()) {
-            continue;
+        if (disabled) {
+            const std::string id = ju::safe_string(entry, "id");
+            if (ju::any_element(*disabled, [&id](const json& d) {
+                    return d.is_string() && d.get_ref<const std::string&>() == id;
+                })) {
+                return false;
+            }
         }
         const bool on_grid = ju::find_member(entry, "slot")
                                  ? slot_fits_grid(entry, col, row, cols, rows)
                                  : col + ju::safe_int(*p, "colspan", 1) <= cols &&
                                        row + ju::safe_int(*p, "rowspan", 1) <= rows;
-        if (!on_grid) {
-            return TierFit::OffGrid;
-        }
+        return !on_grid;
+    });
+    if (off_grid) {
+        return TierFit::OffGrid;
     }
     return authored ? TierFit::Fits : TierFit::Unauthored;
 }
@@ -614,20 +624,35 @@ int effective_tier(const json& list, const json* disabled_owner, int bp, int col
 
 } // namespace
 
+json overlaid_table(const json& table, const json& overlay) {
+    return apply_overlay(table, overlay);
+}
+
 ResolvedDefault resolve_default_layout(const json& table, const json* overlay,
                                        std::string_view tier, int cols, int rows,
                                        const std::vector<std::string>& variant_chain,
-                                       std::string_view preset, const CapabilitySnapshot& caps) {
+                                       std::string_view preset, const CapabilitySnapshot& caps,
+                                       const json* layout_template,
+                                       std::string_view template_name) {
     ResolvedDefault out;
+    const bool templated = layout_template && layout_template->is_object();
+    if (!templated) {
+        template_name = {};
+    }
+    const int template_version = templated ? ju::safe_int(*layout_template, "version", 0) : 0;
     const int bp = breakpoint_from_name(std::string(tier).c_str());
     if (!table.is_object() || bp < 0) {
-        out.signature = make_signature(tier, cols, rows, variant_chain, preset, {});
+        out.signature = make_signature(tier, cols, rows, variant_chain, preset, {}, 0,
+                                       template_name, template_version);
         return out;
     }
 
     json merged;
     if (overlay && overlay->is_object()) {
         merged = apply_overlay(table, *overlay);
+    }
+    if (templated) {
+        merged = apply_overlay(merged.is_object() ? merged : table, *layout_template);
     }
     const json& doc = merged.is_object() ? merged : table;
 
@@ -676,24 +701,25 @@ ResolvedDefault resolve_default_layout(const json& table, const json* overlay,
     Resolver r(doc, as_breakpoint(tier_bp < 0 ? bp : tier_bp), cols, rows, caps);
     if (list && tier_bp >= 0) {
         r.collect_tier_disabled(disabled_owner);
-        for (const auto& entry : *list) {
+        ju::for_each_element(*list, [&r](const json& entry) {
             if (entry.is_object() && !ju::find_member(entry, "slot")) {
                 r.place_anchor(entry);
             }
-        }
-        for (const auto& entry : *list) {
+        });
+        ju::for_each_element(*list, [&r](const json& entry) {
             if (entry.is_object() && ju::find_member(entry, "slot")) {
                 r.fill_slot(entry);
             }
-        }
+        });
     }
 
     out.placed = r.take_placed();
     out.disabled = r.disabled();
     std::map<std::string, int> consulted = r.consulted();
     consulted.insert(fit_consulted.begin(), fit_consulted.end());
-    out.signature = make_signature(tier, cols, rows, variant_chain, preset, consulted,
-                                   ju::safe_int(doc, "version", 0));
+    out.signature =
+        make_signature(tier, cols, rows, variant_chain, preset, consulted,
+                       ju::safe_int(doc, "version", 0), template_name, template_version);
     out.ok = !out.placed.empty();
     spdlog::debug("[DefaultLayoutResolver] tier={} grid={}x{} table={} placed={} disabled={} "
                   "signature={}",
@@ -722,45 +748,42 @@ void add_key_subjects(const json* by_key, std::set<std::string>& out) {
     if (!by_key || !by_key->is_object()) {
         return;
     }
-    for (auto it = by_key->begin(); it != by_key->end(); ++it) {
-        const auto plus = it.key().find('+');
-        if (plus != std::string::npos && plus + 1 < it.key().size()) {
-            out.insert(it.key().substr(plus + 1));
+    ju::for_each_member(*by_key, [&out](const std::string& key, const json&) {
+        const auto plus = key.find('+');
+        if (plus != std::string::npos && plus + 1 < key.size()) {
+            out.insert(key.substr(plus + 1));
         }
-    }
+    });
 }
 
 void add_entry_list_subjects(const json& list, std::set<std::string>& out) {
-    for (const auto& entry : list) {
+    ju::for_each_element(list, [&out](const json& entry) {
         if (!entry.is_object()) {
-            continue;
+            return;
         }
         add_key_subjects(ju::find_member(entry, "placements"), out);
         if (!ju::find_member(entry, "slot")) {
             add_gate(ju::safe_string(entry, "id"), out);
-            continue;
+            return;
         }
         const json* alternatives = array_member(entry, "alternatives");
         if (!alternatives) {
-            continue;
+            return;
         }
-        for (const auto& alt : *alternatives) {
+        ju::for_each_element(*alternatives, [&out](const json& alt) {
             const json* cells = array_member(alt, "cells");
             if (!cells) {
-                continue;
+                return;
             }
-            for (const auto& cell : *cells) {
+            ju::for_each_element(*cells, [&out](const json& cell) {
                 // Named lists are walked once, from `candidate_lists`.
-                const json* inline_list = array_member(cell, "candidates");
-                if (!inline_list) {
-                    continue;
+                if (const json* inline_list = array_member(cell, "candidates")) {
+                    ju::for_each_element(*inline_list,
+                                         [&out](const json& c) { add_candidate_subjects(c, out); });
                 }
-                for (const auto& c : *inline_list) {
-                    add_candidate_subjects(c, out);
-                }
-            }
-        }
-    }
+            });
+        });
+    });
 }
 
 } // namespace
@@ -776,7 +799,7 @@ std::vector<std::string> subjects_named_by(const json& table) {
     add_key_subjects(ju::find_member(table, "disabled"), out);
     if (const json* variants = ju::find_member(table, "variants");
         variants && variants->is_object()) {
-        for (const auto& v : *variants) {
+        ju::for_each_member(*variants, [&out](const std::string&, const json& v) {
             if (v.is_array()) {
                 add_entry_list_subjects(v, out);
             } else if (v.is_object()) {
@@ -785,18 +808,13 @@ std::vector<std::string> subjects_named_by(const json& table) {
                 }
                 add_key_subjects(ju::find_member(v, "disabled"), out);
             }
-        }
+        });
     }
     if (const json* lists = ju::find_member(table, "candidate_lists");
         lists && lists->is_object()) {
-        for (const auto& list : *lists) {
-            if (!list.is_array()) {
-                continue;
-            }
-            for (const auto& c : list) {
-                add_candidate_subjects(c, out);
-            }
-        }
+        ju::for_each_member(*lists, [&out](const std::string&, const json& list) {
+            ju::for_each_element(list, [&out](const json& c) { add_candidate_subjects(c, out); });
+        });
     }
     return {out.begin(), out.end()};
 }
@@ -806,23 +824,23 @@ std::string arrangement_hash(const json& pages_payload) {
     size_t page_count = 0;
     if (const json* pages = array_member(pages_payload, "pages")) {
         page_count = pages->size();
-        for (const auto& page : *pages) {
+        ju::for_each_element(*pages, [&text](const json& page) {
             text += '[';
             if (const json* widgets = array_member(page, "widgets")) {
-                for (const auto& w : *widgets) {
+                ju::for_each_element(*widgets, [&text](const json& w) {
                     const std::string id = ju::safe_string(w, "id");
                     const int col = ju::safe_int(w, "col", -1);
                     const int row = ju::safe_int(w, "row", -1);
                     if (id.empty() || !ju::safe_bool(w, "enabled", true) || col < 0 || row < 0) {
-                        continue;
+                        return;
                     }
                     text += id + ',' + std::to_string(col) + ',' + std::to_string(row) + ',' +
                             std::to_string(ju::safe_int(w, "colspan", 0)) + ',' +
                             std::to_string(ju::safe_int(w, "rowspan", 0)) + ';';
-                }
+                });
             }
             text += ']';
-        }
+        });
     }
     text += '#' + std::to_string(page_count);
 

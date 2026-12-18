@@ -8,7 +8,7 @@
 load helpers
 
 HOOKS_DIR="assets/config/platform"
-HOOK_FILES="hooks-qidi.sh hooks-ad5m-forgex.sh hooks-ad5m-kmod.sh hooks-ad5m-zmod.sh hooks-pi.sh hooks-k1.sh hooks-k2.sh hooks-snapmaker-u1.sh"
+HOOK_FILES="hooks-qidi.sh hooks-cc1.sh hooks-ad5m-forgex.sh hooks-ad5m-kmod.sh hooks-ad5m-zmod.sh hooks-pi.sh hooks-k1.sh hooks-k2.sh hooks-snapmaker-u1.sh"
 REQUIRED_FUNCTIONS="platform_stop_competing_uis platform_enable_backlight platform_wait_for_services platform_pre_start platform_post_stop"
 
 # --- Hook contract tests: every hook file must define all 5 functions ---
@@ -328,6 +328,40 @@ INIT_SCRIPT="config/helixscreen.init"
     grep -q 'stop)' "$INIT_SCRIPT"
     grep -q 'restart' "$INIT_SCRIPT"
     grep -q 'status)' "$INIT_SCRIPT"
+}
+
+@test "cc1 hooks define all required functions" {
+    ( . "$HOOKS_DIR/hooks-cc1.sh"
+      for func in $REQUIRED_FUNCTIONS; do
+          type "$func" >/dev/null 2>&1 || exit 1
+      done )
+}
+
+# Runs the cc1 stop hook with `pidof` reporting $1 as the only running UI and
+# the signalling and sleeping commands recorded instead of executed.
+run_cc1_stop_hook() {
+    run sh -c '
+        . "$1"
+        pidof() { [ "$1" = "$RUNNING_UI" ] && echo 4242; }
+        ps() { :; }
+        killall() { echo "killall $*"; }
+        sleep() { echo "sleep $*"; }
+        platform_stop_competing_uis
+    ' sh "$HOOKS_DIR/hooks-cc1.sh"
+}
+
+@test "cc1 stop hook signals a running competing UI, then waits a second" {
+    RUNNING_UI=guppyscreen run_cc1_stop_hook
+    [ "$status" -eq 0 ]
+    echo "$output" | grep -qx "killall guppyscreen"
+    echo "$output" | grep -qx "sleep 1"
+}
+
+@test "cc1 stop hook does not wait when nothing was running" {
+    RUNNING_UI=none run_cc1_stop_hook
+    [ "$status" -eq 0 ]
+    ! echo "$output" | grep -q "sleep"
+    ! echo "$output" | grep -q "killall"
 }
 
 @test "qidi hooks define all required functions" {

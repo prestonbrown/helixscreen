@@ -1527,6 +1527,15 @@ void AmsBackendMock::force_slot_remaining(int slot_index, float remaining_m) {
     }
 }
 
+void AmsBackendMock::force_slot_scan(int slot_index, uint32_t rgb, float td) {
+    std::lock_guard<std::mutex> lock(mutex_);
+
+    if (auto* entry = slots_.get_mut(slot_index)) {
+        entry->info.scanned_color_rgb = rgb;
+        entry->info.scanned_td = td;
+    }
+}
+
 void AmsBackendMock::set_slot_error(int slot_index, std::optional<SlotError> error) {
     std::lock_guard<std::mutex> lock(mutex_);
 

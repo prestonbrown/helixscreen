@@ -1,5 +1,5 @@
 diff --git a/http/client/WebSocketClient.cpp b/http/client/WebSocketClient.cpp
-index aa4c7d5..45f2a64 100644
+index 375bbbf..075071a 100644
 --- a/http/client/WebSocketClient.cpp
 +++ b/http/client/WebSocketClient.cpp
 @@ -13,6 +13,9 @@ WebSocketClient::WebSocketClient(EventLoopPtr loop)
@@ -12,7 +12,7 @@ index aa4c7d5..45f2a64 100644
  }
  
  WebSocketClient::~WebSocketClient() {
-@@ -63,6 +66,19 @@ int WebSocketClient::open(const char* _url, const http_headers& headers) {
+@@ -72,6 +75,19 @@ int WebSocketClient::open(const char* _url, const http_headers& headers) {
  
      onConnection = [this](const WebSocketChannelPtr& channel) {
          if (channel->isConnected()) {
@@ -32,7 +32,7 @@ index aa4c7d5..45f2a64 100644
              state = CONNECTED;
              // websocket_handshake
              http_req_->headers["Connection"] = "Upgrade";
-@@ -91,6 +107,17 @@ int WebSocketClient::open(const char* _url, const http_headers& headers) {
+@@ -100,6 +116,17 @@ int WebSocketClient::open(const char* _url, const http_headers& headers) {
              http_resp_ = std::make_shared<HttpResponse>();
              http_parser_->InitResponse(http_resp_.get());
          } else {

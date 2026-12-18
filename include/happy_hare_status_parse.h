@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
+#include "ams_path_sensors.h"
 #include "ams_types.h"
 #include "json_fwd.h"
 #include "lane_translation.h"
@@ -40,6 +41,16 @@ struct MmuCoreDelta {
     std::optional<int> filament_pos;
     std::optional<int> bowden_progress; ///< clamped to [-1, 100]
     std::optional<bool> has_bypass;
+    /// `enabled`: false after MMU ENABLE=0, when Happy Hare refuses every MMU command.
+    std::optional<bool> enabled;
+    /// `is_homed`: every unit's selector knows its position. A unit without a
+    /// moving selector always reads homed.
+    std::optional<bool> is_homed;
+    /// `next_tool`: the tool the change under way is loading, -1 between changes.
+    std::optional<int> next_tool;
+    /// `print_state` names a job Happy Hare is running or holding paused ("started",
+    /// "printing", "pause_locked", "paused"). Its own print start clears next_tool.
+    std::optional<bool> in_print;
 };
 
 /// How many gates there are and how they split across units.
@@ -68,6 +79,10 @@ struct GateIdentityDelta {
     /// 4.2 gate_remaining_weight / gate_initial_weight: net grams, -1 unknown.
     GateArray<int> remaining_weight;
     GateArray<int> initial_weight;
+    /// TD-1 scanner measurement: gate_td (transmission distance, null when
+    /// unmeasured) and gate_td1_color (RRGGBB, "" when unmeasured).
+    GateArray<float> td;
+    GateArray<ams::ColorReading> td1_color;
 };
 
 struct EncoderDelta {
@@ -139,6 +154,10 @@ struct MmuTelemetryDelta {
     std::optional<int> number_of_toolchanges;
     std::optional<SpoolmanMode> spoolman_mode;
     std::optional<int> pending_spool_id;
+    /// 4.3 `pending_spool_id_timeout`: the Klipper reactor time the pending
+    /// assignment is dropped at; null (pending_spool_id_timeout_null) when none.
+    std::optional<double> pending_spool_id_timeout;
+    bool pending_spool_id_timeout_null = false;
     /// Fields published as JSON null. v4 sends these for a selected unit that
     /// has no buffer (sync feedback, flowguard) or no encoder; v3 never does.
     bool sync_feedback_bias_null = false;
@@ -164,7 +183,37 @@ struct MmuSensorsDelta {
     /// the dict carries their key whenever they are fitted, null when disabled.
     bool has_toolhead_sensor = false;
     bool has_extruder_sensor = false;
+#if HELIX_HAS_PATH_SENSORS
+    /// Every entry as published, in object order: nullopt where Happy Hare sent null (the
+    /// sensor is disabled). Read onto the path with classify_sensor_name().
+    std::vector<std::pair<std::string, std::optional<bool>>> readings;
+#endif
 };
+
+#if HELIX_HAS_PATH_SENSORS
+/// A Happy Hare sensor name read as a place on the filament path.
+struct PathSensorName {
+    PathSensorPlace place = PathSensorPlace::LaneEntry;
+    /// Per-lane sensors: the gate a `_<N>` suffix names, or -1 for the bare name, which
+    /// `sensors` uses for the selected gate's.
+    int gate = -1;
+    /// What a `<name>:` prefix names (a unit, or a toolhead); empty without one.
+    std::string prefix;
+};
+
+/// Where @p name stands on the path, across the v3 and v4 vocabularies: mmu_entry /
+/// mmu_pre_gate, mmu_exit / mmu_gear, mmu_shared_exit / mmu_gate, extruder, toolhead, each
+/// optionally `<prefix>:` qualified and per-gate ones `_<N>` suffixed. nullopt for a name
+/// that is not a presence sensor on the path (buffer switches, the encoder, touch endstops).
+[[nodiscard]] std::optional<PathSensorName> classify_sensor_name(std::string_view name);
+
+/// `homing` (4.3): the endstops an active homing move seeks, qualified names as
+/// MMU_SENSORS prints them; empty when no homing move runs.
+struct HomingDelta {
+    std::vector<std::string> endstops;
+    bool triggered = true; ///< homing toward the sensor triggering (false: until it clears)
+};
+#endif // HELIX_HAS_PATH_SENSORS
 
 struct DryingObjectDelta {
     std::optional<bool> active;
@@ -229,12 +278,23 @@ struct MmuStatusDelta {
     GateIdentityDelta identity;
     MmuTelemetryDelta telemetry;
     std::optional<MmuSensorsDelta> sensors;
+#if HELIX_HAS_PATH_SENSORS
+    /// `homing`, when the frame carries it (null reads as no homing move).
+    std::optional<HomingDelta> homing;
+#endif
     std::optional<DryingDelta> drying;
     /// `drying`: per unit in unit order, nullopt for a unit not drying.
     std::optional<std::vector<std::optional<DryingCycle>>> drying_cycles;
     /// The endless-spool ENABLE bit, from `endless_spool_enabled` or its older
     /// spelling `endless_spool`.
     std::optional<bool> endless_spool_enabled;
+#if HELIX_HAS_PAUSE_COUNTDOWN
+    /// A pause's deadlines on Klipper's reactor clock (4.3): `hotend_off_time` (the
+    /// paused extruder's heater goes off) and `idle_timeout_time` (Klipper's idle
+    /// timeout fires). Outer nullopt: not in this frame; inner nullopt: not counting.
+    std::optional<std::optional<double>> hotend_off_time;
+    std::optional<std::optional<double>> idle_timeout_time;
+#endif
 };
 
 /// What the connect-time `mmu_machine` / `configfile.settings` pair says about
@@ -270,6 +330,10 @@ inline constexpr double kGateWeightsSince = 4.2; ///< gate_*_weight, MMU_GATE_MA
 /// `mmu_machine` object as `unit_0`, `unit_1`, ...; an older v3 has them only on
 /// configfile's `[mmu_machine]`, read as a single unit.
 struct MachineUnit {
+    /// The unit's `[mmu_unit <name>]` name as written. Happy Hare prefixes the unit's own
+    /// sensors ("<name>:mmu_shared_exit") and its save_variables keys with it. Empty when not
+    /// published.
+    std::string name;
     std::string display_name; ///< v4 `display_name`; empty when not published
     std::string vendor;       ///< hardware family, e.g. "ERCF"; empty when not published
     /// The hardware a unit Happy Hare runs as "Other" is, read off what the printer's config
@@ -289,6 +353,11 @@ struct MachineUnit {
     /// From the unit's configfile `[mmu_unit <name>] encoder`; nullopt when the
     /// install does not say (v3)
     std::optional<bool> has_encoder;
+    /// The unit's sync-feedback buffer can park at its spring rest
+    /// (MMU_SYNC_FEEDBACK RELEASE=1): its `[mmu_buffer <name>]` has an
+    /// analog_pin (a proportional sensor) and a buffer_spring_state other
+    /// than none.
+    bool buffer_can_release = false;
     /// The gear motor itself turns the spool (a type-B unit without an
     /// eSpooler): `[mmu_unit <name>] gear_rotates_spool`, else Happy Hare's own
     /// default for the unit's vendor (ViViD and QIDI Box).
@@ -358,6 +427,23 @@ enum class UnitObjectKind { Heater, EnvironmentSensor };
 /// hand-written settings carry numeric strings.
 [[nodiscard]] std::optional<float> read_config_number(const nlohmann::json* v);
 
+/// The prefix Happy Hare's per-unit save_variables keys start with: "mmu_<unit>_", or "mmu_"
+/// for a unit with no name. Klipper's save_variables lowercases every key, so the unit's
+/// name is lowercased here while MachineUnit::name keeps it as published.
+[[nodiscard]] std::string save_variables_unit_prefix(const MachineUnit& unit);
+
+/// Each gate's calibrated bowden length in mm, in global gate order, from
+/// save_variables' `variables`; -1 for a gate not calibrated or not saved. v4 keeps
+/// one list per unit, `mmu_<unit>_bowden_lengths`, indexed by the unit's own gates;
+/// v3 one list, `mmu_calibration_bowden_lengths`. Empty when neither is saved.
+[[nodiscard]] std::vector<float> read_bowden_lengths(const nlohmann::json& variables,
+                                                     const std::vector<MachineUnit>& units);
+#if HELIX_HAS_TOOL_MAP_EDITOR
+/// A configfile integer list: Klipper reports a parsed intlist as an array,
+/// and hand-written settings carry "0,1,2". Empty when absent or malformed.
+[[nodiscard]] std::vector<int> read_config_int_list(const nlohmann::json* v);
+#endif // HELIX_HAS_TOOL_MAP_EDITOR
+
 /// One gate's `filament_switch_sensor mmu_entry_<gate>` object. v4's
 /// printer.mmu.sensors covers only the selected gate, so these Klipper objects
 /// are the per-gate source there. Fields are nullopt when the frame omits them.
@@ -372,6 +458,20 @@ struct EntrySensorReading {
 [[nodiscard]] std::vector<EntrySensorReading>
 parse_entry_sensor_objects(const nlohmann::json& params);
 
+#if HELIX_HAS_PATH_SENSORS
+/// One `filament_switch_sensor <name>` object Happy Hare registers for a path sensor.
+struct SensorObjectReading {
+    std::string name; ///< the object's sensor name, e.g. "mmu_exit_2", "unit0:mmu_shared_exit"
+    std::optional<bool> detected;
+    std::optional<bool> enabled;
+};
+
+/// Every `filament_switch_sensor` object in a status notification's params whose name
+/// classify_sensor_name() places on the path, in object order.
+[[nodiscard]] std::vector<SensorObjectReading>
+parse_path_sensor_objects(const nlohmann::json& params);
+#endif // HELIX_HAS_PATH_SENSORS
+
 [[nodiscard]] MmuCoreDelta parse_core(const nlohmann::json& mmu);
 [[nodiscard]] MmuTopologyDelta parse_topology(const nlohmann::json& mmu);
 [[nodiscard]] GateIdentityDelta parse_gate_identity(const nlohmann::json& mmu);
@@ -384,5 +484,9 @@ parse_entry_sensor_objects(const nlohmann::json& params);
 /// Happy Hare's sync_feedback_state as the system buffer's shape: nullopt when
 /// sync feedback is absent or "disabled".
 [[nodiscard]] std::optional<BufferMotion> sync_feedback_motion(const std::string& state);
+
+/// Happy Hare's sync_feedback_state as the feedback control's state: None for
+/// "unavailable" (no buffer) and anything unknown.
+[[nodiscard]] BufferFeedback sync_feedback_control(const std::string& state);
 
 } // namespace helix::happy_hare

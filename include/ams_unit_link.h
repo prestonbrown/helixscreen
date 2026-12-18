@@ -6,8 +6,9 @@
  * @brief Capability of a filament system that reports whether its unit answers
  *
  * Reached with AmsBackend::as<IUnitLink>(). The AD5X IFS implements it: Z-Mod
- * publishes whether the IFS answers on its serial link. A backend without it
- * always answers.
+ * publishes whether the IFS answers on its serial link. Happy Hare implements it
+ * for MMU ENABLE=0, which refuses every command until the user enables it again.
+ * A backend without it always answers.
  *
  * One answer with two readers: the backend's op gate refuses with it, and every
  * action surface greys its actions and shows its user_msg, so the refusal and
@@ -26,6 +27,18 @@ class IUnitLink {
     /// Success while the unit answers, else the refusal every lane action gets.
     /// Must not take the backend's mutex: the op gate asks it with the mutex held.
     [[nodiscard]] virtual AmsError link_refusal() const = 0;
+
+    /// Whether enable_unit() would bring a refusing unit back: true only while it
+    /// refuses because it was switched off. A unit off its link has nothing to send.
+    /// Must not take the backend's mutex.
+    [[nodiscard]] virtual bool unit_enable_offered() const {
+        return false;
+    }
+
+    /// Switch a unit the user disabled back on.
+    virtual AmsError enable_unit() {
+        return AmsErrorHelper::not_supported("Enable unit");
+    }
 
   protected:
     ~IUnitLink() = default;

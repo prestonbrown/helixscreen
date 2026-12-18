@@ -108,25 +108,23 @@ TEST_CASE("classify_printer_image_change: a refresh redoes only what changed",
     }
 }
 
-TEST_CASE("printer_image_padding_px: the margin grows with the shorter side past two cells",
+TEST_CASE("printer_image_padding_px: the margin grows with the tile's shorter side",
           "[panel_widget][printer_image][2305]") {
     using helix::ui::printer_image_padding_px;
     struct Row {
         const char* what;
-        int colspan, rowspan, padding;
+        int width, height, padding;
     };
-    // Spans in tracks (two to a cell); base 8, step 12.
+    // Base 12; 6% of the shorter side past that.
     const Row rows[] = {
-        {"one cell", 2, 2, 8},
-        {"the default two-cell square", 4, 4, 8},
-        {"tall but two cells wide", 4, 8, 8},
-        {"half a cell past the default", 5, 6, 8},
-        {"three cells on the shorter side", 6, 8, 20},
-        {"four cells by five", 10, 8, 32},
+        {"a small tile keeps the base", 150, 120, 12},
+        {"just at the base", 400, 200, 12},
+        {"a half-screen tile at 1080p", 860, 760, 45},
+        {"tall and narrow: the width decides", 300, 900, 18},
     };
     for (const auto& row : rows) {
         CAPTURE(row.what);
-        CHECK(printer_image_padding_px(row.colspan, row.rowspan, 8, 12) == row.padding);
+        CHECK(printer_image_padding_px(row.width, row.height, 12) == row.padding);
     }
 }
 

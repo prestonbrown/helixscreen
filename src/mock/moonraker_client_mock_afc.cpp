@@ -120,10 +120,8 @@ constexpr LaneSpool kLaneSpools[kMaxLanes] = {
     {"Gray ASA", "ASA", "#8A949E", 7, 1000.0},
 };
 
-// ---------------------------------------------------------------------------
 // Multi-unit rigs. Every field is one AFC publishes; the lanes are unlinked from
 // Spoolman, so the weight is the lane's own.
-// ---------------------------------------------------------------------------
 
 /// One lane of a fixed rig. An empty material is an empty lane.
 struct RigLane {
@@ -1629,6 +1627,18 @@ MoonrakerClientMock::Impl::AfcRig::gcode_afc_rig(const std::string& gcode) {
         return 0;
     }
     // Tip forming's runtime values and switch: AFC keeps them in memory only.
+    if (cmd == "AFC_CHANGE_BLADE") {
+        // AFC zeroes the extruder's cuts since the blade was changed in afc_stats.
+        std::string extruder = param(gcode, "EXTRUDER");
+        if (extruder.empty()) {
+            extruder = "extruder";
+        }
+        json& db = owner_.mock_db();
+        if (auto ns = db.find("afc_stats"); ns != db.end() && ns->contains(extruder)) {
+            (*ns)[extruder]["cut"]["cut_total_since_changed"] = 0;
+        }
+        return 0;
+    }
     if (cmd == "SET_TIP_FORMING" || cmd == "AFC_TOGGLE_MACRO") {
         spdlog::info("[MoonrakerClientMock] AFC: {}", gcode);
         return 0;

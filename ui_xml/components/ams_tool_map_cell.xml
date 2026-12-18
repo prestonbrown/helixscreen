@@ -1,0 +1,70 @@
+<?xml version="1.0"?>
+<!-- Copyright (C) 2026 356C LLC -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<component>
+  <!-- One cell of the Tool Map editor's grid: a short title over the filament
+       color it routes to, with a badge on the color and a caption under it.
+       Tools page: title "T3", the color of the gate the tool feeds, badge the
+       gate's number, caption its material. Runout page: title the gate, its
+       color, badge its endless-spool group or backup, caption its material.
+       C++ creates one per tool or gate with these props, sizes it to the grid,
+       paints the swatch and the badge's contrast color. Checked against
+       ams_tool_badge (too small to tap), tile_color_grid (a fixed palette with
+       no labels) and filament_mapping_tool_row (a full-width row). -->
+  <api>
+    <prop name="title" type="string" default=""/>
+    <prop name="badge" type="string" default=""/>
+    <prop name="caption" type="string" default=""/>
+    <!-- "1": differs from the printer's configured default (Tools page) or
+         changed in this draft (Runout page) -->
+    <prop name="changed" type="string" default="0"/>
+    <!-- "1": the tool loaded now -->
+    <prop name="active" type="string" default="0"/>
+    <!-- "1": routes to an empty or unknown gate -->
+    <prop name="warn" type="string" default="0"/>
+  </api>
+  <view name="tool_map_cell"
+        extends="lv_obj" width="#touch_target_min" height="#touch_target_min" flex_flow="column"
+        style_flex_cross_place="center" style_pad_all="#space_xxs" style_pad_gap="#space_xxs"
+        style_radius="#border_radius_small" style_bg_color="#elevated_bg" style_bg_opa="255" style_border_width="0"
+        scrollable="false" clickable="true">
+    <style name="styles.press_wash" selector="pressed"/>
+    <event_cb trigger="clicked" callback="on_tool_map_cell_clicked"/>
+    <text_small name="cell_title"
+                width="100%" text="$title" style_text_align="center" long_mode="clip" clickable="false"
+                event_bubble="true"/>
+    <!-- The lane look every AMS view shares: a ghost (user_1) dims the spool its
+         bay remembers, an empty bay (user_2) shows only a faint outline. The
+         badge sits beside the swatch, not in it, so a ghost's dimming leaves
+         the badge at full strength. -->
+    <lv_obj name="cell_swatch_box"
+            width="100%" flex_grow="1" style_pad_all="0" style_bg_opa="0" style_border_width="0" scrollable="false"
+            clickable="false" event_bubble="true">
+      <swatch_paint name="cell_swatch"
+                    width="100%" height="100%" style_radius="#border_radius_small" style_border_width="1"
+                    style_border_color="#text_muted" style_border_opa="60" clickable="false" event_bubble="true">
+        <style name="styles.ghosted_graphic" selector="user_1"/>
+        <style name="styles.swatch_empty" selector="user_2"/>
+      </swatch_paint>
+      <text_body name="cell_badge" text="$badge" align="center" clickable="false" event_bubble="true"/>
+    </lv_obj>
+    <text_small name="cell_caption"
+                width="100%" text="$caption" style_text_align="center" style_text_color="#text_muted" long_mode="dots"
+                clickable="false" event_bubble="true">
+      <style name="styles.ghosted" selector="user_1"/>
+      <bind_flag_if_le subject="ui_breakpoint" flag="hidden" ref_value="1"/>
+    </text_small>
+    <!-- Rings drawn over the cell; the active ring outranks the changed one. -->
+    <lv_obj name="cell_changed_ring"
+            width="100%" height="100%" align="center" floating="true" style_bg_opa="0" style_border_width="2"
+            style_border_color="#warning" style_radius="#border_radius_small" clickable="false" event_bubble="true"
+            hidden_if_prop_not_eq="$changed|1"/>
+    <lv_obj name="cell_active_ring"
+            width="100%" height="100%" align="center" floating="true" style_bg_opa="0" style_border_width="3"
+            style_border_color="#primary" style_radius="#border_radius_small" clickable="false" event_bubble="true"
+            hidden_if_prop_not_eq="$active|1"/>
+    <lv_label name="cell_warn"
+              align="top_right" floating="true" text="#icon_triangle_exclamation" style_text_font="mdi_icons_16"
+              style_text_color="#warning" clickable="false" event_bubble="true" hidden_if_prop_not_eq="$warn|1"/>
+  </view>
+</component>

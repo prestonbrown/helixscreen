@@ -212,9 +212,7 @@ Refinement refine(const Pass& previous, int chosen_strip, float layer_height_mm,
     return r;
 }
 
-// ============================================================================
 // The test print
-// ============================================================================
 
 float layer_height_mm(const PrintParams& p) {
     return p.nozzle_diameter_mm * 0.5f;
@@ -405,9 +403,7 @@ std::vector<shape::Box> strips_shape(const PrintParams& p, const StripLayout& la
     return boxes;
 }
 
-// ============================================================================
 // Strip markers
-// ============================================================================
 
 std::string strip_marker_gcode(int strip, int count) {
     return fmt::format("RESPOND MSG={}:strip={}/{}", kMarkerTag, strip, count);
@@ -452,9 +448,7 @@ std::optional<Marker> parse_marker(std::string_view response_line) {
     return Marker{kind, *strip, *count};
 }
 
-// ============================================================================
 // The run
-// ============================================================================
 
 Refusal start_refusal(std::optional<int> current_offset_microns, bool has_respond,
                       bool strips_fit) {

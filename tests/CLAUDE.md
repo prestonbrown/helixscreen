@@ -307,7 +307,7 @@ second-guessed.
 | `SURVIVED` | NO test detects it: a follow-up fix pins it |
 | `uncompilable` / `unreversible` | never judged by a test; never a kill |
 | `skipped (declaration-only)` | a revert that can only fail to compile; not built, unexamined |
-| `UNEXAMINED` | the run stopped first (`--max-minutes`, default 45, or its parent exited) |
+| `UNEXAMINED` | the run stopped first (`--max-minutes`, default and ceiling 120, or its parent exited) |
 | `NOT COVERED` | nothing mutates that path (`tests/`, `lib/`, anything outside `src/`, `include/`, `ui_xml/`, `assets/config/`, scripts) |
 
 A mutant green under its filter is asked once more of the `[slow]` cases that

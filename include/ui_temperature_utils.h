@@ -51,9 +51,7 @@ namespace helix {
 namespace ui {
 namespace temperature {
 
-// ============================================================================
 // Displayed Precision
-// ============================================================================
 
 /**
  * @brief Snap a reading to the precision the UI actually renders it at.
@@ -132,9 +130,7 @@ void rerender_when_viewer_leaves(lv_obj_t* obj, lv_observer_cb_t readout_cb);
 void on_viewer_leaves(lv_obj_t* obj, void (*refresh)(void* self), void* self);
 void stop_viewer_leaves(lv_obj_t* obj);
 
-// ============================================================================
 // Validation Functions
-// ============================================================================
 
 /**
  * @brief Validates and clamps a temperature value to safe limits
@@ -219,9 +215,7 @@ int nozzle_max_temp_c(const SafetyLimits& limits, const std::string& extruder = 
  */
 const char* get_extrusion_safety_status(int current_temp, int min_extrusion_temp);
 
-// ============================================================================
 // Formatting Functions
-// ============================================================================
 
 /**
  * @brief Format a temperature value with degree symbol
@@ -299,9 +293,7 @@ char* format_temperature_pair_f(float current, float target, char* buffer, size_
 char* format_temperature_range(int min_temp, int max_temp, char* buffer, size_t buffer_size,
                                bool with_unit = true);
 
-// ============================================================================
 // Display Color Functions
-// ============================================================================
 
 /** Default tolerance for "at temperature" state detection (±degrees) */
 constexpr int kDefaultAtTempTolerance = 2;
@@ -440,9 +432,7 @@ lv_color_t get_heating_state_color(int current_deg, int target_deg,
 const char* get_heating_state_variant(int current_deg, int target_deg,
                                       int tolerance = kDefaultAtTempTolerance);
 
-// ============================================================================
 // Heater Display
-// ============================================================================
 
 /**
  * @brief Result of formatting a heater display
@@ -532,9 +522,7 @@ inline bool heater_off_target(HeatState state) {
     return state == HeatState::Heating || state == HeatState::Cooling;
 }
 
-// ============================================================================
 // Heater GCode
-// ============================================================================
 
 /**
  * @brief Map a ChamberMode enum value to its untranslated status word.

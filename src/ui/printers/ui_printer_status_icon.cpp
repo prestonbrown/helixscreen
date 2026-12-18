@@ -17,18 +17,14 @@
 using namespace helix;
 using helix::ui::observe;
 
-// ============================================================================
 // SINGLETON INSTANCE
-// ============================================================================
 
 PrinterStatusIcon& PrinterStatusIcon::instance() {
     static PrinterStatusIcon instance;
     return instance;
 }
 
-// ============================================================================
 // PRINTER STATUS ICON IMPLEMENTATION
-// ============================================================================
 
 void PrinterStatusIcon::init_subjects() {
     if (subjects_initialized_) {

@@ -20,6 +20,21 @@ namespace helix {
 std::string resolve_data_root_from_exe(const std::string& exe_path);
 
 /**
+ * @brief The absolute path the binary was invoked by, symlinks left in place
+ *
+ * /proc/self/exe names the binary's real file, so a build/ directory that is a
+ * symlink (HELIX_BUILD_ROOT) hides the tree holding ui_xml/. argv[0] still
+ * names that tree.
+ *
+ * @param argv0 argv[0] as the process received it
+ * @param cwd   Absolute working directory at startup, before any chdir()
+ * @return @p argv0 when absolute; @p cwd joined with it when it names a
+ *         relative path; empty for a bare name found through PATH, or when
+ *         @p cwd is not absolute
+ */
+std::string invoked_exe_path(const std::string& argv0, const std::string& cwd);
+
+/**
  * @brief Check whether a directory is a valid HelixScreen data root
  *
  * A valid data root must contain a ui_xml/ subdirectory.

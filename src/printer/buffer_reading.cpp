@@ -98,6 +98,24 @@ const char* buffer_label(const BufferReading& r) {
     return "";
 }
 
+const char* buffer_feedback_text(BufferFeedback feedback) {
+    switch (feedback) {
+    case BufferFeedback::Neutral:
+        return helix::ui::tr_context("buffer|Neutral");
+    case BufferFeedback::Compressed:
+        return lv_tr("Compressed");
+    case BufferFeedback::Expanded:
+        return lv_tr("Expanded");
+    case BufferFeedback::Inactive:
+        return lv_tr("Inactive");
+    case BufferFeedback::Off:
+        return lv_tr("Off");
+    case BufferFeedback::None:
+        break;
+    }
+    return "";
+}
+
 std::string buffer_short_text(const BufferReading& r) {
     if (!r.present()) {
         return "";
@@ -159,7 +177,7 @@ const char* buffer_lean_text(const BufferReading& r) {
 
 const char* buffer_trace_caption(const BufferReading& r) {
     return r.is_fill() ? lv_tr("last 60 s · pressure, target dashed")
-                       : lv_tr("last 60 s · LOOSE up, TIGHT down");
+                       : lv_tr("last 60 s · TENSION up, COMPRESSION down");
 }
 
 int64_t buffer_clock_ms() {

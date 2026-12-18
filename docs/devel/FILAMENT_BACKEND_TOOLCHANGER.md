@@ -519,10 +519,10 @@ printer's firmwareRes/config directory, which no Moonraker root serves, and the
 `zmod_color` object publishes none of it. What a client can read is the console: after
 `Calibration complete.` `_T_CALIBRATE_EXTRUDERS` echoes `// T0: X= Y= Z=` through
 `// T3:`, every head's position as the file now holds it, a skipped head's included.
-`toolchanger_addon::parse_zmod_calibration_line` classifies those as `Stored`, and
+`toolchanger_addon::parse_changer_calibration_line` classifies those as `Stored`, and
 `report_progress_line` takes them only right after a completion that ended a run, in order
 from T0, within 30 seconds; on the last it sends one `ProgressEvent::Kind::Results`: each
-head's position minus head 0's (`toolchanger_addon::zmod_calibration_offsets`), head 0 marked
+head's position minus head 0's (`toolchanger_addon::changer_calibration_offsets`), head 0 marked
 as the reference and a head marked skipped only when the run's own `Skipped` line said so, so
 a line the screen missed marks nothing. A summary line out of order or unreadable, any other
 line inside the summary, or the window running out ends it with nothing shown and a warning.

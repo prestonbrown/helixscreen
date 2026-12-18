@@ -248,7 +248,7 @@ void generate_mesh_quads(bed_mesh_renderer_t* renderer) {
         }
     }
 
-    // ========== Generate Zero Plane Quads ==========
+    // Generate Zero Plane Quads
     // Translucent reference plane at Z=0 (or Z-offset) showing where nozzle touches bed
     // The plane covers the FULL BED area (not just the mesh probe area)
     if (renderer->show_zero_plane) {

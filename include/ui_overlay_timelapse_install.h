@@ -72,6 +72,11 @@ class TimelapseInstallOverlay : public OverlayBase {
     void set_process_runner(helix::ProcessRunner runner) {
         runner_override_ = std::move(runner);
     }
+    /// Look for moonraker-plugin/install.sh under @p root alone; empty means the
+    /// installer's own search
+    void set_plugin_script_root(std::string root) {
+        plugin_script_root_ = std::move(root);
+    }
 
     // Config file helpers (public for testability)
     static std::string append_timelapse_config(const std::string& content);
@@ -181,6 +186,10 @@ class TimelapseInstallOverlay : public OverlayBase {
     bool waiting_on_earlier_install_ = false;
     /// The commands a local install runs; tests set it, empty means the real runner
     helix::ProcessRunner runner_override_;
+    /// Where install.sh is looked for; tests set it, empty means the installer's search
+    std::string plugin_script_root_;
+    /// The install.sh a local install runs; empty when there is none
+    std::string install_script_path() const;
 
     void on_ui_destroyed() override {
         step_progress_ = nullptr;

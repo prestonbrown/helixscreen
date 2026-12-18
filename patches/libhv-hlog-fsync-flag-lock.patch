@@ -1,0 +1,15 @@
+diff --git a/base/hlog.c b/base/hlog.c
+--- a/base/hlog.c
++++ b/base/hlog.c
+@@ -254,7 +254,11 @@
+ }
+ 
+ void logger_enable_fsync(logger_t* logger, int on) {
++    // PATCH NOTE(helixscreen): logfile_write() reads the flag under mutex_ from
++    // every logging thread, and HttpServer's loop thread turns it off at start.
++    hmutex_lock(&logger->mutex_);
+     logger->enable_fsync = on;
++    hmutex_unlock(&logger->mutex_);
+ }
+ 
+ void logger_fsync(logger_t* logger) {

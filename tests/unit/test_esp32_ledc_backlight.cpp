@@ -59,6 +59,18 @@ TEST_CASE("the LEDC backlight hands the board the percent it is set to, clamped"
     CHECK(backlight.get_brightness() == 0);
 }
 
+TEST_CASE("a capped LEDC backlight never hands the board more than its ceiling",
+          "[esp32][display][backlight][supply_guard]") {
+    g_board_percent.clear();
+    LedcBacklight backlight(record_board_percent, 40);
+
+    CHECK(backlight.set_brightness(80));
+    CHECK(backlight.set_brightness(25));
+    CHECK(backlight.set_brightness(100));
+    CHECK(g_board_percent == std::vector<int>{40, 25, 40});
+    CHECK(backlight.get_brightness() == 40);
+}
+
 TEST_CASE("without a board setter the LEDC backlight reports no control",
           "[esp32][display][backlight]") {
     LedcBacklight backlight(nullptr);

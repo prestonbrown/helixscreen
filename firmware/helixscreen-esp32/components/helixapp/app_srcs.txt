@@ -173,6 +173,7 @@ src/printer/ams_backend.cpp
 src/printer/ams_backend_registry.cpp
 src/printer/ams_backend_ace.cpp
 src/printer/ams_backend_ad5x_ifs.cpp
+src/printer/firmware_activity.cpp
 src/printer/firmware_lane_writer.cpp
 src/printer/ad5x_status_parse.cpp
 src/printer/zmod_direct_feed.cpp
@@ -217,6 +218,7 @@ src/printer/ams_state_subjects.cpp
 src/printer/ams_state_tool_mapping.cpp
 src/printer/buffer_reading.cpp
 src/printer/ams_subscription_backend.cpp
+src/printer/reactor_clock.cpp
 src/printer/batch_feed_reconcile.cpp
 src/printer/cfs_daemon_sync.cpp
 src/printer/cfs_status_parse.cpp
@@ -444,6 +446,7 @@ src/settings/safety_settings_manager.cpp
 src/settings/settings_manager.cpp
 src/content/unit_colors.cpp
 src/update/release_signature.cpp
+src/update/request_note.cpp  # reports an update the recovery app gave back (ota_update_esp.cpp)
 src/update/ota_update.cpp  # the over-the-air update's manifest and image checks (ota_update_esp.cpp)
 src/core/sha256_util.cpp
 src/core/random_bytes.cpp  # the lock PIN salt
@@ -594,6 +597,7 @@ src/ui/panel_widgets/temp_stack_widget.cpp
 src/ui/panel_widgets/thermistor_widget.cpp
 src/ui/panel_widgets/unit_override.cpp
 src/ui/panel_widgets/unit_tile_widget.cpp
+src/ui/panel_widgets/tip_line.cpp
 src/ui/panel_widgets/tips_model.cpp
 src/ui/panel_widgets/tips_widget.cpp
 src/ui/panel_widgets/tool_switcher_model.cpp
@@ -861,6 +865,7 @@ src/ui/settings/ui_settings_print_cost.cpp
 src/ui/settings/ui_settings_printing.cpp
 src/ui/settings/ui_settings_safety.cpp
 src/ui/settings/ui_settings_security.cpp
+src/ui/settings/ui_sensor_rows.cpp
 src/ui/settings/ui_settings_sensors.cpp
 src/ui/settings/ui_settings_sound.cpp
 src/ui/settings/ui_settings_toolhead.cpp

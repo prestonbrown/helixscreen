@@ -354,6 +354,42 @@ TEST_CASE("Happy Hare layout: v3 reads every tunable from [mmu]",
     CHECK_FALSE(happy_hare::find_config_param(settings, layout, "heater_default_dry_humidity"));
 }
 
+#if HELIX_HAS_TOOL_MAP_EDITOR
+TEST_CASE("Happy Hare layout: each version's configured tool map and groups",
+          "[happy_hare][status_parse][tool_map]") {
+    const auto ints = [](const json& settings, const happy_hare::MachineLayout& layout,
+                         const char* key) {
+        return happy_hare::read_config_int_list(
+            happy_hare::find_config_param(settings, layout, key));
+    };
+    const std::vector<int> map{3, 2, 1, 0};
+    const std::vector<int> groups{0, 0, 2, 2};
+
+    SECTION("v3 names them tool_to_gate_map and endless_spool_groups in [mmu]") {
+        const json settings = {
+            {"mmu", {{"tool_to_gate_map", "3,2,1,0"}, {"endless_spool_groups", "0,0,2,2"}}}};
+        for (const double v : {3.01, 3.42}) {
+            CAPTURE(v);
+            auto layout = happy_hare::read_machine_layout(settings, json::object());
+            REQUIRE_FALSE(layout.v4);
+            layout.version_number = v;
+            CHECK(ints(settings, layout, "default_ttg_map") == map);
+            CHECK(ints(settings, layout, "default_endless_spool_groups") == groups);
+        }
+    }
+    SECTION("v4 names them default_ttg_map and default_endless_spool_groups") {
+        const json fx = test::load_happy_hare_fixture("happy_hare_v4_single_unit.json");
+        json settings = fx["configfile_settings"];
+        const auto layout = happy_hare::read_machine_layout(settings, fx["mmu_machine"]);
+        REQUIRE(layout.v4);
+        settings["mmu_parameters"]["default_ttg_map"] = "3,2,1,0";
+        settings["mmu_parameters"]["default_endless_spool_groups"] = "0,0,2,2";
+        CHECK(ints(settings, layout, "default_ttg_map") == map);
+        CHECK(ints(settings, layout, "default_endless_spool_groups") == groups);
+    }
+}
+#endif // HELIX_HAS_TOOL_MAP_EDITOR
+
 TEST_CASE("Happy Hare layout: each version's parameter names",
           "[happy_hare][status_parse][hh_v4]") {
     using happy_hare::param_name;
@@ -534,12 +570,23 @@ TEST_CASE("Happy Hare v4 status parse reads gate_vendor", "[happy_hare][status_p
 
 TEST_CASE("path_segment_from_happy_hare_pos maps every filament_pos and rejects the rest",
           "[ams][happy_hare][v4][edge]") {
+    // Each value's segment is the furthest sensor Happy Hare's own meaning says the
+    // filament has reached (mmu_constants.py FILAMENT_POS_*).
     const std::pair<int, PathSegment> rows[] = {
-        {-100, PathSegment::NONE}, {-1, PathSegment::NONE},  {0, PathSegment::SPOOL},
-        {1, PathSegment::PREP},    {2, PathSegment::PREP},   {3, PathSegment::LANE},
-        {4, PathSegment::HUB},     {5, PathSegment::OUTPUT}, {6, PathSegment::TOOLHEAD},
-        {7, PathSegment::NOZZLE},  {8, PathSegment::NOZZLE}, {9, PathSegment::NOZZLE},
-        {10, PathSegment::NOZZLE}, {11, PathSegment::NONE},  {255, PathSegment::NONE},
+        {-100, PathSegment::NONE},  // not a Happy Hare value
+        {-1, PathSegment::NONE},    // unknown
+        {0, PathSegment::SPOOL},    // unloaded, parked in its gate
+        {1, PathSegment::OUTPUT},   // homed at the gate / MMU exit sensor
+        {2, PathSegment::OUTPUT},   // start of bowden
+        {3, PathSegment::OUTPUT},   // in bowden
+        {4, PathSegment::OUTPUT},   // end of bowden
+        {5, PathSegment::TOOLHEAD}, // homed at the extruder entry sensor
+        {6, PathSegment::TOOLHEAD}, // at the extruder gears
+        {7, PathSegment::TOOLHEAD}, // past the extruder gears
+        {8, PathSegment::TOOLHEAD}, // homed at the toolhead sensor
+        {9, PathSegment::TOOLHEAD}, // in the extruder past the toolhead sensor
+        {10, PathSegment::NOZZLE},  // loaded, homed to the nozzle
+        {11, PathSegment::NONE},    {255, PathSegment::NONE},
     };
     for (const auto& [pos, segment] : rows) {
         INFO("filament_pos " << pos);
@@ -565,6 +612,7 @@ TEST_CASE("ams_action_from_string maps every Happy Hare action, unknown to IDLE"
         {"Heating", AmsAction::HEATING},
         {"Checking", AmsAction::CHECKING},
         {"Purging", AmsAction::PURGING},
+        {"Preload", AmsAction::PRELOADING},
         {"Paused (user)", AmsAction::PAUSED},
         {"Error: filament jam", AmsAction::ERROR},
         {"SomeNewV5Action", AmsAction::IDLE},
@@ -573,6 +621,20 @@ TEST_CASE("ams_action_from_string maps every Happy Hare action, unknown to IDLE"
     for (const auto& [text, action] : rows) {
         INFO("action \"" << text << "\"");
         CHECK(ams_action_from_string(text) == action);
+    }
+}
+
+TEST_CASE("every action word Happy Hare publishes is one HelixScreen knows by name",
+          "[ams][happy_hare][edge]") {
+    // mmu_controller.py _get_action_string(), development (4.3): a word read only by the
+    // fuzzy fallback reaches the status line untranslated.
+    for (const char* word : {"Idle", "Loading", "Unloading", "Loading Ext", "Exiting Ext",
+                             "Forming Tip", "Cutting Tip", "Heating", "Checking", "Homing",
+                             "Selecting", "Cutting Filament", "Purging", "Preload"}) {
+        INFO("action \"" << word << "\"");
+        bool recognized = false;
+        (void)ams_action_from_string(word, &recognized);
+        CHECK(recognized);
     }
 }
 
@@ -721,4 +783,80 @@ TEST_CASE("Happy Hare drying end lines end the whole cycle, a per-gate cancel do
     CHECK_FALSE(happy_hare::parse_drying_cycle_ended("// Cancelled drying for gates: 0,2"));
     CHECK_FALSE(happy_hare::parse_drying_cycle_ended("// MMU filament drying cycle started:"));
     CHECK_FALSE(happy_hare::parse_drying_cycle_ended("// Heater turned off"));
+}
+
+TEST_CASE("Happy Hare status parse reads MMU ENABLE and the selector's homing",
+          "[happy_hare][status_parse]") {
+    const auto off = happy_hare::parse_core(json{{"enabled", false}, {"is_homed", false}});
+    CHECK(off.enabled == false);
+    CHECK(off.is_homed == false);
+    const auto on = happy_hare::parse_core(json{{"enabled", true}, {"is_homed", true}});
+    CHECK(on.enabled == true);
+    CHECK(on.is_homed == true);
+    CHECK_FALSE(happy_hare::parse_core(json::object()).enabled);
+    CHECK_FALSE(happy_hare::parse_core(json::object()).is_homed);
+}
+
+TEST_CASE("Happy Hare status parse reads the tool a change is loading",
+          "[happy_hare][status_parse]") {
+    CHECK(happy_hare::parse_core(json{{"next_tool", 3}}).next_tool == 3);
+    CHECK(happy_hare::parse_core(json{{"next_tool", -1}}).next_tool == -1);
+    CHECK_FALSE(happy_hare::parse_core(json::object()).next_tool);
+}
+
+TEST_CASE("Happy Hare status parse reads whether a print holds the MMU",
+          "[happy_hare][status_parse]") {
+    for (const char* state : {"started", "printing", "pause_locked", "paused"}) {
+        CAPTURE(state);
+        CHECK(happy_hare::parse_core(json{{"print_state", state}}).in_print == true);
+    }
+    for (const char* state : {"ready", "standby", "idle", "complete", "cancelled", "error"}) {
+        CAPTURE(state);
+        CHECK(happy_hare::parse_core(json{{"print_state", state}}).in_print == false);
+    }
+    CHECK_FALSE(happy_hare::parse_core(json::object()).in_print);
+}
+
+TEST_CASE("Happy Hare bowden lengths: v4 per unit by global gate, v3 as one list",
+          "[happy_hare][status_parse][hh_multi_unit]") {
+    const json fx = test::load_happy_hare_fixture("happy_hare_v4_two_unit.json");
+    const auto units = happy_hare::read_machine_units(fx["configfile_settings"], fx["mmu_machine"]);
+    REQUIRE(units.size() == 2);
+
+    // Happy Hare 4 keeps one list per unit, indexed by the unit's own gates; a gate
+    // never calibrated holds -1.
+    const json v4 = {{"mmu_ercf_bowden_lengths", {610.5, 612, 611, -1, 609, 608}},
+                     {"mmu_bt_bowden_lengths", {450, 451.5, 452, 453}}};
+    const auto lengths = happy_hare::read_bowden_lengths(v4, units);
+    REQUIRE(lengths.size() == 10);
+    CHECK(lengths[0] == Catch::Approx(610.5f));
+    CHECK(lengths[3] == Catch::Approx(-1.0f));
+    CHECK(lengths[5] == Catch::Approx(608.0f));
+    CHECK(lengths[6] == Catch::Approx(450.0f));
+    CHECK(lengths[7] == Catch::Approx(451.5f));
+    CHECK(lengths[9] == Catch::Approx(453.0f));
+
+    // One unit calibrated: the other's gates read uncalibrated.
+    const auto partial = happy_hare::read_bowden_lengths(
+        json{{"mmu_bt_bowden_lengths", {450, 451, 452, 453}}}, units);
+    REQUIRE(partial.size() == 10);
+    CHECK(partial[0] == Catch::Approx(-1.0f));
+    CHECK(partial[8] == Catch::Approx(452.0f));
+
+    // Happy Hare 3: one list for the whole MMU.
+    const json v3_settings = {{"mmu_machine", {{"selector_type", "LinearSelector"}}}};
+    const auto v3_units = happy_hare::read_machine_units(v3_settings, json::object());
+    const auto v3 = happy_hare::read_bowden_lengths(
+        json{{"mmu_calibration_bowden_lengths", {700, 701, 702}}}, v3_units);
+    CHECK(v3 == std::vector<float>{700.0f, 701.0f, 702.0f});
+
+    CHECK(happy_hare::read_bowden_lengths(json::object(), units).empty());
+
+    // Klipper's save_variables lowercases every key; the unit keeps its name as published.
+    auto upper = units;
+    upper[0].name = "ERCF";
+    const auto from_upper = happy_hare::read_bowden_lengths(v4, upper);
+    REQUIRE(from_upper.size() == 10);
+    CHECK(from_upper[0] == Catch::Approx(610.5f));
+    CHECK(upper[0].name == "ERCF");
 }

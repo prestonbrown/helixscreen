@@ -72,10 +72,11 @@ TEST_CASE("lane_settings::show_backup_row needs a relation, not just availabilit
                                  .enabled = EndlessSpoolEnabled::On,
                                  .editability = EndlessSpoolEditability::PerSlot};
 
-    EndlessSpoolCapabilities hh_multi_unit{.availability = EndlessSpoolAvailability::Available,
-                                           .enabled = EndlessSpoolEnabled::On,
-                                           .editability = EndlessSpoolEditability::ReadOnly,
-                                           .restriction = EndlessSpoolRestriction::MultiUnit};
+    EndlessSpoolCapabilities hh_auto_groups{.availability = EndlessSpoolAvailability::Available,
+                                            .enabled = EndlessSpoolEnabled::On,
+                                            .editability = EndlessSpoolEditability::ReadOnly,
+                                            .restriction =
+                                                EndlessSpoolRestriction::GroupsFollowSlots};
 
     EndlessSpoolCapabilities cfs{.availability = EndlessSpoolAvailability::Available,
                                  .enabled = EndlessSpoolEnabled::On,
@@ -120,7 +121,7 @@ TEST_CASE("lane_settings::show_backup_row needs a relation, not just availabilit
     }
 
     SECTION("read-only WITH a relation: shown, so the user can see it") {
-        CHECK(Access::decide_show_backup_row(hh_multi_unit, edge_0_to_1, 0));
+        CHECK(Access::decide_show_backup_row(hh_auto_groups, edge_0_to_1, 0));
     }
 
     SECTION("read-only with NO relation: hidden - this is the CFS fix") {
@@ -135,7 +136,7 @@ TEST_CASE("lane_settings::show_backup_row needs a relation, not just availabilit
         CHECK(Access::decide_show_backup_row(cfs, edge_0_to_1, 0));
         CHECK_FALSE(Access::decide_show_backup_row(cfs, edge_0_to_1, 1));
         CHECK_FALSE(Access::decide_show_backup_row(cfs, edge_0_to_1, 2));
-        CHECK_FALSE(Access::decide_show_backup_row(hh_multi_unit, edge_0_to_1, 3));
+        CHECK_FALSE(Access::decide_show_backup_row(hh_auto_groups, edge_0_to_1, 3));
     }
 }
 

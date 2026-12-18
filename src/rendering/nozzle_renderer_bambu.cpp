@@ -62,7 +62,7 @@ void draw_nozzle_bambu(lv_layer_t* layer, int32_t cx, int32_t cy,
         lv_draw_fill_dsc_init(&fill);
         fill.opa = LV_OPA_COVER;
 
-        // === TAPERED ISOMETRIC TOP ===
+        // TAPERED ISOMETRIC TOP
         for (int32_t dy = 0; dy <= taper_height; dy++) {
             float factor = (float)dy / (float)taper_height;
             int32_t half_w = cap_half_width + (int32_t)(bevel_width * factor);
@@ -82,7 +82,7 @@ void draw_nozzle_bambu(lv_layer_t* layer, int32_t cx, int32_t cy,
             }
         }
 
-        // === TAPERED FRONT FACE ===
+        // TAPERED FRONT FACE
         for (int32_t dy = 0; dy <= taper_height; dy++) {
             float factor = (float)dy / (float)taper_height;
             int32_t half_w = cap_half_width + (int32_t)(bevel_width * factor);
@@ -93,7 +93,7 @@ void draw_nozzle_bambu(lv_layer_t* layer, int32_t cx, int32_t cy,
             helix::nr_draw_bevel_row(layer, cx, half_w, y_row, base_color, 12);
         }
 
-        // === TAPERED RIGHT SIDE ===
+        // TAPERED RIGHT SIDE
         for (int32_t dy = 0; dy <= taper_height; dy++) {
             float factor = (float)dy / (float)taper_height;
             int32_t half_w = cap_half_width + (int32_t)(bevel_width * factor);
@@ -110,7 +110,7 @@ void draw_nozzle_bambu(lv_layer_t* layer, int32_t cx, int32_t cy,
             }
         }
 
-        // === LEFT EDGE HIGHLIGHT ===
+        // LEFT EDGE HIGHLIGHT
         lv_draw_line_dsc_t line_dsc;
         lv_draw_line_dsc_init(&line_dsc);
         line_dsc.color = nr_lighten(front_light, 30);

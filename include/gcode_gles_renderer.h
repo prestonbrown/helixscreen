@@ -35,7 +35,7 @@
 namespace helix {
 namespace gcode {
 
-// ====== Named Constants (rendering parameters) ======
+// Named Constants (rendering parameters)
 
 // Specular material defaults (plastic-like sheen)
 constexpr float kDefaultSpecularIntensity = 0.25f;
@@ -96,7 +96,7 @@ struct RenderingOptions {
     std::string highlighted_object;
 };
 
-// ====== RAII Wrappers for GL Resource Handles ======
+// RAII Wrappers for GL Resource Handles
 // Prevent resource leaks by tying GL object lifetime to C++ scope.
 // These are lightweight (just a GLuint), movable, non-copyable.
 
@@ -174,7 +174,7 @@ class GCodeGLESRenderer {
     GCodeGLESRenderer(const GCodeGLESRenderer&) = delete;
     GCodeGLESRenderer& operator=(const GCodeGLESRenderer&) = delete;
 
-    // ====== Main Rendering Interface ======
+    // Main Rendering Interface
 
     /// LVGL thread. Never issues GL after the first call and never waits on a draw:
     /// it posts {camera, widget size, gcode} to the worker and draws the newest
@@ -254,7 +254,7 @@ class GCodeGLESRenderer {
         return gl_init_failed_;
     }
 
-    // ====== Color / Material ======
+    // Color / Material
 
     void set_filament_color(const std::string& hex_color);
     void set_simplification_tolerance(float tolerance_mm);
@@ -278,7 +278,7 @@ class GCodeGLESRenderer {
     void clear_tool_color_overrides();
     void set_brightness_factor(float) {}
 
-    // ====== Rendering Options ======
+    // Rendering Options
 
     void set_show_travels(bool show);
     void set_show_extrusions(bool show);
@@ -301,7 +301,7 @@ class GCodeGLESRenderer {
         return sel_palette_;
     }
 
-    // ====== Object Picking ======
+    // Object Picking
 
     std::optional<std::string> pick_object(const glm::vec2& screen_pos,
                                            const ParsedGCodeFile& gcode,
@@ -315,7 +315,7 @@ class GCodeGLESRenderer {
     /// image, and behind the camera.
     std::optional<glm::vec2> project_to_shown_image(const glm::vec3& world) const;
 
-    // ====== Ghost Layer / Print Progress ======
+    // Ghost Layer / Print Progress
 
     void set_print_progress_layer(int current_layer);
     void set_ghost_opacity(lv_opa_t opacity);
@@ -329,7 +329,7 @@ class GCodeGLESRenderer {
     }
     int get_max_layer_index() const;
 
-    // ====== Async Geometry Loading ======
+    // Async Geometry Loading
 
     void set_prebuilt_geometry(std::unique_ptr<RibbonGeometry> geometry,
                                const std::string& filename);
@@ -339,7 +339,7 @@ class GCodeGLESRenderer {
     /// The VBOs are freed by the worker's next step, inside the GL context.
     void release_geometry();
 
-    // ====== Statistics ======
+    // Statistics
 
     size_t get_segments_rendered() const;
     size_t get_geometry_color_count() const;
@@ -356,7 +356,7 @@ class GCodeGLESRenderer {
     size_t get_triangle_count() const;
 
   private:
-    // ====== GL Resource Management ======
+    // GL Resource Management
 
     bool init_gl();
 #if !LV_USE_SDL
@@ -368,7 +368,7 @@ class GCodeGLESRenderer {
     void destroy_fbo();
     void destroy_gl();
 
-    // ====== Geometry Upload ======
+    // Geometry Upload
 
     struct LayerVBO {
         GLBufferHandle vbo;
@@ -390,7 +390,7 @@ class GCodeGLESRenderer {
     void free_vbos(std::vector<LayerVBO>& vbos);
     void release_geometry_locked();
 
-    // ====== Worker ======
+    // Worker
 
     /// One worker step: takes state_mutex_ and the GL context for its duration.
     GCodeRenderWorker::StepOutcome gl_step(const RenderRequest& req, RenderFrame& back);
@@ -402,7 +402,7 @@ class GCodeGLESRenderer {
     /// during the step `during` names.
     void abandon_gpu(const char* during);
 
-    // ====== Internal Rendering ======
+    // Internal Rendering
 
     /// One frame while a finger is down: draw the whole visible range at the
     /// stride and resolution plan_moving() picked for the measured GPU rate,
@@ -508,7 +508,7 @@ class GCodeGLESRenderer {
     /// One glGetError() for an overlay pass; on a fatal error, fall back to 2D.
     bool check_overlay_error(const char* pass);
 
-    // ====== Frame Skip ======
+    // Frame Skip
 
     struct CachedRenderState {
         float azimuth = -999.0f;
@@ -537,7 +537,7 @@ class GCodeGLESRenderer {
         }
     };
 
-    // ====== GL Backend State ======
+    // GL Backend State
 
 #if LV_USE_SDL
     // SDL GL backend (desktop)
@@ -566,14 +566,14 @@ class GCodeGLESRenderer {
     std::atomic<bool> gl_render_failed_{
         false}; // Set on a fatal GL draw error; sticky for the session
 
-    // ====== GPU crash fallback (issues #966 / #1084 / #1085) ======
+    // GPU crash fallback (issues #966 / #1084 / #1085)
     bool gpu_checked_ = false;       // GL_RENDERER denylist evaluated once per session
     BoundedDrawBatch draw_batch_;    // Worker thread: draws split at kMaxDrawVertices, flushed by
                                      // kFlushEveryVertices
     bool gpu_guard_armed_ = false;   // Crash-loop guard file written before first GPU draw
     bool gpu_guard_cleared_ = false; // Guard file removed after first successful frame
 
-    // ====== Shader State ======
+    // Shader State
 
     unsigned int program_ = 0; // GLuint
     // Unlit line program for selection-bracket overlays.
@@ -613,7 +613,7 @@ class GCodeGLESRenderer {
     int u_use_vertex_color_ = -1;
     int u_color_scale_ = -1;
 
-    // ====== FBO State ======
+    // FBO State
 
     GLFramebufferHandle fbo_;
     GLRenderbufferHandle color_rbo_;
@@ -621,7 +621,7 @@ class GCodeGLESRenderer {
     int fbo_width_ = 0;
     int fbo_height_ = 0;
 
-    // ====== Output Buffer (LVGL thread only) ======
+    // Output Buffer (LVGL thread only)
 
     lv_draw_buf_t* draw_buf_ = nullptr;
     int draw_buf_width_ = 0;
@@ -635,7 +635,7 @@ class GCodeGLESRenderer {
     /// Bumped by install_frame(); read through frame_version().
     uint32_t frame_version_ = 0;
 
-    // ====== Viewport ======
+    // Viewport
 
     int viewport_width_ = 800;
     int viewport_height_ = 480;
@@ -648,7 +648,7 @@ class GCodeGLESRenderer {
     /// Half resolution, once a gesture's frame needed it, for the rest of the gesture.
     bool moving_half_res_held_ = false;
 
-    // ====== Geometry ======
+    // Geometry
 
     std::unique_ptr<RibbonGeometry> geometry_;
     std::atomic<bool> has_geometry_{false}; ///< geometry_ != nullptr, readable without the lock
@@ -679,7 +679,7 @@ class GCodeGLESRenderer {
     int shown_height_ = 0;
     bool has_shown_image_ = false;
 
-    // ====== Configuration ======
+    // Configuration
 
     GCodeColorPalette palette_; ///< Tool color palette for per-vertex coloring
 
@@ -716,14 +716,14 @@ class GCodeGLESRenderer {
     SelectionState selection_;
     lv_opa_t global_opacity_ = LV_OPA_COVER;
 
-    // ====== Ghost / Progress ======
+    // Ghost / Progress
 
     int progress_layer_ = -1;
     lv_opa_t ghost_opacity_ = kDefaultGhostOpacity;
     GhostRenderMode ghost_render_mode_ = kDefaultGhostRenderMode;
     float content_offset_y_percent_ = 0.0f;
 
-    // ====== Frame Skip ======
+    // Frame Skip
 
     bool frame_dirty_ = true;
     /// Bumped with every mark_frame_dirty(): frame_dirty_ is consumed by the
@@ -746,7 +746,7 @@ class GCodeGLESRenderer {
     void record_rate(size_t triangles, float elapsed_ms, bool publish);
     size_t triangles_rendered_ = 0;
 
-    // ====== Time-sliced refinement ======
+    // Time-sliced refinement
 
     enum class JobPhase { Solid, Ghost, Overlays, Done };
     struct RefineJob {
@@ -785,7 +785,7 @@ class GCodeGLESRenderer {
     bool run_slice(const ParsedGCodeFile& gcode, const GCodeCamera& camera);
     void cancel_job();
 
-    // ====== Readback Buffer (persistent to avoid per-frame allocation) ======
+    // Readback Buffer (persistent to avoid per-frame allocation)
 
     std::vector<uint8_t> readback_buf_;
 

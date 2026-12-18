@@ -519,6 +519,25 @@ void for_each_member(const nlohmann::json& j,
 /// nothing otherwise. The out-of-line counterpart of a range-for over an array.
 void for_each_element(const nlohmann::json& j, detail::FunctionRef<void(const nlohmann::json&)> fn);
 
+/// Calls @p pred(element) for each element of @p j in order until it returns
+/// true. True when it did; false when none did or @p j is not an array. The
+/// out-of-line counterpart of a range-for that returns or breaks at a match.
+bool any_element(const nlohmann::json& j, detail::FunctionRef<bool(const nlohmann::json&)> pred);
+
+/// any_element over the members of an object: @p pred(key, value) in key order
+/// until it returns true. False when none did or @p j is not an object.
+bool any_member(const nlohmann::json& j,
+                detail::FunctionRef<bool(const std::string&, const nlohmann::json&)> pred);
+
+/// for_each_member over a mutable object: @p fn may change each value in place.
+/// Adding or erasing members of @p j inside @p fn is not allowed.
+void for_each_member(nlohmann::json& j,
+                     detail::FunctionRef<void(const std::string&, nlohmann::json&)> fn);
+
+/// for_each_element over a mutable array: @p fn may change each element in place.
+/// Adding or erasing elements of @p j inside @p fn is not allowed.
+void for_each_element(nlohmann::json& j, detail::FunctionRef<void(nlohmann::json&)> fn);
+
 /**
  * A JSON array of the given strings, in order.
  *

@@ -47,9 +47,7 @@ class SafetySettingsManager {
     /** @brief Deinitialize LVGL subjects (called by StaticSubjectRegistry) */
     void deinit_subjects();
 
-    // =========================================================================
     // GETTERS / SETTERS
-    // =========================================================================
 
     bool get_estop_require_confirmation() const {
         return settings_.get_bool(Key::EstopConfirm);
@@ -126,9 +124,7 @@ class SafetySettingsManager {
      *         notification toast gate). #1213 */
     void set_min_toast_severity(int index);
 
-    // =========================================================================
     // SUBJECT ACCESSORS (for XML binding)
-    // =========================================================================
 
     /** @brief E-Stop confirmation subject (integer: 0=immediate, 1=require confirm) */
     lv_subject_t* subject_estop_require_confirmation() {

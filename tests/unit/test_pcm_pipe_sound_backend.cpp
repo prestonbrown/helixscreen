@@ -1,105 +1,110 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-#include "../test_helpers/render_source_probe.h"
-#include "note_event.h"
 #include "pcm_pipe_sound_backend.h"
+#include "test_helpers/render_source_probe.h"
 
 #include <algorithm>
 #include <atomic>
-#include <cerrno>
 #include <chrono>
+#include <csignal>
 #include <cstdint>
-#include <cstdio>
 #include <cstdlib>
-#include <filesystem>
 #include <fstream>
 #include <functional>
-#include <signal.h>
+#include <iterator>
+#include <sstream>
 #include <string>
 #include <sys/stat.h>
-#include <sys/types.h>
 #include <thread>
 #include <unistd.h>
 #include <vector>
 
 #include "../catch_amalgamated.hpp"
 
+using namespace std::chrono_literals;
+using helix::audio::BurstEnd;
+using helix::audio::BurstFailureLedger;
+
 namespace {
 
-/// A fresh directory for one case's fake players, removed however the case ends.
-/// It is the path itself, so it goes wherever a directory string does.
-struct TempDir : std::string {
-    TempDir() : std::string("/tmp/pcm_pipe_test_XXXXXX") {
-        REQUIRE(mkdtemp(data()) != nullptr);
+/// A directory removed with its contents when the case ends.
+class TempDir {
+  public:
+    TempDir() {
+        char tmpl[] = "/tmp/helix_pcm_pipe_XXXXXX";
+        path_ = ::mkdtemp(tmpl);
     }
     ~TempDir() {
-        std::error_code ec;
-        std::filesystem::remove_all(static_cast<const std::string&>(*this), ec);
+        const std::string cmd = "rm -rf '" + path_ + "'";
+        [[maybe_unused]] int rc = std::system(cmd.c_str());
     }
+    TempDir(const TempDir&) = delete;
+    TempDir& operator=(const TempDir&) = delete;
+
+    [[nodiscard]] const std::string& path() const {
+        return path_;
+    }
+    [[nodiscard]] std::string file(const std::string& name) const {
+        return path_ + "/" + name;
+    }
+
+    /// Writes an executable /bin/sh script; `$D` is this directory.
+    std::string script(const std::string& name, const std::string& body) const {
+        const std::string p = file(name);
+        std::ofstream out(p);
+        out << "#!/bin/sh\nD='" << path_ << "'\n" << body << "\n";
+        out.close();
+        ::chmod(p.c_str(), 0755);
+        return p;
+    }
+
+  private:
+    std::string path_;
 };
 
-void write_executable(const std::string& path, const std::string& body) {
-    {
-        std::ofstream f(path);
-        f << body;
-    }
-    REQUIRE(chmod(path.c_str(), 0755) == 0);
+std::string read_whole_file(const std::string& path) {
+    std::ifstream in(path, std::ios::binary);
+    return {std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
 }
 
-void touch(const std::string& path) {
-    std::ofstream f(path);
-}
-
-/// A player that records its argv and copies stdin to a file, like aplay
-/// reading raw PCM until EOF.
-std::string fake_player(const std::string& dir) {
-    std::string path = dir + "/aplay";
-    write_executable(path,
-                     "#!/bin/sh\necho \"$@\" > \"" + dir + "/args\"\ncat > \"" + dir + "/pcm\"\n");
-    return path;
-}
-
-/// A player whose body is @p script.
-std::string scripted_player(const std::string& dir, const std::string& script) {
-    std::string path = dir + "/aplay-scripted";
-    write_executable(path, "#!/bin/sh\n" + script + "\n");
-    return path;
-}
-
-/// A player that records its pid, never reads and ignores EOF: a wedged device.
-std::string stuck_player(const std::string& dir) {
-    return scripted_player(dir, "echo $$ > \"" + dir + "/pid\"\nexec sleep 30");
-}
-
-std::string file_contents(const std::string& path) {
-    std::ifstream f(path, std::ios::binary);
-    return std::string((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
-}
-
-std::vector<int16_t> read_pcm(const std::string& path) {
-    std::string raw = file_contents(path);
-    std::vector<int16_t> samples(raw.size() / 2);
-    for (size_t i = 0; i < samples.size(); ++i)
-        samples[i] = static_cast<int16_t>(static_cast<uint8_t>(raw[2 * i]) |
-                                          (static_cast<uint8_t>(raw[2 * i + 1]) << 8));
-    return samples;
-}
-
-bool wait_until(const std::function<bool()>& pred, int timeout_ms) {
-    const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(timeout_ms);
+bool wait_until(const std::function<bool()>& pred, std::chrono::milliseconds timeout = 5000ms) {
+    const auto deadline = std::chrono::steady_clock::now() + timeout;
     while (!pred()) {
         if (std::chrono::steady_clock::now() >= deadline)
             return false;
-        std::this_thread::sleep_for(std::chrono::milliseconds(5));
+        std::this_thread::sleep_for(5ms);
     }
     return true;
 }
 
-NoteEvent tone(float freq, float ms) {
+/// Records argv (one per line) and stdin.
+std::string recording_player(const TempDir& dir) {
+    return dir.script("rec", "printf '%s\\n' \"$@\" > \"$D/argv\"\nexec cat > \"$D/pcm\"");
+}
+
+std::string reading_player(const TempDir& dir) {
+    return dir.script("sink", "exec cat > /dev/null");
+}
+
+/// Never reads, ignores EOF, records its pid.
+std::string stuck_player(const TempDir& dir) {
+    return dir.script("stuck", "echo $$ > \"$D/pid\"\nexec sleep 30");
+}
+
+std::vector<int16_t> samples_of(const std::string& bytes) {
+    std::vector<int16_t> out(bytes.size() / 2);
+    for (size_t i = 0; i < out.size(); ++i) {
+        out[i] = static_cast<int16_t>(static_cast<uint8_t>(bytes[2 * i]) |
+                                      (static_cast<uint8_t>(bytes[2 * i + 1]) << 8));
+    }
+    return out;
+}
+
+NoteEvent square_note(float freq, float duration_ms) {
     NoteEvent e;
     e.freq_hz = freq;
     e.velocity = 0.8f;
-    e.duration_ms = ms;
+    e.duration_ms = duration_ms;
     e.wave = Waveform::SQUARE;
     e.attack_ms = 1;
     e.decay_ms = 0;
@@ -108,342 +113,334 @@ NoteEvent tone(float freq, float ms) {
     return e;
 }
 
+bool is_parked(const PcmPipeSoundBackend& b) {
+    return b.is_parked();
+}
+
 } // namespace
 
-// Probes
-
-TEST_CASE("find_player: env override names the binary or disables", "[sound][pcmpipe]") {
+TEST_CASE("find_player honors an explicit override", "[sound][pcmpipe]") {
     TempDir dir;
-    std::string player = fake_player(dir);
+    const std::string player = reading_player(dir);
 
-    CHECK(PcmPipeSoundBackend::find_player(player.c_str(), {}) == player);
-    CHECK(PcmPipeSoundBackend::find_player("0", {player}).empty());
-    CHECK(PcmPipeSoundBackend::find_player("off", {player}).empty());
-    CHECK(PcmPipeSoundBackend::find_player("no", {player}).empty());
-    CHECK(PcmPipeSoundBackend::find_player((dir + "/missing").c_str(), {player}).empty());
+    SECTION("an executable path is returned and candidates are not consulted") {
+        REQUIRE(PcmPipeSoundBackend::find_player(player.c_str(), {}) == player);
+    }
+    SECTION("0, off and no disable it even with an executable candidate") {
+        for (const char* off : {"0", "off", "no"})
+            REQUIRE(PcmPipeSoundBackend::find_player(off, {player}).empty());
+    }
+    SECTION("a missing path yields nothing, not a candidate") {
+        REQUIRE(PcmPipeSoundBackend::find_player(dir.file("nope").c_str(), {player}).empty());
+    }
 }
 
-TEST_CASE("find_player: no override takes the first executable candidate", "[sound][pcmpipe]") {
+TEST_CASE("find_player falls back to the first executable candidate", "[sound][pcmpipe]") {
     TempDir dir;
-    std::string player = fake_player(dir);
-    touch(dir + "/not-executable");
+    const std::string player = reading_player(dir);
+    std::ofstream(dir.file("plain")) << "x";
 
-    CHECK(PcmPipeSoundBackend::find_player(
-              nullptr, {dir + "/missing", dir + "/not-executable", player}) == player);
-    CHECK(PcmPipeSoundBackend::find_player("", {dir + "/missing"}).empty());
-    CHECK(PcmPipeSoundBackend::find_player(nullptr, {}).empty());
+    REQUIRE(PcmPipeSoundBackend::find_player(
+                nullptr, {dir.file("missing"), dir.file("plain"), player}) == player);
+    REQUIRE(PcmPipeSoundBackend::find_player("", {dir.file("missing")}).empty());
+    REQUIRE(PcmPipeSoundBackend::find_player(nullptr, {}).empty());
 }
 
-TEST_CASE("has_playback_device: only a pcmC*D*p node counts", "[sound][pcmpipe]") {
+TEST_CASE("has_playback_device needs a pcmC*D*p node", "[sound][pcmpipe]") {
     TempDir dir;
+    REQUIRE_FALSE(PcmPipeSoundBackend::has_playback_device(dir.file("absent")));
+    REQUIRE_FALSE(PcmPipeSoundBackend::has_playback_device(dir.path()));
 
-    CHECK_FALSE(PcmPipeSoundBackend::has_playback_device(dir + "/absent"));
-    CHECK_FALSE(PcmPipeSoundBackend::has_playback_device(dir));
+    std::ofstream(dir.file("controlC0")) << "";
+    std::ofstream(dir.file("pcmC0D0c")) << "";
+    REQUIRE_FALSE(PcmPipeSoundBackend::has_playback_device(dir.path()));
 
-    touch(dir + "/controlC0");
-    touch(dir + "/pcmC0D0c");
-    CHECK_FALSE(PcmPipeSoundBackend::has_playback_device(dir));
-
-    touch(dir + "/pcmC0D0p");
-    CHECK(PcmPipeSoundBackend::has_playback_device(dir));
+    std::ofstream(dir.file("pcmC0D0p")) << "";
+    REQUIRE(PcmPipeSoundBackend::has_playback_device(dir.path()));
 }
 
-TEST_CASE("player_args: raw S16_LE mono at the render rate from stdin", "[sound][pcmpipe]") {
-    auto args = PcmPipeSoundBackend::player_args("/usr/bin/aplay");
-    REQUIRE(args.size() >= 3);
-    CHECK(args.front() == "/usr/bin/aplay");
-    CHECK(args.back() == "-");
+TEST_CASE("player_args asks for raw mono S16_LE on stdin", "[sound][pcmpipe]") {
+    const auto args = PcmPipeSoundBackend::player_args("/x/aplay");
+    REQUIRE(args.front() == "/x/aplay");
+    REQUIRE(args.back() == "-");
     auto has_pair = [&](const std::string& flag, const std::string& value) {
         for (size_t i = 0; i + 1 < args.size(); ++i)
             if (args[i] == flag && args[i + 1] == value)
                 return true;
         return false;
     };
-    CHECK(has_pair("-t", "raw"));
-    CHECK(has_pair("-f", "S16_LE"));
-    CHECK(has_pair("-c", "1"));
-    CHECK(has_pair("-r", std::to_string(PcmPipeSoundBackend::kSampleRate)));
-    CHECK(std::find(args.begin(), args.end(), "-q") != args.end());
+    REQUIRE(has_pair("-t", "raw"));
+    REQUIRE(has_pair("-f", "S16_LE"));
+    REQUIRE(has_pair("-c", "1"));
+    REQUIRE(has_pair("-r", "44100"));
+    REQUIRE(std::find(args.begin(), args.end(), "-q") != args.end());
 }
 
-TEST_CASE("initialize refuses a player that is not executable", "[sound][pcmpipe]") {
+TEST_CASE("initialize refuses a player it cannot run", "[sound][pcmpipe]") {
     TempDir dir;
-    touch(dir + "/plain");
-
+    std::ofstream(dir.file("plain")) << "x";
     PcmPipeSoundBackend backend;
-    CHECK_FALSE(backend.initialize(dir + "/plain"));
-    CHECK_FALSE(backend.initialize(""));
-    CHECK(backend.spawn_count() == 0);
+    REQUIRE_FALSE(backend.initialize(dir.file("plain")));
+    REQUIRE_FALSE(backend.initialize(""));
+    REQUIRE(backend.spawn_count() == 0);
 }
 
-// End to end against a fake player
-
-TEST_CASE("a sound burst spawns the player once and streams the rendered tone",
-          "[sound][pcmpipe]") {
+TEST_CASE("a burst streams the published note to the player", "[sound][pcmpipe][slow]") {
     TempDir dir;
-    std::string player = fake_player(dir);
-
-    {
-        PcmPipeSoundBackend backend;
-        // Longer than the note's worst-case end, so the stream's tail is silence
-        // even when a loaded machine delays the render thread.
-        backend.set_idle_grace_ms(500);
-        REQUIRE(backend.initialize(player));
-        REQUIRE(wait_until([&] { return backend.is_parked(); }, 1000));
-
-        backend.resume();
-        backend.publish_note(0, tone(440.0f, 100.0f));
-        std::this_thread::sleep_for(std::chrono::milliseconds(150));
-        backend.suspend();
-        REQUIRE(wait_until([&] { return backend.is_parked(); }, 3000));
-
-        CHECK(backend.spawn_count() == 1);
-        CHECK_FALSE(backend.player_disabled());
-    }
-
-    std::string args = file_contents(dir + "/args");
-    CHECK(args.find("-t raw") != std::string::npos);
-    CHECK(args.find("-f S16_LE") != std::string::npos);
-    CHECK(args.find("-c 1") != std::string::npos);
-    CHECK(args.find("-r 44100") != std::string::npos);
-
-    auto pcm = read_pcm(dir + "/pcm");
-    // At least the 100 ms note (4410 frames) reached the player...
-    REQUIRE(pcm.size() >= 4410);
-    // ...and it is a tone, not silence: a 0.8 square wave hits +-26000. The
-    // note was published after resume() returned, so it may start up to
-    // kLeadMs into the stream; look at the first 200 ms.
-    int16_t peak = 0;
-    for (size_t i = 0; i < std::min<size_t>(pcm.size(), 8820); ++i)
-        peak = std::max<int16_t>(peak, static_cast<int16_t>(std::abs(pcm[i])));
-    CHECK(peak > 20000);
-    // The idle grace after the note is silence.
-    CHECK(pcm.back() == 0);
-}
-
-TEST_CASE("resume within the idle grace reuses the live player", "[sound][pcmpipe]") {
-    TempDir dir;
-    std::string player = fake_player(dir);
-
     PcmPipeSoundBackend backend;
     backend.set_idle_grace_ms(500);
-    REQUIRE(backend.initialize(player));
+    REQUIRE(backend.initialize(recording_player(dir)));
+    REQUIRE(wait_until([&] { return is_parked(backend); }));
 
     backend.resume();
-    REQUIRE(wait_until([&] { return backend.spawn_count() == 1; }, 3000));
+    backend.publish_note(0, square_note(440, 100));
+    std::this_thread::sleep_for(150ms);
     backend.suspend();
-    backend.resume(); // inside the grace: the same player keeps reading
-    backend.suspend();
-    REQUIRE(wait_until([&] { return backend.is_parked(); }, 3000));
-    CHECK(backend.spawn_count() == 1);
+    REQUIRE(wait_until([&] { return is_parked(backend); }));
 
-    backend.resume(); // after the park: a fresh player
-    REQUIRE(wait_until([&] { return backend.spawn_count() == 2; }, 3000));
-    backend.suspend();
-    REQUIRE(wait_until([&] { return backend.is_parked(); }, 3000));
-    CHECK(backend.spawn_count() == 2);
+    REQUIRE(backend.spawn_count() == 1);
+    REQUIRE_FALSE(backend.player_disabled());
+    const std::string argv = read_whole_file(dir.file("argv"));
+    for (const char* want : {"-t\nraw\n", "-f\nS16_LE\n", "-c\n1\n", "-r\n44100\n"})
+        REQUIRE(argv.find(want) != std::string::npos);
 
-    backend.shutdown();
+    const auto pcm = samples_of(read_whole_file(dir.file("pcm")));
+    REQUIRE(pcm.size() >= 4410);
+    int peak = 0;
+    for (size_t i = 0; i < std::min<size_t>(pcm.size(), 8820); ++i)
+        peak = std::max(peak, std::abs(static_cast<int>(pcm[i])));
+    REQUIRE(peak > 20000);
+    REQUIRE(pcm.back() == 0);
 }
 
-TEST_CASE("a player that keeps failing disables the backend instead of looping",
-          "[sound][pcmpipe]") {
+TEST_CASE("a resume inside the idle grace reuses the player", "[sound][pcmpipe][slow]") {
     TempDir dir;
     PcmPipeSoundBackend backend;
-    backend.set_idle_grace_ms(50);
-    backend.set_failure_timeouts_ms(100, 50);
-    int expected_spawns = PcmPipeSoundBackend::kMaxConsecutiveFailures;
+    backend.set_idle_grace_ms(300);
+    REQUIRE(backend.initialize(reading_player(dir)));
 
-    SECTION("it exits before reading, so the pipe breaks") {
-        REQUIRE(backend.initialize(scripted_player(dir, "exit 1")));
+    backend.resume();
+    REQUIRE(wait_until([&] { return backend.spawn_count() == 1; }));
+    backend.suspend();
+    backend.resume();
+    backend.suspend();
+    REQUIRE(wait_until([&] { return is_parked(backend); }));
+    REQUIRE(backend.spawn_count() == 1);
+
+    backend.resume();
+    REQUIRE(wait_until([&] { return backend.spawn_count() == 2; }, 3000ms));
+    backend.suspend();
+    REQUIRE(wait_until([&] { return is_parked(backend); }));
+}
+
+TEST_CASE("a player that keeps failing disables the backend", "[sound][pcmpipe][slow]") {
+    TempDir dir;
+    std::string player;
+    int expected_spawns = 3;
+    bool remove_binary = false;
+
+    SECTION("exits before reading") {
+        player = dir.script("fail", "exit 1");
     }
-    SECTION("it reads to EOF and only then reports failure") {
-        REQUIRE(backend.initialize(scripted_player(dir, "cat > /dev/null\nexit 3")));
+    SECTION("exits nonzero after EOF") {
+        player = dir.script("late", "cat > /dev/null\nexit 3");
     }
-    SECTION("it cannot be spawned") {
-        std::string player = scripted_player(dir, "exit 0");
-        REQUIRE(backend.initialize(player));
-        REQUIRE(unlink(player.c_str()) == 0);
+    SECTION("binary gone after initialize") {
+        player = dir.script("gone", "exit 0");
+        remove_binary = true;
         expected_spawns = 0;
     }
-    SECTION("it stops reading and ignores EOF") {
-        REQUIRE(backend.initialize(stuck_player(dir)));
+    SECTION("ignores EOF") {
+        player = stuck_player(dir);
     }
-
-    for (int i = 0; i < PcmPipeSoundBackend::kMaxConsecutiveFailures; ++i) {
-        backend.resume();
-        backend.suspend();
-        REQUIRE(wait_until([&] { return backend.consecutive_failures() == i + 1; }, 5000));
-    }
-    REQUIRE(wait_until([&] { return backend.is_parked(); }, 3000));
-    CHECK(backend.player_disabled());
-
-    backend.resume(); // latched: no further attempt
-    CHECK(backend.is_parked());
-    CHECK(backend.spawn_count() == expected_spawns);
-
-    backend.shutdown();
-}
-
-TEST_CASE("a stalled player fills the pipe without ever counting as healthy", "[sound][pcmpipe]") {
-    TempDir dir;
 
     PcmPipeSoundBackend backend;
-    backend.set_failure_timeouts_ms(100, 50);
-    REQUIRE(backend.initialize(stuck_player(dir)));
+    backend.set_idle_grace_ms(10);
+    backend.set_failure_timeouts_ms(20, 20);
+    REQUIRE(backend.initialize(player));
+    if (remove_binary)
+        ::unlink(player.c_str());
 
-    // No suspend: only the stall can end each burst.
-    for (int i = 0; i < PcmPipeSoundBackend::kMaxConsecutiveFailures; ++i) {
+    for (int round = 0; round < 3; ++round) {
         backend.resume();
-        REQUIRE(wait_until([&] { return backend.consecutive_failures() == i + 1; }, 5000));
-        REQUIRE(wait_until([&] { return backend.is_parked(); }, 3000));
+        backend.suspend();
+        REQUIRE(wait_until(
+            [&] { return is_parked(backend) && backend.consecutive_failures() == round + 1; }));
     }
-    CHECK(backend.player_disabled());
+    REQUIRE(backend.player_disabled());
 
-    backend.shutdown();
+    backend.resume();
+    std::this_thread::sleep_for(20ms);
+    REQUIRE(backend.spawn_count() == expected_spawns);
+    REQUIRE(is_parked(backend));
 }
 
-TEST_CASE("a long clean burst clears the failure count", "[sound][pcmpipe]") {
+TEST_CASE("a player that stops reading fails the burst without a suspend",
+          "[sound][pcmpipe][slow]") {
     TempDir dir;
-    // Fails its first run, then plays normally.
-    std::string player = scripted_player(dir, "[ -f \"" + dir + "/ran\" ] || { touch \"" + dir +
-                                                  "/ran\"; exit 1; }\ncat > /dev/null");
+    PcmPipeSoundBackend backend;
+    backend.set_failure_timeouts_ms(20, 20);
+    REQUIRE(backend.initialize(stuck_player(dir)));
 
+    for (int round = 0; round < 3; ++round) {
+        backend.resume();
+        REQUIRE(wait_until(
+            [&] { return is_parked(backend) && backend.consecutive_failures() == round + 1; }));
+    }
+    REQUIRE(backend.player_disabled());
+}
+
+TEST_CASE("a second of clean streaming clears the failure count", "[sound][pcmpipe][slow]") {
+    TempDir dir;
+    const std::string player =
+        dir.script("flaky", "if [ ! -e \"$D/marker\" ]; then touch \"$D/marker\"; exit 1; fi\n"
+                            "exec cat > /dev/null");
     PcmPipeSoundBackend backend;
     backend.set_idle_grace_ms(1100);
     REQUIRE(backend.initialize(player));
 
     backend.resume();
-    REQUIRE(wait_until([&] { return backend.consecutive_failures() == 1; }, 5000));
-    REQUIRE(wait_until([&] { return backend.is_parked(); }, 3000));
+    REQUIRE(wait_until([&] { return backend.consecutive_failures() == 1 && is_parked(backend); }));
 
     backend.resume();
     backend.suspend();
-    REQUIRE(wait_until([&] { return backend.consecutive_failures() == 0; }, 5000));
-
-    backend.shutdown();
+    REQUIRE(wait_until([&] { return is_parked(backend); }, 8000ms));
+    REQUIRE(backend.consecutive_failures() == 0);
 }
 
-// The source captures a tracker its owner destroys as soon as
-// clear_render_source() returns (prestonbrown/helixscreen#2010).
-TEST_CASE("clear_render_source waits out a render call in flight", "[sound][pcmpipe][2161]") {
+TEST_CASE("clear_render_source waits out a call in flight", "[sound][pcmpipe][slow][2161]") {
     TempDir dir;
-    std::string player = fake_player(dir);
-
     helix::test::RenderSourceProbe probe;
     PcmPipeSoundBackend backend;
-    REQUIRE(backend.initialize(player));
+    REQUIRE(backend.initialize(reading_player(dir)));
+
     backend.set_render_source(probe.source());
     backend.resume();
-
-    // A finished call behind it and one in flight: the clear has one whole
-    // call in front of it and a measured length to compare with.
     REQUIRE(probe.wait_for_call_in_flight());
 
-    // Waiting out the call in flight is bounded by that one call. The player
-    // drains the pipe as fast as the loop fills it, so the loop starts its
-    // next call the moment this one ends, and a clear that had to take a
-    // mutex the loop holds across each call could keep losing it
-    // (prestonbrown/helixscreen#2161).
-    const auto clear_started = std::chrono::steady_clock::now();
+    const auto before = std::chrono::steady_clock::now();
     backend.clear_render_source();
-    const auto clear_wait = std::chrono::steady_clock::now() - clear_started;
-    CHECK(helix::test::within_one_call(clear_wait, probe.last_call()));
-    CHECK(probe.captured_gone());
+    const auto waited = std::chrono::steady_clock::now() - before;
 
-    CHECK_FALSE(probe.in_call());
-    CHECK(probe.no_call_after(probe.calls()));
-
-    backend.shutdown();
+    REQUIRE(helix::test::within_one_call(waited, probe.last_call()));
+    REQUIRE(probe.captured_gone());
+    REQUIRE_FALSE(probe.in_call());
+    REQUIRE(probe.no_call_after(probe.calls()));
 }
 
 #ifdef __linux__
-TEST_CASE("the pipe queues only a few chunks ahead of a player that is not reading",
-          "[sound][pcmpipe]") {
+TEST_CASE("a full pipe holds the renderer back", "[sound][pcmpipe][slow]") {
     TempDir dir;
-
+    std::atomic<int> chunks{0};
     PcmPipeSoundBackend backend;
     backend.set_failure_timeouts_ms(2000, 50);
     REQUIRE(backend.initialize(stuck_player(dir)));
+    backend.set_render_source([&chunks](float*, size_t, int) { ++chunks; });
 
-    std::atomic<int> chunks{0};
-    backend.set_render_source([&](float*, size_t, int) { ++chunks; });
     backend.resume();
-    // The wall clock alone would pace about 34 chunks into a pipe that had room.
-    std::this_thread::sleep_for(std::chrono::milliseconds(400));
+    std::this_thread::sleep_for(400ms);
 
-    const int page = static_cast<int>(sysconf(_SC_PAGESIZE));
-    const int chunk_bytes = PcmPipeSoundBackend::kFramesPerChunk * sizeof(int16_t);
-    CHECK(chunks.load() <= page / chunk_bytes + 2);
-
-    backend.shutdown();
+    const int limit = static_cast<int>(sysconf(_SC_PAGESIZE)) / 1024 + 2;
+    REQUIRE(chunks.load() <= limit);
+    backend.clear_render_source();
 }
 #endif
 
-TEST_CASE("shutdown kills and reaps a player that ignores EOF", "[sound][pcmpipe]") {
+TEST_CASE("shutdown kills and reaps a player that ignores EOF", "[sound][pcmpipe][slow]") {
     TempDir dir;
-    std::string pid_file = dir + "/pid";
-
-    {
-        PcmPipeSoundBackend backend;
-        backend.set_failure_timeouts_ms(2000, 50);
-        REQUIRE(backend.initialize(stuck_player(dir)));
-        backend.resume();
-        REQUIRE(wait_until([&] { return !file_contents(pid_file).empty(); }, 5000));
-    }
-
-    const pid_t pid = static_cast<pid_t>(std::atoi(file_contents(pid_file).c_str()));
+    PcmPipeSoundBackend backend;
+    backend.set_failure_timeouts_ms(2000, 50);
+    REQUIRE(backend.initialize(stuck_player(dir)));
+    backend.resume();
+    REQUIRE(wait_until([&] { return !read_whole_file(dir.file("pid")).empty(); }));
+    const int pid = std::atoi(read_whole_file(dir.file("pid")).c_str());
     REQUIRE(pid > 0);
-    // A zombie still answers kill(0), so ESRCH proves it was reaped as well as killed.
-    errno = 0;
-    CHECK(kill(pid, 0) == -1);
-    CHECK(errno == ESRCH);
+
+    backend.shutdown();
+
+    // A zombie would still answer signal 0.
+    REQUIRE(::kill(pid, 0) == -1);
+    REQUIRE(errno == ESRCH);
 }
 
-TEST_CASE("shutdown while a sound is streaming joins cleanly", "[sound][pcmpipe]") {
+TEST_CASE("destroying the backend mid-note joins cleanly", "[sound][pcmpipe]") {
     TempDir dir;
-    std::string player = fake_player(dir);
-
     {
         PcmPipeSoundBackend backend;
-        REQUIRE(backend.initialize(player));
+        REQUIRE(backend.initialize(recording_player(dir)));
         backend.resume();
-        backend.publish_note(1, tone(660.0f, 500.0f));
-        std::this_thread::sleep_for(std::chrono::milliseconds(30));
-        // Destructor: no suspend, player still reading.
+        backend.publish_note(0, square_note(440, 5000));
+        REQUIRE(wait_until([&] { return !read_whole_file(dir.file("argv")).empty(); }));
     }
-
-    CHECK(file_contents(dir + "/args").find("-t raw") != std::string::npos);
+    REQUIRE(read_whole_file(dir.file("argv")).find("S16_LE") != std::string::npos);
 }
 
-TEST_CASE("set_voice plays a plain tone without the last note's filter", "[sound][pcmpipe]") {
+TEST_CASE("a plain tone after a filtered note is unfiltered", "[sound][pcmpipe][slow]") {
     TempDir dir;
-    std::string player = fake_player(dir);
+    PcmPipeSoundBackend backend;
+    backend.set_idle_grace_ms(100);
+    REQUIRE(backend.initialize(recording_player(dir)));
 
-    {
-        PcmPipeSoundBackend backend;
-        backend.set_idle_grace_ms(500);
-        REQUIRE(backend.initialize(player));
-        REQUIRE(wait_until([&] { return backend.is_parked(); }, 1000));
+    backend.resume();
+    NoteEvent filtered = square_note(6000, 100);
+    filtered.filter_type = 1;
+    filtered.filter_cutoff = 300;
+    backend.publish_note(0, filtered);
+    std::this_thread::sleep_for(40ms);
+    backend.set_voice(0, 6000, 0.8f, 0.5f);
+    std::this_thread::sleep_for(250ms);
+    backend.suspend();
+    REQUIRE(wait_until([&] { return is_parked(backend); }));
 
-        backend.resume();
-        // A 6 kHz square under a 300 Hz lowpass is near silence...
-        NoteEvent filtered = tone(6000.0f, 200.0f);
-        filtered.filter_type = 1;
-        filtered.filter_cutoff = 300;
-        backend.publish_note(0, filtered);
-        std::this_thread::sleep_for(std::chrono::milliseconds(40));
-        // ...so only an unfiltered retune can reach full swing.
-        backend.set_voice(0, 6000.0f, 0.8f, 0.5f);
-        std::this_thread::sleep_for(std::chrono::milliseconds(250));
-        backend.suspend();
-        REQUIRE(wait_until([&] { return backend.is_parked(); }, 3000));
+    int peak = 0;
+    for (int16_t s : samples_of(read_whole_file(dir.file("pcm"))))
+        peak = std::max(peak, std::abs(static_cast<int>(s)));
+    REQUIRE(peak > 20000);
+}
+
+TEST_CASE("a failed wait on the player pipe ends the burst instead of spinning",
+          "[sound][pcmpipe]") {
+    using helix::audio::classify_pipe_wait;
+    using helix::audio::PipeWait;
+    CHECK(classify_pipe_wait(1, 0) == PipeWait::Retry);
+    CHECK(classify_pipe_wait(0, 0) == PipeWait::TimedOut);
+    CHECK(classify_pipe_wait(-1, EINTR) == PipeWait::Retry);
+    CHECK(classify_pipe_wait(-1, EINVAL) == PipeWait::Failed);
+    CHECK(classify_pipe_wait(-1, ENOMEM) == PipeWait::Failed);
+}
+
+TEST_CASE("BurstFailureLedger counts failures and latches the disable", "[sound][pcmpipe]") {
+    BurstFailureLedger ledger;
+
+    SECTION("every end but Clean counts") {
+        for (BurstEnd end : {BurstEnd::SpawnFailed, BurstEnd::WriteFailed, BurstEnd::BadExit}) {
+            BurstFailureLedger fresh;
+            const auto verdict = fresh.record(end);
+            REQUIRE(verdict.failed);
+            REQUIRE(fresh.consecutive_failures() == 1);
+            REQUIRE(verdict.stream_broke == (end != BurstEnd::BadExit));
+        }
     }
-
-    auto pcm = read_pcm(dir + "/pcm");
-    REQUIRE_FALSE(pcm.empty());
-    int16_t peak = 0;
-    for (int16_t s : pcm)
-        peak = std::max<int16_t>(peak, static_cast<int16_t>(std::abs(s)));
-    CHECK(peak > 20000);
+    SECTION("a clean burst changes nothing") {
+        ledger.record(BurstEnd::WriteFailed);
+        const auto verdict = ledger.record(BurstEnd::Clean);
+        REQUIRE_FALSE(verdict.failed);
+        REQUIRE(ledger.consecutive_failures() == 1);
+    }
+    SECTION("a healthy second resets the count") {
+        ledger.record(BurstEnd::BadExit);
+        ledger.record(BurstEnd::BadExit);
+        ledger.note_healthy();
+        REQUIRE(ledger.consecutive_failures() == 0);
+        ledger.record(BurstEnd::BadExit);
+        REQUIRE_FALSE(ledger.disabled());
+    }
+    SECTION("the third failure in a row disables, once") {
+        REQUIRE_FALSE(ledger.record(BurstEnd::SpawnFailed).just_disabled);
+        REQUIRE_FALSE(ledger.record(BurstEnd::WriteFailed).just_disabled);
+        REQUIRE_FALSE(ledger.disabled());
+        REQUIRE(ledger.record(BurstEnd::BadExit).just_disabled);
+        REQUIRE(ledger.disabled());
+        REQUIRE_FALSE(ledger.record(BurstEnd::BadExit).just_disabled);
+    }
 }

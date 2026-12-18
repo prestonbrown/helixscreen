@@ -35,6 +35,7 @@ std::optional<happy_hare::UnitFeature> feature_for_action(std::string_view id) {
     return std::nullopt;
 }
 
+#if HELIX_HAS_AMS_DEVICE_EXTRAS
 // MMU_FAN FAN_FORCED values (Happy Hare extras/mmu/unit/mmu_fan_manager.py), in
 // the order the Fan Mode dropdown lists them.
 constexpr const char* kFanModes[] = {"Off", "On", "Auto"};
@@ -59,9 +60,11 @@ std::string common_fan_mode(const happy_hare::MmuFanUnit& fan) {
     }
     return kFanModes[*common];
 }
+#endif // HELIX_HAS_AMS_DEVICE_EXTRAS
 
 } // namespace
 
+#if HELIX_HAS_AMS_DEVICE_EXTRAS
 void AmsBackendHappyHare::append_v4_controls_locked(
     std::vector<helix::printer::DeviceAction>& actions) const {
     using helix::printer::DeviceAction;
@@ -101,6 +104,37 @@ void AmsBackendHappyHare::append_v4_controls_locked(
             tension.disable_reason = TR_NOOP("Load filament first");
         }
         actions.push_back(std::move(tension));
+
+        // RELEASE=1 parks a proportional buffer at its configured spring rest;
+        // Happy Hare ignores it without a loaded gate.
+        const int unit = active_unit_locked();
+        if (unit < static_cast<int>(machine_units_.size()) &&
+            machine_units_[static_cast<size_t>(unit)].buffer_can_release) {
+            auto release = DeviceAction::button(
+                "sync_feedback_release", TR_NOOP("Release Buffer Spring"), "accessories", {},
+                TR_NOOP("Move the gear until the buffer rests on its spring"));
+            release.moves_machine = true;
+            if (!system_info_.filament_loaded) {
+                release.enabled = false;
+                release.disable_reason = TR_NOOP("Load filament first");
+            }
+            actions.push_back(std::move(release));
+        }
+    }
+
+    // MMU_FLOWGUARD (extras/mmu/commands/mmu_flowguard.py) acts on the selected unit,
+    // which is the one printer.mmu.flowguard describes. Happy Hare refuses it unless
+    // the unit has a buffer with sync feedback on, or an encoder.
+    if (flowguard_setting_) {
+        auto flowguard = DeviceAction::toggle("flowguard", TR_NOOP("FlowGuard"), "accessories",
+                                              *flowguard_setting_, {},
+                                              TR_NOOP("Pause the print on a clog or tangle"));
+        const bool sync_on = sync_feedback_enabled_.value_or(false);
+        if (!sync_on && !flowguard_has_encoder_) {
+            flowguard.enabled = false;
+            flowguard.disable_reason = TR_NOOP("Needs sync feedback on, or an encoder");
+        }
+        actions.push_back(std::move(flowguard));
     }
 
     // MMU_FAN (extras/mmu/commands/mmu_fan.py), one pair of rows per unit with fans.
@@ -136,13 +170,29 @@ std::optional<AmsError> AmsBackendHappyHare::execute_v4_control(const std::strin
     using printer::device_action_value;
     const std::string_view id = action_id;
 
+    if (id == "flowguard") {
+        auto [on, err] = device_action_value<bool>(value, "FlowGuard state");
+        if (!err) {
+            return err;
+        }
+        std::string cmd;
+        {
+            std::lock_guard<std::mutex> lock(mutex_);
+            cmd = fmt::format("MMU_FLOWGUARD ENABLE={}", on ? 1 : 0) +
+                  unit_suffix_locked(active_unit_locked());
+        }
+        return execute_gcode(cmd);
+    }
+
     if (id == "sync_feedback" || id == "sync_feedback_autotune" || id == "sync_feedback_reset" ||
-        id == "sync_feedback_adjust_tension") {
+        id == "sync_feedback_adjust_tension" || id == "sync_feedback_release") {
         std::string args;
         if (id == "sync_feedback_reset") {
             args = "RESET=1";
         } else if (id == "sync_feedback_adjust_tension") {
             args = "ADJUST_TENSION=1";
+        } else if (id == "sync_feedback_release") {
+            args = "RELEASE=1";
         } else {
             auto [on, err] = device_action_value<bool>(value, "sync feedback state");
             if (!err) {
@@ -201,6 +251,7 @@ std::optional<AmsError> AmsBackendHappyHare::execute_v4_control(const std::strin
     }
     return execute_gcode(cmd);
 }
+#endif // HELIX_HAS_AMS_DEVICE_EXTRAS
 
 // Device Management
 
@@ -371,7 +422,9 @@ std::vector<helix::printer::DeviceAction> AmsBackendHappyHare::get_device_action
         }
     }
 
+#if HELIX_HAS_AMS_DEVICE_EXTRAS
     append_v4_controls_locked(actions);
+#endif
     return actions;
 }
 
@@ -379,9 +432,11 @@ AmsError AmsBackendHappyHare::do_execute_device_action(const std::string& action
                                                        const std::any& value) {
     spdlog::info("[AMS HappyHare] Executing device action: {}", action_id);
 
+#if HELIX_HAS_AMS_DEVICE_EXTRAS
     if (auto v4 = execute_v4_control(action_id, value)) {
         return *v4;
     }
+#endif
 
     const auto get_action_range = [](const std::string& id) {
         return helix::printer::hh_default_action_range(id);
@@ -411,8 +466,6 @@ AmsError AmsBackendHappyHare::do_execute_device_action(const std::string& action
         {"servo_up",            "MMU_SERVO POS=up",                true},
         {"servo_move",          "MMU_SERVO POS=move",              true},
         {"servo_down",          "MMU_SERVO POS=down",              true},
-        {"reset_servo_counter", "MMU_STATS COUNTER=servo RESET=1", false},
-        {"reset_blade_counter", "MMU_STATS COUNTER=cutter RESET=1", false},
     };
     // clang-format on
     for (const auto& action : button_actions) {

@@ -75,8 +75,9 @@ AmsError AmsSubscriptionBackend::start() {
             return extra_check;
         }
 
-        helix::SubscriptionId id = client_->register_notify_update(
-            [this, token = lifetime_.token()](const nlohmann::json& notification) {
+        helix::SubscriptionId id =
+            client_->register_notify_update([this, token = lifetime_.token(), clock = local_clock_](
+                                                const nlohmann::json& notification) {
                 // L081 Mechanism C: handle_status_update mutates members + emits events.
                 // High-volume WS notify path: every status frame goes through queue_update,
                 // matching the rest of printer state which is already main-thread-marshaled.
@@ -84,8 +85,14 @@ AmsError AmsSubscriptionBackend::start() {
                 // subscription frame from Klipper) across the splash→home scoped_freeze():
                 // defer buffers rather than drops, and buffered callbacks splice back into
                 // pending_ when the freeze releases.
+                // The arrival is stamped here, as the frame comes in: the main thread may
+                // run it seconds later, and the reactor clock reads arrival - eventtime.
+                // The clock is the callback's own copy: `this` may already be gone.
+                const auto arrived = clock();
                 token.defer("AmsSubscriptionBackend::notify_update",
-                            [this, notification]() { handle_status_update(notification); });
+                            [this, notification, arrived]() {
+                                handle_status_update(notification, arrived);
+                            });
             });
 
         if (id == helix::kInvalidSubscriptionId) {
@@ -125,6 +132,11 @@ SlotInfo AmsSubscriptionBackend::get_slot_info(int slot_index) const {
 }
 
 void AmsSubscriptionBackend::handle_status_update(const nlohmann::json& notification) {
+    handle_status_update(notification, local_clock_());
+}
+
+void AmsSubscriptionBackend::handle_status_update(
+    const nlohmann::json& notification, helix::ReactorClock::LocalClock::time_point arrived) {
     auto params = notification.find("params");
     if (params == notification.end() || !params->is_array() || params->empty() ||
         !(*params)[0].is_object()) {
@@ -135,6 +147,7 @@ void AmsSubscriptionBackend::handle_status_update(const nlohmann::json& notifica
     bool tags_changed = false;
     {
         std::lock_guard<std::mutex> lock(mutex_);
+        reactor_clock_.observe(status_eventtime_, arrived);
         tags_changed = lane_tags_.apply((*params)[0]);
         if (tags_changed) {
             for (const auto& [source, tags] : lane_tags_.sources()) {

@@ -22,7 +22,7 @@
 
 static const char* kAgentPath = "/helix/bt/agent";
 
-// --- Agent1 method handlers (auto-accept everything) ---
+// Agent1 method handlers (auto-accept everything)
 
 static int agent_release(sd_bus_message* m, void* /*userdata*/, sd_bus_error* /*error*/) {
     fprintf(stderr, "[bt] agent: Release called\n");

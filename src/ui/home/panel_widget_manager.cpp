@@ -29,6 +29,7 @@
 #include "printer_cache_registry.h"
 #include "printer_state.h"
 #include "runtime_config.h"
+#include "scope_exit.h"
 #include "src/ui/panel_widgets/dryer_model.h"
 #include "src/ui/panel_widgets/tile_sizing.h"
 #include "standalone_dryer.h"
@@ -709,6 +710,14 @@ LayoutReadiness layout_readiness() {
                ? LayoutReadiness::Ready
                : LayoutReadiness::Starting;
 }
+
+/// The parsed default table is ~3x its file and is wanted again only when a
+/// capability, the grid or the printer changes; once a READY layout has
+/// resolved, it is read back from the file on the next of those.
+void release_tables_if_settled(const PanelWidgetConfig& widget_config) {
+    if (layout_readiness() == LayoutReadiness::Ready && !widget_config.has_pending_anchors())
+        PanelWidgetConfig::release_cached_tables();
+}
 } // namespace
 
 bool PanelWidgetManager::refresh_live_default(const std::string& panel_id) {
@@ -717,6 +726,7 @@ bool PanelWidgetManager::refresh_live_default(const std::string& panel_id) {
         return false;
     }
     auto& widget_config = get_widget_config(panel_id);
+    const ScopeExit release_tables([&widget_config] { release_tables_if_settled(widget_config); });
     const auto [cols, rows] = widget_config.stamped_grid();
     const bool ready = readiness == LayoutReadiness::Ready;
     // A pending default shown on a stamped grid resolves for good here, at the
@@ -746,6 +756,7 @@ PanelWidgetManager::populate_widgets(const std::string& panel_id, lv_obj_t* cont
     populating_ = true;
 
     auto& widget_config = get_widget_config(panel_id);
+    const ScopeExit release_tables([&widget_config] { release_tables_if_settled(widget_config); });
 
     // Before anything reads the entries: a live default whose capabilities
     // moved is rearranged here, and a rearrangement can keep the same widget
@@ -829,7 +840,7 @@ PanelWidgetManager::populate_widgets(const std::string& panel_id, lv_obj_t* cont
         return {};
     }
 
-    // --- Grid layout: compute placements first, then build minimal grid ---
+    // Grid layout: compute placements first, then build minimal grid
 
     // Get current breakpoint for column count
     lv_subject_t* bp_subj = theme_manager_get_breakpoint_subject();
@@ -974,9 +985,10 @@ PanelWidgetManager::populate_widgets(const std::string& panel_id, lv_obj_t* cont
     }
 
     // Placement below may seat what the table left unseated, or drop what the
-    // grid cannot hold. Neither is the user's edit, so a default that is live
-    // here stays live.
-    const bool default_live = widget_config.is_unedited_default();
+    // grid cannot hold. Neither is the user's edit, so a page that is the
+    // builder's here stays the builder's.
+    const auto record_page = static_cast<size_t>(page_index);
+    const bool default_live = widget_config.page_is_unedited(record_page);
 
     // Build grid placement tracker to compute positions
     GridLayout grid(breakpoint, grid_dims);
@@ -1222,7 +1234,7 @@ PanelWidgetManager::populate_widgets(const std::string& panel_id, lv_obj_t* cont
         ui_notification_warning(fmt::format("'{}' removed — {}", name, why).c_str());
     };
 
-    // ---- Auto-placement -----------------------------------------------------
+    // Auto-placement
     //
     // Two span policies, tried in order.
     //
@@ -1504,7 +1516,7 @@ PanelWidgetManager::populate_widgets(const std::string& panel_id, lv_obj_t* cont
             }
         }
         if (default_live) {
-            widget_config.restamp_default_hash();
+            widget_config.restamp_default_hash(record_page);
         }
         // `evicted_position` is the other reason to save: a widget that lost its
         // cell this pass changed nothing about the widgets that WERE placed, so
@@ -1514,7 +1526,7 @@ PanelWidgetManager::populate_widgets(const std::string& panel_id, lv_obj_t* cont
             widget_config.save();
         }
     } else if (default_live) {
-        widget_config.restamp_default_hash();
+        widget_config.restamp_default_hash(record_page);
     }
 
     // Row track count comes from the grid, exactly like the column count. The
@@ -2177,6 +2189,8 @@ void PanelWidgetManager::setup_gate_observers(const std::string& panel_id,
     const Config* cfg = Config::get_instance();
     const std::vector<std::string> gate_names = gate_subject_names(
         *PanelWidgetConfig::load_preset_overlay(cfg ? cfg->get_preset() : std::string{}));
+    if (layout_readiness() == LayoutReadiness::Ready)
+        PanelWidgetConfig::release_cached_tables();
 
     for (const std::string& name_str : gate_names) {
         const char* name = name_str.c_str();

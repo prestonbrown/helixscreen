@@ -9,6 +9,7 @@
 #include <arpa/inet.h>
 #include <atomic>
 #include <chrono>
+#include <future>
 #include <memory>
 #include <mutex>
 #include <netinet/in.h>
@@ -180,6 +181,20 @@ class ConnectStormFixture : public LVGLTestFixture {
         return *raw_client_;
     }
 
+    // The local address of the client's current channel, read on the loop
+    // thread that owns it; empty when there is none or the loop does not answer.
+    std::string client_local_addr() {
+        auto addr = std::make_shared<std::promise<std::string>>();
+        auto answer = addr->get_future();
+        MoonrakerClient* client = client_.get();
+        loop_thread_->loop()->runInLoop([client, addr]() {
+            auto ch = client->channel_ref();
+            addr->set_value(ch ? ch->localaddr() : std::string());
+        });
+        return answer.wait_for(seconds(2)) == std::future_status::ready ? answer.get()
+                                                                        : std::string();
+    }
+
     // A live server that completes the WebSocket upgrade.
     bool start_live_server() {
         server_ = std::make_unique<MockWebSocketServer>();
@@ -253,6 +268,11 @@ TEST_CASE_METHOD(ConnectStormFixture,
         // The ordering protects this: after the storm one clean connect()
         // reaches the server, and exactly one session is live. A dial the
         // storm left behind would show up as a second connection.
+        // connect() installs its callback on this thread and closes and redials
+        // on the loop thread, so the storm's last dial can open in between and
+        // fire it, and its session closes whenever the server reads the FIN.
+        // The count is read once the one live session is the client's current
+        // channel, asked of the loop thread after the redial.
         auto connected_again = std::make_shared<std::atomic<bool>>(false);
         REQUIRE(client_->connect(
                     live_url.c_str(), [connected_again]() { connected_again->store(true); },
@@ -260,6 +280,7 @@ TEST_CASE_METHOD(ConnectStormFixture,
         const bool settled = wait_until(
             [&] {
                 return connected_again->load() && server_->connection_count() == 1 &&
+                       server_->has_session_from(client_local_addr()) &&
                        client_->get_connection_state() == ConnectionState::CONNECTED;
             },
             10000);

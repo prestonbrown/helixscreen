@@ -1,0 +1,14 @@
+<?xml version="1.0"?>
+<!-- Copyright (C) 2025-2026 356C LLC -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<component>
+  <!-- What the firmware says the printer is busy with outside a print, such as
+       a calibration started from a web UI. Shown above every panel. -->
+  <view name="firmware_activity_banner"
+        width="100%" height="content" flex_flow="row" style_pad_all="#space_xs" style_pad_gap="#space_sm"
+        style_bg_opa="40" style_bg_color="#info" style_flex_cross_place="center" scrollable="false" hidden="true">
+    <bind_flag_if_eq subject="firmware_activity_shown" flag="hidden" ref_value="0"/>
+    <icon src="cog" size="xs"/>
+    <text_small name="firmware_activity_banner_text" bind_text="firmware_activity_text" flex_grow="1" long_mode="dots"/>
+  </view>
+</component>

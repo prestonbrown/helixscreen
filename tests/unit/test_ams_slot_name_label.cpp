@@ -441,6 +441,43 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     lv_obj_delete(slot);
 }
 
+TEST_CASE_METHOD(LVGLUITestFixture,
+                 "ams_slot: an unset lane reads ? where the ask does not fit the slot",
+                 "[ams][slot_name][ui][layout]") {
+    ui_ams_slot_register();
+    AmsState::instance().init_subjects(true);
+    seed_slot(0, "", "");
+
+    lv_obj_t* slot = create_ams_slot(test_screen(), 0);
+    REQUIRE(slot != nullptr);
+    lv_obj_t* label = material_label(slot);
+    const std::string ask = lv_tr("Set material");
+    const lv_font_t* font = lv_obj_get_style_text_font(label, LV_PART_MAIN);
+    const int32_t ask_width = helix::ui::text_width(ask.c_str(), font, 0);
+
+    // Room for the words: they stay.
+    lv_obj_set_width(slot, ask_width + 40);
+    lv_obj_update_layout(test_screen());
+    process_lvgl(20);
+    CHECK(text_of(label) == ask);
+    CHECK(lv_obj_has_state(label, LV_STATE_USER_2));
+
+    // A narrower slot re-decides on resize: the mark, still dimmed.
+    lv_obj_set_width(slot, ask_width / 2);
+    lv_obj_update_layout(test_screen());
+    process_lvgl(20);
+    CHECK(text_of(label) == "?");
+    CHECK(lv_obj_has_state(label, LV_STATE_USER_2));
+
+    // Widening restores the words.
+    lv_obj_set_width(slot, ask_width + 40);
+    lv_obj_update_layout(test_screen());
+    process_lvgl(20);
+    CHECK(text_of(label) == ask);
+
+    lv_obj_delete(slot);
+}
+
 TEST_CASE_METHOD(LVGLUITestFixture, "ams_slot: a ghosted lane dims its name with its material",
                  "[ams][slot_name][ui]") {
     ui_ams_slot_register();

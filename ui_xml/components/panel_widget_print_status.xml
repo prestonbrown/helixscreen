@@ -30,6 +30,25 @@
             width="100%" flex_grow="1" style_pad_all="0" flex_flow="column" style_pad_gap="#space_xs"
             style_flex_main_place="center" scrollable="false" clickable="false" event_bubble="true">
       <bind_flag_if_eq subject="${inst}_tile_active" flag="hidden" ref_value="1"/>
+      <!-- Tips on: a greeting with the lifetime totals, then a rotating tip that
+           takes the height the picture would have. -->
+      <lv_obj name="ps_idle_greeting"
+              width="100%" height="content" style_pad_all="0" flex_flow="row" style_pad_gap="#space_sm"
+              style_flex_cross_place="center" scrollable="false" clickable="false" event_bubble="true">
+        <bind_flag_if_eq subject="${inst}_tile_show_greeting" flag="hidden" ref_value="0"/>
+        <text_body name="ps_idle_greeting_text"
+                   flex_grow="1" bind_text="${inst}_greeting" long_mode="dots" clickable="false" event_bubble="true"/>
+        <text_small name="ps_idle_lifetime"
+                    bind_text="${inst}_lifetime" style_text_color="#text_muted" long_mode="clip" clickable="false"
+                    event_bubble="true">
+          <bind_flag_if_eq subject="${inst}_tile_greeting_full" flag="hidden" ref_value="0"/>
+        </text_small>
+      </lv_obj>
+      <!-- The tip fills the height the rows leave; in a tall tile the widget
+           gives it its own measured height and the picture below takes the rest. -->
+      <panel_widget_tips name="ps_idle_tip" width="100%" height="0" inst="$inst" flex_grow="1">
+        <bind_flag_if_eq subject="${inst}_tile_show_tip" flag="hidden" ref_value="0"/>
+      </panel_widget_tips>
       <lv_image name="ps_idle_thumb_top"
                 width="100%" flex_grow="1" bind_src="print_status_idle_thumb_path" inner_align="contain"
                 clickable="false" event_bubble="true">

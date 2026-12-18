@@ -294,19 +294,20 @@ TEST_CASE_METHOD(FeaturedTipFixture,
                  "[widget_size][tips][featured_tip]") {
     PanelWidgetHarness<TipsWidget> h(test_screen(), "tips");
     // A cancelled timer keeps its node until LVGL reaps it, with no callback.
-    auto timers_on_tile = [&h]() {
+    auto live_timers = []() {
         int n = 0;
         for (lv_timer_t* t = lv_timer_get_next(nullptr); t; t = lv_timer_get_next(t)) {
-            n += lv_timer_get_user_data(t) == &h.widget() && t->timer_cb != nullptr ? 1 : 0;
+            n += t->timer_cb != nullptr ? 1 : 0;
         }
         return n;
     };
+    const int before = live_timers();
     post("in-flight-at-detach", "Nobody is watching this tile.");
     h.widget().on_activate(); // polls at once; the mock answers on its own thread
-    REQUIRE(timers_on_tile() > 0);
+    REQUIRE(live_timers() > before);
 
     h.widget().detach_tile();
-    CHECK(timers_on_tile() == 0);
+    CHECK(live_timers() == before);
     UITest::wait_ms(300);
     CHECK(shown_text() != "Nobody is watching this tile.");
 

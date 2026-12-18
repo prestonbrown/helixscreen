@@ -335,9 +335,7 @@ static void schedule_navigate_to_step(helix::wizard::StepId step) {
     helix::ui::run_next_tick([step]() { ui_wizard_navigate_to_step(step); });
 }
 
-// ============================================================================
 // Step Metadata (read from XML <consts>)
-// ============================================================================
 
 /**
  * Get step title from XML component's <consts> block
@@ -733,9 +731,7 @@ static void ui_wizard_ensure_filament_sensors_discovered() {
     }
 }
 
-// ============================================================================
 // Screen Cleanup
-// ============================================================================
 
 /**
  * Cleanup the current wizard screen before navigating to a new one
@@ -758,9 +754,7 @@ static void ui_wizard_cleanup_current_screen() {
     s->cleanup();
 }
 
-// ============================================================================
 // Screen Loading
-// ============================================================================
 
 static void ui_wizard_load_screen(helix::wizard::StepId step) {
     using helix::wizard::StepId;
@@ -911,9 +905,7 @@ static void ui_wizard_load_screen(helix::wizard::StepId step) {
     s_left_step.reset();
 }
 
-// ============================================================================
 // Wizard Completion
-// ============================================================================
 
 // Shared container teardown used by BOTH completion paths (DRY).
 //
@@ -1133,9 +1125,7 @@ void ui_wizard_complete_targeted() {
     }
 }
 
-// ============================================================================
 // Event Handlers
-// ============================================================================
 
 static void on_back_clicked(lv_event_t* e) {
     using helix::wizard::StepId;

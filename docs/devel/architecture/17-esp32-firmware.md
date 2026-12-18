@@ -275,6 +275,14 @@ sleeps, since nothing could wake it. A rise of more than a quarter of the backli
 200ms (`firmware/helixscreen-esp32/main/backlight_ramp.h`): lighting it in one step dips the board's 5V far enough
 to drop the USB serial bridge.
 
+At boot the backlight stays dark until the presenter puts the first frame on the panel
+(`firmware/helixscreen-esp32/main/board_display.c#board_display_reveal`). On a supply too weak for the backlight at
+full, the board resets each time it gets there. Two brownout or RTC-watchdog resets in a row cap the backlight at
+40% for the session and raise a "Power supply too weak for full brightness" notice. A minute up uncapped clears
+the count; a capped board stays capped until a power-on
+(`firmware/helixscreen-esp32/components/helixapp/supply_reset_guard.h`, applied in `LedcBacklight::set_brightness`).
+The asset-recovery screen reads no settings, so it caps after any supply reset (`board_display_set_ceiling`).
+
 The sdkconfig choices that keep rendering alive are measured and commented in place: 80MHz octal PSRAM (at 40MHz
 the bounce refill misses continuously), 64-byte data cache lines, a 32KB instruction cache, QIO flash, and
 `CONFIG_LCD_RGB_RESTART_IN_VSYNC` left off.
@@ -352,10 +360,11 @@ healthy ten minutes.
 
 ### Image, flash and OTA
 
-`partitions.csv` is the authority: two 6.5MB OTA app slots, the 2.75MB `storage` container, the 128KB `cfg`, `nvs`,
-`otadata` and `phy_init`. `CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE` makes an image written to the other slot pending
-until `ota_health_confirm()` runs after the shell is built with its assets mounted, so an image that cannot reach
-its UI rolls back. Before mounting, `app_main` hashes `storage` against the asset image the app was built beside;
+`partitions.csv` is the authority: a 1.5MB recovery app in `factory` (`firmware/helixscreen-recovery`), one 11.5MB
+app slot `ota_0`, the 2.75MB `storage` container, the 128KB `cfg`, `nvs`, `otadata` and `phy_init`. The app hands
+every update to the recovery app, which installs it into `ota_0`. `CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE` keeps a
+newly installed app pending until `ota_health_confirm()` runs after the shell is built with its assets mounted, so
+an image that cannot reach its UI falls back to recovery, which reinstalls a working release. Before mounting, `app_main` hashes `storage` against the asset image the app was built beside;
 on a mismatch the app boots into the asset recovery screen instead of the shell
 (`firmware/helixscreen-esp32/components/helixapp/asset_recovery_esp.h`). Updates arrive over the air from the
 signed channel manifest (`docs/devel/ESP32_PORT.md`, "Over-the-air updates"), over USB, or through the

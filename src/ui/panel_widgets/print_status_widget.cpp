@@ -10,6 +10,7 @@
 #include "ui_panel_print_select.h"
 #include "ui_panel_print_status.h"
 #include "ui_pause_markers.h"
+#include "ui_toast_manager.h"
 #include "ui_utils.h"
 
 #include "ams_backend.h"
@@ -33,6 +34,7 @@
 #include "panel_widget_registry.h"
 #include "panel_widget_size.h"
 #include "pre_start_exclude.h"
+#include "print_activity.h"
 #include "print_history_manager.h"
 #include "print_status_model.h"
 #include "printer_event_journal.h"
@@ -41,6 +43,7 @@
 #include "printer_state.h"
 #include "runtime_config.h"
 #include "src/ui/panel_widgets/content_chrome.h"
+#include "src/ui/panel_widgets/print_stats_model.h"
 #include "subject_managed_panel.h"
 #include "system/subject_registry.h"
 #include "text_measure.h"
@@ -56,6 +59,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cstring>
+#include <limits>
 
 namespace {
 void open_temp_graph_for(lv_event_t* e, TempGraphOverlay::Mode mode);
@@ -68,7 +72,8 @@ void register_print_status_widget() {
         return std::make_unique<PrintStatusWidget>(instance_id);
     });
 
-    // Registered at startup, before any XML is parsed.
+    // Registered at startup, before any XML is parsed. The idle tip's tap too.
+    TipLine::register_xml_callbacks();
     register_xml_callbacks({
         {"print_card_clicked_cb", PrintStatusWidget::print_card_clicked_cb},
         {"library_files_cb", PrintStatusWidget::print_files_cb},
@@ -163,12 +168,26 @@ PrintStatusTileParts measure_print_status_tile_parts() {
     return p;
 }
 
+const char* greeting_for_hour(int hour) {
+    if (hour >= 5 && hour < 12)
+        return lv_tr("Good morning");
+    if (hour >= 12 && hour < 17)
+        return lv_tr("Good afternoon");
+    return lv_tr("Good evening");
+}
+
 } // namespace helix
 
 using namespace helix;
 
 PrintStatusWidget::PrintStatusWidget(const std::string& instance_id)
-    : PanelWidget(instance_id), printer_state_(get_printer_state()) {
+    : PanelWidget(instance_id), printer_state_(get_printer_state()),
+      // The idle tip's line, bound by the tips component inside the idle block.
+      tip_line_(instance_subjects().add_string("status_text", 512, ""),
+                instance_subjects().add_int("tip_is_featured", 0),
+                [this] { record_interaction(); }) {
+    // The greeting follows the clock at the tip's pace.
+    tip_line_.set_on_rotate([this] { update_greeting(); });
     print_status_model_init_subjects();
     verdict_.rung = SizeRung::Cell;
     // Published before the manager parses the component, which drops a binding
@@ -186,6 +205,11 @@ PrintStatusWidget::PrintStatusWidget(const std::string& instance_id)
     bag.add_int("tile_column", 0);
     bag.add_int("tile_fill", 0);
     skip_subject_ = bag.add_int("tile_skip", 0);
+    show_tip_subject_ = bag.add_int("tile_show_tip", 0);
+    show_greeting_subject_ = bag.add_int("tile_show_greeting", 0);
+    greeting_full_subject_ = bag.add_int("tile_greeting_full", 0);
+    greeting_subject_ = bag.add_string("greeting", 64, "");
+    lifetime_subject_ = bag.add_string("lifetime", 64, "");
 }
 
 PrintStatusWidget::~PrintStatusWidget() {
@@ -200,6 +224,8 @@ void PrintStatusWidget::attach(lv_obj_t* widget_obj, lv_obj_t* parent_screen) {
     widget_obj_ = widget_obj;
     parent_screen_ = parent_screen;
     install_delete_hook(widget_obj);
+    if (lv_obj_t* tip = lv_obj_find_by_name(widget_obj, "ps_idle_tip"))
+        tip_line_.attach(tip);
 
     print_state_observer_ = observe_print_lifecycle<PrintStatusWidget>(
         printer_state_.print_state().get_print_lifecycle_subject(), this,
@@ -334,6 +360,9 @@ void PrintStatusWidget::attach(lv_obj_t* widget_obj, lv_obj_t* parent_screen) {
 void PrintStatusWidget::detach() {
     // Invalidate the lifetime guard first, to abort in-flight async fetches.
     lifetime_.invalidate();
+    on_screen_ = false;
+    sync_idle_tips();
+    tip_line_.detach();
     idle_reset_timer_.cancel();
     active_apply_timer_.cancel();
     refresh_timer_.cancel();
@@ -377,6 +406,9 @@ void PrintStatusWidget::on_hooked_root_deleted() {
     idle_reset_timer_.cancel();
     active_apply_timer_.cancel();
     refresh_timer_.cancel();
+    on_screen_ = false;
+    sync_idle_tips();
+    tip_line_.detach();
     widget_obj_ = nullptr;
     parent_screen_ = nullptr;
 }
@@ -389,14 +421,74 @@ void PrintStatusWidget::on_activate() {
     // request per visit, not a loop.
     if (widget_obj_ && !job_holds_machine(printer_state_.print_state().get_print_lifecycle()))
         defer_reset_print_card_to_idle();
+    on_screen_ = widget_obj_ != nullptr;
+    sync_idle_tips();
     schedule_refresh();
+}
+
+void PrintStatusWidget::on_deactivate() {
+    on_screen_ = false;
+    sync_idle_tips();
+}
+
+void PrintStatusWidget::set_config(const nlohmann::json& config) {
+    idle_tips_ = !(config.is_object() && config.contains(kConfigIdleTips) &&
+                   config[kConfigIdleTips].is_boolean() && !config[kConfigIdleTips].get<bool>());
+}
+
+bool PrintStatusWidget::on_edit_configure() {
+    idle_tips_ = !idle_tips_;
+    nlohmann::json config = nlohmann::json::object();
+    config[kConfigIdleTips] = idle_tips_;
+    save_widget_config(config);
+    spdlog::info("[PrintStatusWidget] Idle tips {}", idle_tips_ ? "on" : "off");
+    ToastManager::instance().show(ToastSeverity::INFO, idle_tips_
+                                                           ? lv_tr("Tips show while idle")
+                                                           : lv_tr("Tips hidden while idle"));
+    return true;
+}
+
+void PrintStatusWidget::sync_idle_tips() {
+    const bool want = on_screen_ && widget_obj_ && idle_tips_ && !is_active_;
+    if (want == tips_running_)
+        return;
+    tips_running_ = want;
+    if (want) {
+        print_stats_model::hold();
+        const auto token = lifetime_.token();
+        totals_listener_ = [this, token]() {
+            if (token.expired())
+                return;
+            update_greeting();
+            schedule_refresh();
+        };
+        print_stats_model::add_listener(&totals_listener_);
+        print_stats_model::fetch_lifetime_totals();
+        tip_line_.start();
+        update_greeting();
+    } else {
+        tip_line_.stop();
+        print_stats_model::remove_listener(&totals_listener_);
+        totals_listener_ = nullptr;
+        print_stats_model::release();
+    }
+}
+
+void PrintStatusWidget::update_greeting() {
+    const std::time_t now = std::time(nullptr);
+    std::tm local{};
+    localtime_r(&now, &local);
+    lv_subject_set_string(greeting_subject_, greeting_for_hour(local.tm_hour));
+    const PrintHistoryTotals* totals = print_stats_model::lifetime_totals();
+    lv_subject_set_string(lifetime_subject_,
+                          totals ? format_lifetime_line(*totals, false).c_str() : "");
 }
 
 // Size-dependent layout
 
 PrintStatusWidgetLayoutVerdict PrintStatusWidget::decide(int width_px, int height_px,
-                                                         TileState state, bool big_tile,
-                                                         bool skip) const {
+                                                         TileState state, bool big_tile, bool skip,
+                                                         bool tips) const {
     const ContentChrome chrome = content_padding_or_estimate(root(), "space_sm", "space_sm");
     // The card's border sits inside its box too, and the padding measure leaves it
     // out. Before the tree exists there is no border to read.
@@ -426,6 +518,22 @@ PrintStatusWidgetLayoutVerdict PrintStatusWidget::decide(int width_px, int heigh
     in.temps = parts.temps;
     in.big_tile = big_tile;
     in.thumb_min_h = parts.thumb_min_h;
+    if (!active && tips) {
+        // Measured only where it can show: the tip's width reads every tip title.
+        const lv_font_t* body = theme_manager_get_font("font_body");
+        const lv_font_t* small = theme_manager_get_font("font_small");
+        const int sm = theme_manager_get_spacing("space_sm");
+        in.tips = true;
+        const int xs = theme_manager_get_spacing("space_xs");
+        // Rows sit a space_xs apart in the idle column.
+        in.tip = {TipLine::min_width_px(true), 2 * line_px(body) + 2 * sm + xs};
+        const char* greeting = lv_subject_get_string(greeting_subject_);
+        const char* lifetime = lv_subject_get_string(lifetime_subject_);
+        in.greeting = {ui::measure_text_px(greeting, body), line_px(body) + xs};
+        // No totals yet: the greeting shows alone.
+        in.greeting_full_w = lifetime[0] ? in.greeting.w + sm + ui::measure_text_px(lifetime, small)
+                                         : std::numeric_limits<int>::max();
+    }
     return decide_print_status_widget_layout(in);
 }
 
@@ -466,7 +574,8 @@ void PrintStatusWidget::schedule_refresh() {
 
 void PrintStatusWidget::refresh() {
     if (granted_w_ > 0 && granted_h_ > 0)
-        verdict_ = decide(granted_w_, granted_h_, tile_state(), big_tile_, skip_offered());
+        verdict_ =
+            decide(granted_w_, granted_h_, tile_state(), big_tile_, skip_offered(), idle_tips_);
     publish_tile_subjects();
     spdlog::debug("[PrintStatusWidget] {} {}x{} active={} rung={} detail={} controls={} "
                   "labelled={} up_next={} temps={} thumb={}",
@@ -485,6 +594,22 @@ void PrintStatusWidget::publish_tile_subjects() {
     set_int_if_changed(show_up_next_subject_, verdict_.show_up_next ? 1 : 0);
     set_int_if_changed(show_temps_subject_, verdict_.show_temps ? 1 : 0);
     set_int_if_changed(skip_subject_, skip_offered() ? 1 : 0);
+    set_int_if_changed(show_tip_subject_, verdict_.show_tip ? 1 : 0);
+    set_int_if_changed(show_greeting_subject_, verdict_.show_greeting ? 1 : 0);
+    set_int_if_changed(greeting_full_subject_, verdict_.greeting_full ? 1 : 0);
+    // A row's height includes the gap above it, which the tip does not draw in.
+    if (lv_obj_t* tip = root() ? lv_obj_find_by_name(root(), "ps_idle_tip") : nullptr) {
+        // DECLARATIVE_OK: measured layout; a tall tile's tip keeps the height the
+        // verdict measured for two lines, and otherwise fills what the rows leave.
+        const int fixed_h = verdict_.show_tip && verdict_.tall
+                                ? verdict_.tip_h - theme_manager_get_spacing("space_xs")
+                                : 0;
+        lv_obj_set_height(tip, fixed_h);
+        lv_obj_set_flex_grow(tip, verdict_.tall ? 0 : 1);
+    }
+    if (verdict_.show_tip)
+        tip_line_.set_box(verdict_.tip_w, verdict_.tip_h - theme_manager_get_spacing("space_xs"),
+                          true);
     // Last: it builds or drops the printing branch, which reads the rest.
     set_int_if_changed(active_subject_, is_active_ ? 1 : 0);
     bind_active_branch();
@@ -517,6 +642,7 @@ void PrintStatusWidget::on_print_state_changed(PrintState state) {
     // job_holds_machine(), not the wire: during a host-side pre-print block the
     // printer still reports standby while the machine homes and probes.
     is_active_ = job_holds_machine(state);
+    sync_idle_tips();
     refresh();
     if (is_active_) {
         defer_apply_active_thumbnail();

@@ -44,6 +44,7 @@ struct ClogReading {
     int warning = 0;
     int danger_pct = 75;
     int peak_pct = 0;
+    int peak_lo_pct = 0;
     char mode_text[32] = "";
     char center[32] = "";
     char left[24] = "";
@@ -97,9 +98,10 @@ ClogReading detector_reading(const AmsState::ClogInputs& in, int source_override
         snprintf(r.mode_text, sizeof(r.mode_text), "FlowGuard");
 
         r.danger_pct = 80;
-        float max_clog = std::abs(in.flowguard.max_clog);
-        float max_tangle = std::abs(in.flowguard.max_tangle);
-        r.peak_pct = static_cast<int>(std::max(max_clog, max_tangle) * 100);
+        // Each end keeps its own high-water mark: max_clog toward CLOG on the
+        // right, max_tangle (reported negative) toward TANGLE on the left.
+        r.peak_pct = static_cast<int>(std::abs(in.flowguard.max_clog) * 100);
+        r.peak_lo_pct = static_cast<int>(std::abs(in.flowguard.max_tangle) * 100);
         snprintf(r.center, sizeof(r.center), "%+d%%", static_cast<int>(in.flowguard.level * 100));
         snprintf(r.left, sizeof(r.left), "%s", lv_tr("TANGLE"));
         snprintf(r.right, sizeof(r.right), "%s", lv_tr("CLOG"));
@@ -245,6 +247,9 @@ void publish(const AmsState::ClogMeterSubjects& s, const ClogReading& r) {
     copy_string_if_changed(s.mode_text, r.mode_text);
     lv_subject_set_int(s.danger_pct, r.danger_pct);
     lv_subject_set_int(s.peak_pct, r.peak_pct);
+    if (s.peak_lo_pct) {
+        lv_subject_set_int(s.peak_lo_pct, r.peak_lo_pct);
+    }
     copy_string_if_changed(s.center_text, r.center);
     copy_string_if_changed(s.label_left, r.left);
     copy_string_if_changed(s.label_right, r.right);
@@ -253,10 +258,10 @@ void publish(const AmsState::ClogMeterSubjects& s, const ClogReading& r) {
 } // namespace
 
 AmsState::ClogMeterSubjects AmsState::clog_meter_subjects() {
-    return {&clog_meter_mode_,        &clog_meter_value_,       &clog_meter_warning_,
-            &clog_meter_status_,      &clog_meter_mode_text_,   &clog_meter_danger_pct_,
-            &clog_meter_peak_pct_,    &clog_meter_center_text_, &clog_meter_label_left_,
-            &clog_meter_label_right_, &clog_meter_safe_};
+    return {&clog_meter_mode_,       &clog_meter_value_,       &clog_meter_warning_,
+            &clog_meter_status_,     &clog_meter_mode_text_,   &clog_meter_danger_pct_,
+            &clog_meter_peak_pct_,   &clog_meter_peak_lo_pct_, &clog_meter_center_text_,
+            &clog_meter_label_left_, &clog_meter_label_right_, &clog_meter_safe_};
 }
 
 void AmsState::sync_clog_meter_from_info(const AmsSystemInfo& info) {

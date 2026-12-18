@@ -24,6 +24,7 @@
 
 #include <spdlog/spdlog.h>
 
+#include <algorithm>
 #include <cstdlib>
 #include <cstring>
 #include <string>
@@ -62,9 +63,7 @@ ToastManager::~ToastManager() {
     }
 }
 
-// ============================================================================
 // Helpers
-// ============================================================================
 
 static const char* severity_to_string(ToastSeverity s) {
     switch (s) {
@@ -144,9 +143,7 @@ static int32_t compute_toast_stack_width() {
     return toast_stack_width_for(bp);
 }
 
-// ============================================================================
 // Animations
-// ============================================================================
 
 void ToastManager::animate_entrance(lv_obj_t* toast) {
     if (!DisplaySettingsManager::instance().get_animations_enabled()) {
@@ -208,9 +205,7 @@ void ToastManager::exit_animation_complete_cb(lv_anim_t* anim) {
     ToastManager::instance().finalize_remove(toast);
 }
 
-// ============================================================================
 // Init / deinit
-// ============================================================================
 
 namespace {
 
@@ -304,21 +299,19 @@ void ToastManager::deinit_subjects() {
     spdlog::debug("[ToastManager] Deinitialized");
 }
 
-// ============================================================================
 // Stack container (lazy)
-// ============================================================================
 
 void ToastManager::ensure_stack_container() {
     const int32_t margin = xml_int_const("space_2xl", 24);
     int32_t stack_width = compute_toast_stack_width();
 
-    // The breakpoint width table is calibrated for landscape; in portrait the
-    // cramped axis is the width, so clamp to the screen or the stack overflows
-    // the left edge (it is anchored TOP_RIGHT with a margin on each side).
-    if (auto* disp = lv_display_get_default()) {
+    // The width table is calibrated for landscape. On a portrait screen the width is
+    // the cramped axis, so a wider table entry would run off the left edge: the
+    // stack never exceeds the screen less a margin on each side.
+    if (lv_display_t* disp = lv_display_get_default()) {
         const int32_t max_width = lv_display_get_horizontal_resolution(disp) - 2 * margin;
-        if (max_width > 0 && stack_width > max_width) {
-            stack_width = max_width;
+        if (max_width > 0) {
+            stack_width = std::min(stack_width, max_width);
         }
     }
 
@@ -336,9 +329,7 @@ void ToastManager::ensure_stack_container() {
     lv_obj_align(toast_stack_, LV_ALIGN_TOP_RIGHT, -margin, margin);
 }
 
-// ============================================================================
 // List lookup
-// ============================================================================
 
 ToastManager::ToastList::iterator ToastManager::find_by_widget(lv_obj_t* widget) {
     for (auto it = active_.begin(); it != active_.end(); ++it) {
@@ -357,9 +348,7 @@ size_t ToastManager::visible_count() const {
     return n;
 }
 
-// ============================================================================
 // Public API
-// ============================================================================
 
 void ToastManager::show(ToastSeverity severity, const char* message, uint32_t duration_ms) {
     if (observer_) {
@@ -501,9 +490,7 @@ bool ToastManager::defer_until_initialized(ToastSeverity severity, const char* t
     return true;
 }
 
-// ============================================================================
 // Create
-// ============================================================================
 
 void ToastManager::create_toast_internal(ToastSeverity severity, const char* message,
                                          const char* detail, uint32_t duration_ms, bool with_action,
@@ -634,9 +621,7 @@ void ToastManager::create_toast_internal(ToastSeverity severity, const char* mes
                   duration_ms, with_action, active_.size());
 }
 
-// ============================================================================
 // Remove / dismiss
-// ============================================================================
 
 void ToastManager::detach_from_input(lv_obj_t* widget) {
     if (!widget)
@@ -748,9 +733,7 @@ void ToastManager::update_notification_bell() {
     helix::ui::notification_refresh_from_history();
 }
 
-// ============================================================================
 // Callbacks
-// ============================================================================
 
 void ToastManager::dismiss_timer_cb(lv_timer_t* timer) {
     auto* widget = static_cast<lv_obj_t*>(lv_timer_get_user_data(timer));

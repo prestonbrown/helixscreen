@@ -23,7 +23,7 @@ diff --git a/include/lvgl/widgets/lv_label.h b/include/lvgl/widgets/lv_label.h
 +#define LV_LABEL_WRAP_AT_SPACES 1
 +
 +/**
-+ * Wrap the text only at spaces and new lines, so `-`, `_` and the other LV_TXT_BREAK_CHARS
++ * Wrap the text only at spaces and new lines, so a hyphen or any other LV_TXT_BREAK_CHARS
 + * never split a word. A word wider than the label still breaks as usual. (HelixScreen extension)
 + * @param obj           pointer to a label object
 + * @param en            true: wrap only at spaces, false: wrap at every LV_TXT_BREAK_CHARS

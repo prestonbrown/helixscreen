@@ -155,7 +155,9 @@ static const lv_font_t* resolve_base_font(lv_display_t* display) {
     // Read responsive font based on current breakpoint
     // NOTE: We read the variant directly because base constants are removed to enable
     // responsive overrides (LVGL ignores lv_xml_register_const for existing constants)
-    int32_t resp_res = responsive_dimension(display);
+
+    // The cramped axis picks the tier, so a portrait screen reads its width.
+    const int32_t resp_res = responsive_dimension(display);
     const char* size_suffix = theme_manager_get_breakpoint_suffix(resp_res);
 
     char font_variant_name[64];
@@ -223,7 +225,7 @@ static void publish_changed_subject() {
 /// The breakpoint and orientation subjects, published from the display's geometry.
 static void publish_layout_subjects(lv_display_t* display) {
     {
-        int32_t resp_res = responsive_dimension(display);
+        const int32_t resp_res = responsive_dimension(display);
         UiBreakpoint bp = breakpoint_for(resp_res);
 
         publish_int_subject(subjects().breakpoint, to_int(bp), helix::kBreakpointSubjectName);

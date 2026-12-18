@@ -171,6 +171,45 @@ TEST_CASE_METHOD(
     lv_obj_delete(page);
 }
 
+TEST_CASE_METHOD(LVGLUITestFixture,
+                 "CardView: a released gradient leaves no card pointing at it, and comes back",
+                 "[ui][card_view][print_select]") {
+    lv_obj_t* container = lv_obj_create(test_screen());
+    lv_obj_set_size(container, 700, 400);
+    lv_obj_set_flex_flow(container, LV_FLEX_FLOW_ROW_WRAP);
+    PrintSelectCardView view;
+    REQUIRE(view.setup(container, [](size_t) {}, nullptr));
+    view.populate(make_files(8), CardDimensions{4, 2, 160, 200});
+
+    auto card_gradients = [&] {
+        std::vector<const void*> srcs;
+        for (uint32_t i = 0; i < lv_obj_get_child_count(container); ++i) {
+            if (lv_obj_t* g = lv_obj_find_by_name(
+                    lv_obj_get_child(container, static_cast<int32_t>(i)), "gradient_bg"))
+                srcs.push_back(lv_image_get_src(g));
+        }
+        return srcs;
+    };
+    REQUIRE(card_gradients().size() == view.pool_size());
+    REQUIRE(card_gradients().front() != nullptr);
+
+    view.release_gradient();
+    for (const void* src : card_gradients())
+        CHECK(src == nullptr);
+
+    view.restore_gradient();
+    const auto restored = card_gradients();
+    const std::set<const void*> distinct(restored.begin(), restored.end());
+    CHECK(distinct.size() == 1);
+    REQUIRE(distinct.count(nullptr) == 0);
+    const auto* buf = static_cast<const lv_draw_buf_t*>(restored.front());
+    CHECK(buf->header.w == 160);
+    CHECK(buf->header.h == 200);
+
+    view.cleanup();
+    lv_obj_delete(container);
+}
+
 namespace {
 
 std::string fixture_path(const char* name) {

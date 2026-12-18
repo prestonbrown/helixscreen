@@ -7,13 +7,18 @@
 #include "../lvgl_test_fixture.h"
 #include "ams_backend.h"
 #include "ams_dryer.h"
+#include "ams_state.h"
 #include "ams_types.h"
+#include "core/update_queue.h"
 #include "gcode_response_lines.h"
 #include "happy_hare_status_parse.h"
+#include "json_utils.h"
 #include "mock/moonraker_client_mock_impl.h"
 #include "mock_persona.h"
 #include "moonraker_api_mock.h"
 #include "moonraker_client_mock.h"
+#include "moonraker_client_mock_happy_hare.h"
+#include "moonraker_discovery_sequence.h"
 #include "printer_discovery.h"
 #include "printer_state.h"
 #include "test_helpers/scoped_env.h"
@@ -192,6 +197,45 @@ TEST_CASE("Happy Hare mock: HELIX_MOCK_HH_DEVELOPMENT publishes development-only
               .happy_hare_config_sections()["mmu_parameters"]["endless_spool_auto_groups"] == 1);
 }
 
+TEST_CASE("Happy Hare mock: sensors follow the position, and an env var contradicts one",
+          "[ams][mock][happy_hare][path-sensors]") {
+    const auto reading = [](const helix::happy_hare::MmuStatusDelta& d, const std::string& name) {
+        REQUIRE(d.sensors);
+        for (const auto& [n, v] : d.sensors->readings) {
+            if (n == name) {
+                return v;
+            }
+        }
+        FAIL("no reading for " << name);
+        return std::optional<bool>{};
+    };
+    SECTION("loaded: every sensor on the route reads filament") {
+        HappyHareMock hh;
+        const auto d = helix::happy_hare::parse_mmu_status(hh.mmu());
+        CHECK(reading(d, "mmu_shared_exit") == true);
+        CHECK(reading(d, "extruder") == true);
+        CHECK(reading(d, "toolhead") == true);
+        CHECK_FALSE(d.homing);
+    }
+    SECTION("HELIX_MOCK_HH_SENSOR_CONFLICT flips one, _DISABLED nulls another") {
+        helix::ScopedEnv conflict{"HELIX_MOCK_HH_SENSOR_CONFLICT", "toolhead"};
+        helix::ScopedEnv disabled{"HELIX_MOCK_HH_SENSOR_DISABLED", "extruder"};
+        HappyHareMock hh;
+        const auto d = helix::happy_hare::parse_mmu_status(hh.mmu());
+        CHECK(reading(d, "toolhead") == false);
+        CHECK(reading(d, "extruder") == std::nullopt);
+        CHECK(reading(d, "mmu_shared_exit") == true);
+    }
+    SECTION("HELIX_MOCK_HH_HOMING holds a 4.3 homing move on a sensor") {
+        helix::ScopedEnv development{"HELIX_MOCK_HH_DEVELOPMENT", "1"};
+        helix::ScopedEnv homing{"HELIX_MOCK_HH_HOMING", "toolhead"};
+        HappyHareMock hh;
+        const auto d = helix::happy_hare::parse_mmu_status(hh.mmu());
+        REQUIRE(d.homing);
+        CHECK(d.homing->endstops == std::vector<std::string>{"toolhead"});
+    }
+}
+
 namespace {
 /// Every console line the mock prints from here on.
 struct ConsoleLines {
@@ -219,7 +263,8 @@ TEST_CASE_METHOD(HappyHareMock,
     REQUIRE(report);
     CHECK(report->gates == std::vector<int>{0, 1, 2, 3});
     CHECK(report->time_min == 300);
-    CHECK(report->remaining_min == 299);
+    // The mock's reactor clock stands still without the simulation thread.
+    CHECK(report->remaining_min == 300);
     CHECK(report->humidity_target == 15.0f);
     CHECK(report->temp_c == 35.0f);
 
@@ -239,7 +284,7 @@ TEST_CASE("Happy Hare mock: HELIX_MOCK_HH_DRYING runs a cycle nobody reported",
     CHECK(console.lines[0].rfind("// MMU is in filament drying cycle:", 0) == 0);
     const auto report = helix::happy_hare::parse_drying_report(console.lines[0]);
     REQUIRE(report);
-    CHECK(report->remaining_min == 299);
+    CHECK(report->remaining_min == 300);
     CHECK(report->humidity_target == 15.0f);
 }
 
@@ -299,6 +344,25 @@ TEST_CASE_METHOD(HappyHareMock, "Happy Hare mock: unload, load and T<n> step thr
     CHECK(mmu()["tool"] == 1);
     CHECK(mmu()["filament_pos"] == 10);
     CHECK(mock->gcode_script("T9") != 0);
+}
+
+TEST_CASE_METHOD(HappyHareMock,
+                 "Happy Hare mock: save_variables holds each gate's calibrated bowden length",
+                 "[ams][mock][happy_hare]") {
+    json status;
+    mock->send_jsonrpc("printer.objects.query",
+                       {{"objects", {{"save_variables", nullptr}, {"configfile", nullptr}}}},
+                       [&status](const json& reply) {
+                           if (const auto* s =
+                                   helix::json_util::find_path(reply, "result", "status"))
+                               status = *s;
+                       });
+    REQUIRE(helix::json_util::find_path(status, "save_variables", "variables"));
+    const json variables = status["save_variables"]["variables"];
+    REQUIRE(variables.contains("mmu_unit0_bowden_lengths"));
+    const json& lengths = variables["mmu_unit0_bowden_lengths"];
+    REQUIRE(lengths.size() == mmu()["gate_status"].size());
+    CHECK(lengths[0] == 550.0);
 }
 
 TEST_CASE_METHOD(HappyHareMock, "Happy Hare mock: gate map, eject, select and endless spool edits",
@@ -791,6 +855,71 @@ TEST_CASE_METHOD(ProductionOverMock,
     CHECK(mock->impl().happy_hare_mmu_status()["gate"] == 2);
 }
 
+namespace {
+/// Subscribes the way the discovery sequence does, so the mock answers with the fields
+/// named, and returns the reply's snapshot.
+json subscribe_like_discovery(MoonrakerClientMock& mock) {
+    const json objects =
+        helix::MoonrakerDiscoverySequence::build_subscription_objects(mock.hardware());
+    json snapshot;
+    mock.send_jsonrpc(
+        "printer.objects.subscribe", json{{"objects", objects}},
+        [&snapshot](const json& reply) { snapshot = reply["result"]["status"]; },
+        [](const MoonrakerError&) {});
+    return snapshot;
+}
+} // namespace
+
+TEST_CASE("Happy Hare mock: every field it publishes reaches a subscribed client",
+          "[ams][mock][happy_hare][subscription]") {
+    // The mock publishes what the production backend reads. Moonraker sends a client only
+    // the fields it subscribed, so a field published here but missing from the
+    // subscription never reaches a real printer's backend.
+    helix::ScopedEnv development{"HELIX_MOCK_HH_DEVELOPMENT", "1"};
+    HappyHareMock hh;
+    (void)subscribe_like_discovery(*hh.mock);
+    const json full = hh.mmu();
+    const json delivered = hh.mock->impl().happy_hare_mmu_frame();
+    const std::vector<std::string> not_read = {};
+    std::vector<std::string> dropped;
+    for (const auto& [key, value] : full.items()) {
+        if (!delivered.contains(key)) {
+            dropped.push_back(key);
+        }
+    }
+    CHECK(dropped == not_read);
+}
+
+TEST_CASE_METHOD(ProductionOverMock,
+                 "Happy Hare: gate weights reach the production backend through its subscription",
+                 "[ams][mock][happy_hare][real_backend][subscription]") {
+    helix::ScopedEnv ams{"HELIX_MOCK_AMS", "happy_hare"};
+    helix::ScopedEnv printer{"HELIX_MOCK_PRINTER", nullptr};
+    build(helix::AmsType::HAPPY_HARE);
+    // Lane records file only for a backend AmsState has stamped an index onto.
+    helix::AmsBackend* const hh = backend.get();
+    helix::AmsState::instance().set_backend(std::move(backend));
+    struct Unregister {
+        helix::AmsBackend* hh;
+        ~Unregister() {
+            hh->stop();
+            helix::ui::UpdateQueue::instance().drain_until_empty();
+            helix::AmsState::instance().clear_backends();
+            helix::ui::UpdateQueue::instance().drain_until_empty();
+        }
+    } unregister{hh};
+    const json snapshot = subscribe_like_discovery(*mock);
+    REQUIRE(snapshot.contains("mmu"));
+    mock->dispatch_status_update(snapshot);
+    settle(500);
+    REQUIRE(mock->gcode_script("MMU_GATE_MAP GATE=1 WEIGHT=420 INITIAL_WEIGHT=750 QUIET=1") == 0);
+    settle(500);
+
+    const helix::SlotInfo slot = hh->get_slot_info(1);
+    CHECK(slot.remaining_weight_g == Catch::Approx(420.0f));
+    CHECK(slot.total_weight_g == Catch::Approx(750.0f));
+}
+
 TEST_CASE_METHOD(ProductionOverMock,
                  "AFC unit modes: the production backend loads and unloads over mock frames",
                  "[ams][mock][afc][real_backend]") {
@@ -975,4 +1104,223 @@ TEST_CASE_METHOD(ProductionOverMock,
     settle(500);
     CHECK(dryer->get_dryer_info(0).active);
     CHECK(dryer->get_dryer_info(0).target_temp_c == Catch::Approx(55.0f));
+}
+
+TEST_CASE("Happy Hare mock: next_tool names the tool for the whole change, then clears",
+          "[ams][mock][happy_hare][toolchange]") {
+    helix::mock::HappyHareSim sim(4, "");
+    REQUIRE(sim.status()["next_tool"] == -1);
+    const helix::mock::HappyHareReply reply = sim.command("T2");
+    REQUIRE(reply.error.empty());
+    REQUIRE(reply.steps.size() >= 2);
+    for (size_t i = 0; i < reply.steps.size(); ++i) {
+        const bool last = i + 1 == reply.steps.size();
+        sim.apply(reply.steps[i], last);
+        CAPTURE(i);
+        CHECK(sim.status()["next_tool"] == (last ? -1 : 2));
+    }
+    CHECK(sim.status()["tool"] == 2);
+}
+
+TEST_CASE("Happy Hare mock: a print counts its tool changes against the slicer's total",
+          "[ams][mock][happy_hare][toolchange]") {
+    helix::mock::HappyHareSim sim(4, "");
+    REQUIRE(sim.status()["slicer_tool_map"]["total_toolchanges"].is_null());
+    sim.begin_print(5);
+    // The tool already loaded is the print's first change.
+    CHECK(sim.status()["num_toolchanges"] == 1);
+    CHECK(sim.status()["slicer_tool_map"]["total_toolchanges"] == 5);
+
+    // From T2 the next change skips gate 3, which is empty, and wraps to T0.
+    const auto change_to = [&](int tool) {
+        const helix::mock::HappyHareReply reply = sim.command("T" + std::to_string(tool));
+        REQUIRE(reply.error.empty());
+        for (size_t i = 0; i < reply.steps.size(); ++i)
+            sim.apply(reply.steps[i], i + 1 == reply.steps.size());
+    };
+    change_to(2);
+    CHECK(sim.status()["num_toolchanges"] == 2);
+    CHECK(sim.next_print_tool() == 0);
+}
+
+TEST_CASE("Happy Hare mock: MMU needs ENABLE, as Happy Hare's own command does",
+          "[ams][mock][happy_hare][unit_link]") {
+    helix::mock::HappyHareSim sim(4, "");
+    CHECK_FALSE(sim.command("MMU").error.empty());
+    CHECK(sim.status()["enabled"] == true);
+    CHECK(sim.command("MMU ENABLE=0").error.empty());
+    CHECK(sim.status()["enabled"] == false);
+}
+
+// The Happy Hare mock's demo data: what a developer sees on --test, and what the
+// production backend reads from it.
+
+TEST_CASE_METHOD(HappyHareMock,
+                 "Happy Hare mock: maintenance counters persist, and MMU_STATS resets one",
+                 "[ams][mock][happy_hare][mock_counters]") {
+    const auto counters = [&] {
+        return mock->impl().happy_hare_save_variables()["mmu_statistics_counters"];
+    };
+    // The blade is past its limit; the servo is not; the restart count has none.
+    CHECK(counters()["cutter_blade"]["count"] == 4001);
+    CHECK(counters()["cutter_blade"]["limit"] == 4000);
+    CHECK(counters()["servo_down"]["count"] == 1520);
+    CHECK(counters()["mmu_restarts"]["limit"] == -1);
+
+    REQUIRE(mock->gcode_script("MMU_STATS COUNTER=cutter_blade RESET=1") == 0);
+    CHECK(counters()["cutter_blade"]["count"] == 0);
+    CHECK(counters()["servo_down"]["count"] == 1520);
+
+    // A reset of a counter Happy Hare does not have, or without RESET=1, changes nothing.
+    REQUIRE(mock->gcode_script("MMU_STATS COUNTER=no_such_counter RESET=1") == 0);
+    REQUIRE(mock->gcode_script("MMU_STATS COUNTER=servo_down") == 0);
+    CHECK(counters()["servo_down"]["count"] == 1520);
+
+    // The backend is told: the frame carries the new totals.
+    const auto frames_with_variables = [&] {
+        std::vector<json> out;
+        for (const auto& f : frames.all()) {
+            const auto& params = f["params"];
+            if (params.is_array() && !params.empty() && params[0].contains("save_variables")) {
+                out.push_back(params[0]["save_variables"]["variables"]);
+            }
+        }
+        return out;
+    }();
+    REQUIRE_FALSE(frames_with_variables.empty());
+    CHECK(frames_with_variables.back()["mmu_statistics_counters"]["servo_down"]["count"] == 1520);
+    CHECK(frames_with_variables.back()["mmu_statistics_counters"]["cutter_blade"]["count"] == 0);
+}
+
+TEST_CASE_METHOD(HappyHareMock, "Happy Hare mock: gate 1 carries a TD-1 scan, the others none",
+                 "[ams][mock][happy_hare][mock_td]") {
+    const json m = mmu();
+    REQUIRE(m["gate_td"].size() == m["gate_status"].size());
+    CHECK(m["gate_td"][0].is_null());
+    CHECK(m["gate_td"][1] == 1.8);
+    CHECK(m["gate_td1_color"][1] == "3fc9b8");
+    CHECK(m["gate_td1_color"][0] == "");
+}
+
+TEST_CASE_METHOD(HappyHareMock,
+                 "Happy Hare mock: FlowGuard reports readings and obeys MMU_FLOWGUARD",
+                 "[ams][mock][happy_hare][mock_flowguard]") {
+    json fg = mmu()["flowguard"];
+    // Loaded and feeding: a live level, with the worst clog and tangle on record.
+    CHECK(fg["level"] == 0.15);
+    CHECK(fg["max_clog"] == 0.42);
+    CHECK(fg["max_tangle"] == -0.27);
+    CHECK(fg["enabled"] == true);
+
+    REQUIRE(mock->gcode_script("MMU_FLOWGUARD ENABLE=0") == 0);
+    CHECK(mmu()["flowguard"]["enabled"] == false);
+    REQUIRE(mock->gcode_script("MMU_FLOWGUARD ENABLE=1") == 0);
+    CHECK(mmu()["flowguard"]["enabled"] == true);
+}
+
+TEST_CASE_METHOD(HappyHareMock, "Happy Hare mock: MMU_TTG_MAP MAP replaces the whole map",
+                 "[ams][mock][happy_hare][mock_ttg]") {
+    REQUIRE(mock->gcode_script("MMU_TTG_MAP MAP=0,2,1,3") == 0);
+    CHECK(mmu()["ttg_map"] == json::array({0, 2, 1, 3}));
+    // The selected tool follows the loaded gate: gate 0 is now tool 0, still.
+    CHECK(mmu()["tool"] == 0);
+    REQUIRE(mock->gcode_script("MMU_TTG_MAP MAP=2,1,0,3") == 0);
+    CHECK(mmu()["tool"] == 2);
+
+    // One gate per tool, every gate real; anything else is refused and keeps the map.
+    CHECK(mock->gcode_script("MMU_TTG_MAP MAP=0,1") != 0);
+    CHECK(mock->gcode_script("MMU_TTG_MAP MAP=0,1,2,9") != 0);
+    CHECK(mmu()["ttg_map"] == json::array({2, 1, 0, 3}));
+}
+
+TEST_CASE_METHOD(HappyHareMock, "Happy Hare mock: the unit has a buffer in its config",
+                 "[ams][mock][happy_hare][mock_buffer]") {
+    const json sections = mock->impl().happy_hare_config_sections();
+    CHECK(sections["mmu_unit unit0"]["buffer"] == "buffer0");
+    REQUIRE(sections.contains("mmu_buffer buffer0"));
+    CHECK(sections["mmu_buffer buffer0"]["analog_pin"] == "PA3");
+}
+
+TEST_CASE_METHOD(HappyHareMock, "Happy Hare mock: a load counts the bowden's progress up",
+                 "[ams][mock][happy_hare][mock_bowden]") {
+    REQUIRE(mock->gcode_script("MMU_UNLOAD") == 0);
+    process_lvgl(3000);
+    const auto unload_progress = frames.values("mmu", "bowden_progress");
+    CHECK(std::count(unload_progress.begin(), unload_progress.end(), json(50)) == 1);
+
+    REQUIRE(mock->gcode_script("MMU_LOAD") == 0);
+    process_lvgl(3000);
+    const auto progress = frames.values("mmu", "bowden_progress");
+    CHECK(std::count(progress.begin(), progress.end(), json(40)) == 1);
+    CHECK(std::count(progress.begin(), progress.end(), json(80)) == 1);
+    CHECK(mmu()["bowden_progress"] == -1);
+}
+
+TEST_CASE_METHOD(HappyHareMock, "Happy Hare mock: a staged spool goes to the gate that loads next",
+                 "[ams][mock][happy_hare][mock_pending_spool]") {
+    REQUIRE(mock->gcode_script("MMU_UNLOAD") == 0);
+    process_lvgl(3000);
+    REQUIRE(mock->gcode_script("MMU_SELECT GATE=1") == 0);
+    process_lvgl(3000);
+
+    REQUIRE(mock->gcode_script("MMU_GATE_MAP NEXT_SPOOLID=77") == 0);
+    CHECK(mmu()["pending_spool_id"] == 77);
+    CHECK(mmu()["gate_spool_id"][1] != 77);
+
+    REQUIRE(mock->gcode_script("MMU_LOAD") == 0);
+    process_lvgl(3000);
+    CHECK(mmu()["gate_spool_id"][1] == 77);
+    CHECK(mmu()["pending_spool_id"] == -1);
+
+    // 0 cancels a staged spool.
+    REQUIRE(mock->gcode_script("MMU_GATE_MAP NEXT_SPOOLID=5") == 0);
+    REQUIRE(mock->gcode_script("MMU_GATE_MAP NEXT_SPOOLID=0") == 0);
+    CHECK(mmu()["pending_spool_id"] == -1);
+}
+
+TEST_CASE_METHOD(HappyHareMock,
+                 "Happy Hare mock: motors off unhome the selector, homing restores it",
+                 "[ams][mock][happy_hare][mock_homed]") {
+    CHECK(mmu()["is_homed"] == true);
+    REQUIRE(mock->gcode_script("MMU_MOTORS_OFF") == 0);
+    CHECK(mmu()["is_homed"] == false);
+
+    REQUIRE(mock->gcode_script("MMU_UNLOAD") == 0);
+    process_lvgl(3000);
+    REQUIRE(mock->gcode_script("MMU_HOME") == 0);
+    process_lvgl(3000);
+    CHECK(mmu()["is_homed"] == true);
+}
+
+TEST_CASE("Happy Hare mock: the start-up env vars set the MMU's state",
+          "[ams][mock][happy_hare][mock_env]") {
+    SECTION("HELIX_MOCK_HH_DISABLED: disabled, and so not homed") {
+        helix::ScopedEnv disabled{"HELIX_MOCK_HH_DISABLED", "1"};
+        HappyHareMock hh;
+        CHECK(hh.mmu()["enabled"] == false);
+        CHECK(hh.mmu()["is_homed"] == false);
+    }
+    SECTION("HELIX_MOCK_HH_UNHOMED: enabled, not homed") {
+        helix::ScopedEnv unhomed{"HELIX_MOCK_HH_UNHOMED", "1"};
+        HappyHareMock hh;
+        CHECK(hh.mmu()["enabled"] == true);
+        CHECK(hh.mmu()["is_homed"] == false);
+    }
+    SECTION("HELIX_MOCK_HH_FILAMENT_POS: gate 0 holds the filament at that position") {
+        helix::ScopedEnv pos{"HELIX_MOCK_HH_FILAMENT_POS", "3"};
+        HappyHareMock hh;
+        CHECK(hh.mmu()["filament_pos"] == 3);
+        CHECK(hh.mmu()["gate"] == 0);
+    }
+}
+
+TEST_CASE_METHOD(HappyHareMock,
+                 "Happy Hare mock: a frame carries only the fields the subscription named",
+                 "[ams][mock][happy_hare][mock_frame]") {
+    mock->impl().set_happy_hare_subscribed_fields(json::array({"action", "filament_pos"}));
+    const size_t before = frames.values("mmu", "gate_status").size();
+    REQUIRE(mock->gcode_script("MMU_UNLOAD") == 0);
+    process_lvgl(3000);
+    CHECK_FALSE(frames.values("mmu", "filament_pos").empty());
+    CHECK(frames.values("mmu", "gate_status").size() == before);
 }

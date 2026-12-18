@@ -153,7 +153,7 @@ class AmsEditOverlay : public OverlayBase {
     AmsEditOverlay(const AmsEditOverlay&) = delete;
     AmsEditOverlay& operator=(const AmsEditOverlay&) = delete;
 
-    // === OverlayBase interface ===
+    // OverlayBase interface
     void init_subjects() override;
     lv_obj_t* create(lv_obj_t* parent) override;
     const char* xml_component() const override {
@@ -201,7 +201,7 @@ class AmsEditOverlay : public OverlayBase {
         return target_.label;
     }
 
-    // === Pure selection decisions (exposed for tests) ===
+    // Pure selection decisions (exposed for tests)
 
     /// Split a slot's material/brand/product into the selection. Unknown
     /// values pass through verbatim (they show as their own selected option).
@@ -249,7 +249,7 @@ class AmsEditOverlay : public OverlayBase {
     static std::string temps_line(int nozzle_min, int nozzle_max, int bed_temp);
 
   private:
-    // === State ===
+    // State
     int slot_index_ = -1;
     /// The spool show_for_target() opened; empty while the editor edits a lane.
     SpoolTarget target_;
@@ -360,7 +360,7 @@ class AmsEditOverlay : public OverlayBase {
     /// do_spoolman_save's success path.
     bool logistics_pending_ = false;
 
-    // === Color row and color page ===
+    // Color row and color page
     /// The color the editor shows: the pending pick, else the slot's.
     uint32_t pending_color() const;
     /// Push the color page (ColorPickerPage) editing the draft color live.
@@ -368,6 +368,12 @@ class AmsEditOverlay : public OverlayBase {
     /// Stage @p rgb as the draft color (a recent chip, a page pick).
     void apply_color(uint32_t rgb);
     void handle_recent_color(int index);
+#if HELIX_HAS_AMS_DEVICE_EXTRAS
+    /// Stage the lane's measured color as the draft's.
+    void use_measured_color();
+    /// Show @p info's TD-1 scan on the Measured row, or hide the row.
+    void update_measured_row(const SlotInfo& info);
+#endif
     /// Publish the color line and row: name, current swatch, recents.
     void update_color_row();
     std::vector<uint32_t> color_row_;
@@ -384,7 +390,7 @@ class AmsEditOverlay : public OverlayBase {
     /// Recent chips the row has room for beside what the draft shows.
     size_t recent_room() const;
 
-    // === Multi-color draft ===
+    // Multi-color draft
     // The draft's colors: the pending pick alone, or two or more. A
     // multi-color edit lives in draft_multi_/draft_mode_ while multi_set_, and
     // reaches working_info_ only on Save, like a single pick.
@@ -436,7 +442,7 @@ class AmsEditOverlay : public OverlayBase {
     std::string draft_mode_;
     int selected_seg_ = 0;
 
-    // === Identity dropdowns ===
+    // Identity dropdowns
     /// One option's label and the value picking it stages.
     struct Option {
         std::string label;
@@ -458,7 +464,7 @@ class AmsEditOverlay : public OverlayBase {
     [[nodiscard]] static std::optional<std::vector<std::string>> firmware_materials();
     void handle_option_selected(int row, int index);
 
-    // === Lane settings: Assigned Tool and Endless Spool backup ===
+    // Lane settings: Assigned Tool and Endless Spool backup
     /// The lane's standing settings. Not part of the slot's identity: they are
     /// written to the backend through helix::ui::lane_settings, on Save.
     struct LaneSettings {
@@ -488,7 +494,7 @@ class AmsEditOverlay : public OverlayBase {
     /// lane holds, and the save line says so and that the spool was not saved.
     [[nodiscard]] bool commit_lane_settings_for_save();
 
-    // === Subjects for XML binding ===
+    // Subjects for XML binding
     SubjectManager subjects_;
     helix::Subject title_subject_{};     ///< "Assign Spool" / "Edit Spool"
     helix::Subject mode_subject_{};      ///< kMode* ("ams_edit_mode")
@@ -519,6 +525,14 @@ class AmsEditOverlay : public OverlayBase {
     helix::Subject tag_product_subject_{};
     helix::Subject tag_color_subject_{};
     helix::Subject tag_temps_subject_{};
+    /// The lane's TD-1 scan (SlotInfo::has_scan()): shown, its color, its TD.
+    helix::Subject measured_shown_subject_{};
+    helix::Subject measured_color_subject_{};
+    helix::Subject measured_text_subject_{};
+    char measured_text_buf_[32]{};
+#if HELIX_HAS_AMS_DEVICE_EXTRAS
+    uint32_t measured_rgb_ = 0;
+#endif
     /// The temperatures the temp line shows, for the temps badge.
     int shown_nozzle_min_ = 0;
     int shown_nozzle_max_ = 0;
@@ -664,7 +678,7 @@ class AmsEditOverlay : public OverlayBase {
     char spoolman_id_buf_[16] = {0};
     char tool_refusal_buf_[160] = {0};
 
-    // === The spools list (Assign Spool's right column) ===
+    // The spools list (Assign Spool's right column)
     /// The user's spools, recency first: Spoolman's, or without it the lane
     /// history's (spools with no id).
     std::vector<SpoolInfo> cached_spools_;
@@ -681,7 +695,7 @@ class AmsEditOverlay : public OverlayBase {
     /// The "Browse catalog..." sheet (created lazily, reused).
     std::unique_ptr<FilamentCatalogPickerModal> catalog_sheet_;
 
-    // === Internal Methods ===
+    // Internal Methods
     void deinit_subjects();
     void update_ui();
     void update_summary();
@@ -697,7 +711,7 @@ class AmsEditOverlay : public OverlayBase {
     bool selection_dirty() const;
     lv_obj_t* find_widget(const char* name) const;
 
-    // === View switching ===
+    // View switching
     void set_view(int view);
     void set_mode(int mode);
     /// Edit Spool's header Different Spool: the same lane, on Assign Spool.
@@ -769,7 +783,7 @@ class AmsEditOverlay : public OverlayBase {
     /// Set each "from tag" badge from the tag's provenance over shown_slot().
     void update_tag_badges();
 
-    // === Completion / close orchestration ===
+    // Completion / close orchestration
     void fire_completion(bool saved); ///< Idempotent; does NOT pop the overlay
     void close_editor(bool saved);    ///< fire_completion + NavigationManager go_back
     void commit_and_close();
@@ -820,7 +834,7 @@ class AmsEditOverlay : public OverlayBase {
     friend class ::AmsEditOverlayTestAccess;
     friend class ::AmsEditOverlayViewTestAccess;
 
-    // === Event Handlers ===
+    // Event Handlers
     void handle_back(); ///< Header back: per-view routing
     void handle_save();
     void prompt_unsaved_changes();  ///< Back with unsaved edits: Save/Discard

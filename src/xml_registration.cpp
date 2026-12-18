@@ -8,6 +8,9 @@
 #include "ui_ams_device_section_detail_overlay.h"
 #include "ui_ams_edit_overlay.h"
 #include "ui_ams_mini_status.h"
+#if HELIX_HAS_AMS_STATISTICS
+#include "ui_ams_statistics_overlay.h"
+#endif
 #include "ui_bed_drying_modal.h"
 #include "ui_bed_mesh.h"
 #include "ui_belt_gap_gauge.h"
@@ -472,6 +475,9 @@ void register_xml_components() {
     // AMS Device Operations (accessed from Settings > AMS)
     helix::ui::get_ams_device_operations_overlay().register_callbacks();
     helix::ui::get_ams_device_section_detail_overlay().register_callbacks();
+#if HELIX_HAS_AMS_STATISTICS
+    helix::ui::get_ams_statistics_overlay().register_callbacks();
+#endif
 
 #if HELIX_HAS_BELT_TUNER
     helix::ui::register_belt_path_sketch_widget(); // before the panel XML that uses it

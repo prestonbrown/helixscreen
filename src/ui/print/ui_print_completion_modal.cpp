@@ -25,7 +25,7 @@
 
 namespace helix {
 
-// --- Subjects for declarative XML bindings in print_completion_modal.xml ---
+// Subjects for declarative XML bindings in print_completion_modal.xml
 static helix::WidgetSubjects s_subjects{"PrintCompletion"};
 
 // String subjects with backing buffers

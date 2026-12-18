@@ -169,7 +169,7 @@ class PIDCalibrationPanel : public OverlayBase {
     ~PIDCalibrationPanel() override;
 
     //
-    // === OverlayBase Interface ===
+    // OverlayBase Interface
     //
 
     /**
@@ -239,7 +239,7 @@ class PIDCalibrationPanel : public OverlayBase {
     }
 
     //
-    // === Public API ===
+    // Public API
     //
 
     /**

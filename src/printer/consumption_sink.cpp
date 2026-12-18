@@ -196,9 +196,7 @@ void ExternalSpoolSink::rebaseline(float filament_used_mm) {
     file_metered_weight(info_opt->remaining_weight_g, info_opt->total_weight_g);
 }
 
-// ---------------------------------------------------------------------------
 // AmsSlotSink
-// ---------------------------------------------------------------------------
 
 AmsSlotSink::AmsSlotSink(int backend_index, int slot_index)
     : backend_index_(backend_index), slot_index_(slot_index),

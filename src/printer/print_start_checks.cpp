@@ -154,7 +154,7 @@ std::string build_empty_lane_message(const std::vector<std::pair<int, int>>& emp
     return message;
 }
 
-// ---- gate evaluate-functions (dialog-bearing halves of the rules above) ----
+// gate evaluate-functions (dialog-bearing halves of the rules above)
 
 CheckResult gate_insufficient_spool_weight(const PrintStartContext& ctx) {
     auto weights = insufficient_spool_weight_in(ctx);

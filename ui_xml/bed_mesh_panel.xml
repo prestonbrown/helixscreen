@@ -17,7 +17,8 @@
 
     <!-- Info column width per breakpoint. Landscape only — portrait has no
          side column (see the <if> in the view below), so this const is
-         unused in that arrangement's branch. -->
+         unused in that arrangement's branch. The column holds 280 px from
+         small up; a tiny screen narrows it so the mesh view keeps its room. -->
     <px name="bed_mesh_info_column_width_tiny" value="180"/>
     <px name="bed_mesh_info_column_width_small" value="280"/>
     <px name="bed_mesh_info_column_width_medium" value="280"/>

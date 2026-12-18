@@ -12,9 +12,7 @@ namespace helix::ui {
 
 namespace {
 
-// ---------------------------------------------------------------------------------------------
 // Palettes
-// ---------------------------------------------------------------------------------------------
 
 namespace chrono {
 constexpr Rgb kSteelLight{232, 232, 234};
@@ -150,9 +148,7 @@ AEdge shadow_edge(float k) {
     return AEdge{0.45f, 1.0f * k, 6.0f * k};
 }
 
-// ---------------------------------------------------------------------------------------------
 // Chronograph
-// ---------------------------------------------------------------------------------------------
 
 void chrono_baton(APainter& p, APt c, float r_out, float deg, float len, float w, float k) {
     const APt a = polar(c.x, c.y, r_out - len, deg);
@@ -345,9 +341,7 @@ void chrono_hands(APainter& p, const AnalogGeom& g, const AnalogHands& h, ClockM
     p.disc(c, 4.0f * k, accent);
 }
 
-// ---------------------------------------------------------------------------------------------
 // Station
-// ---------------------------------------------------------------------------------------------
 
 void station_dial(APainter& p, const AnalogGeom& g, const ClockReading& rd) {
     const float k = scale_of(AnalogStyle::STATION, g);
@@ -401,9 +395,7 @@ void station_hands(APainter& p, const AnalogGeom& g, const AnalogHands& h, bool 
     p.disc(c, 5.0f * k, station::kRed);
 }
 
-// ---------------------------------------------------------------------------------------------
 // Neon
-// ---------------------------------------------------------------------------------------------
 
 AEdge neon_glow(float k) {
     return AEdge{0.35f, 3.0f * k, 9.0f * k};
@@ -456,9 +448,7 @@ void neon_hands(APainter& p, const AnalogGeom& g, const AnalogHands& h, bool smo
     p.ring(c, 5.0f * k, 7.0f * k, neon::kWhite);
 }
 
-// ---------------------------------------------------------------------------------------------
 // Bauhaus
-// ---------------------------------------------------------------------------------------------
 
 void bauhaus_dial(APainter& p, const AnalogGeom& g, const ClockReading& rd,
                   std::vector<AnalogText>& texts) {
@@ -520,9 +510,7 @@ void bauhaus_hands(APainter& p, const AnalogGeom& g, const AnalogHands& h, bool 
     p.disc(c, 8.0f * k, bauhaus::kOrange);
 }
 
-// ---------------------------------------------------------------------------------------------
 // Orrery
-// ---------------------------------------------------------------------------------------------
 
 constexpr float kOrbitHour = 80.0f;
 constexpr float kOrbitMinute = 140.0f;

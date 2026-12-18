@@ -143,7 +143,15 @@ class PagedFleet : public AmsBackendMock {
     mutable int info_reads = 0;              ///< get_system_info() calls, a full copy each
     int loaded_slot = 2 * kSlotsPerUnit + 1; ///< a bay of unit 2
     int drying_unit = kOwnNumberBase + 6;    ///< by the unit's own number
-    int moving_slot = -1;                    ///< the bay the unit moves on its own, -1 none
+    [[nodiscard]] int get_bowden_progress() const override {
+        return bowden_progress;
+    }
+    [[nodiscard]] AmsAction get_current_action() const override {
+        return action ? *action : AmsBackendMock::get_current_action();
+    }
+    int bowden_progress = -1;        ///< IGateSelector's bowden progress
+    std::optional<AmsAction> action; ///< the action reported, unset for the mock's own
+    int moving_slot = -1;            ///< the bay the unit moves on its own, -1 none
 };
 
 class PagingFixture : public LVGLUITestFixture {

@@ -59,7 +59,7 @@ class HistoryDashboardPanel : public OverlayBase {
     ~HistoryDashboardPanel() override;
 
     //
-    // === OverlayBase Implementation ===
+    // OverlayBase Implementation
     //
 
     /**
@@ -94,7 +94,7 @@ class HistoryDashboardPanel : public OverlayBase {
     }
 
     //
-    // === Lifecycle Hooks ===
+    // Lifecycle Hooks
     //
 
     /**
@@ -110,7 +110,7 @@ class HistoryDashboardPanel : public OverlayBase {
     void on_deactivating(DeactivateReason reason) override;
 
     //
-    // === Public API ===
+    // Public API
     //
 
     /**
@@ -139,7 +139,7 @@ class HistoryDashboardPanel : public OverlayBase {
 
   private:
     //
-    // === Widget References ===
+    // Widget References
     //
 
     // Null once the tree is freed on close; every reader checks them.
@@ -165,13 +165,13 @@ class HistoryDashboardPanel : public OverlayBase {
     void on_ui_destroyed() override;
 
     //
-    // === Dependencies ===
+    // Dependencies
     //
 
     PrintHistoryManager* history_manager_ = nullptr; ///< Shared history cache (DRY)
 
     //
-    // === State ===
+    // State
     //
 
     HistoryTimeFilter current_filter_ = HistoryTimeFilter::ALL_TIME;
@@ -220,7 +220,7 @@ class HistoryDashboardPanel : public OverlayBase {
     void update_coverage_note(bool partial);
 
     //
-    // === Data Fetching ===
+    // Data Fetching
     //
 
     /**
@@ -255,7 +255,7 @@ class HistoryDashboardPanel : public OverlayBase {
     void update_statistics(const std::vector<PrintHistoryJob>& jobs);
 
     //
-    // === Formatting Helpers ===
+    // Formatting Helpers
     //
 
     /**
@@ -273,7 +273,7 @@ class HistoryDashboardPanel : public OverlayBase {
     static std::string format_filament(double mm);
 
     //
-    // === Chart Helpers ===
+    // Chart Helpers
     //
 
     /**

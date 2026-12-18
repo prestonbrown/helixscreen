@@ -92,9 +92,19 @@ This writes the new firmware and keeps your WiFi network and settings. Run it fr
 
 The factory-image command from [From a terminal](#from-a-terminal-esptool) also works for an update, but the panel forgets its WiFi network, so you go through the hotspot setup again. Your other settings are kept either way.
 
+### Moving from 1.1 to 1.2
+
+HelixScreen 1.2 lays out the K-Touch's memory differently: it adds a small recovery program that installs updates and puts the panel back together when an update goes wrong. The new layout can only be written over USB, so the first 1.2 install has to be one of the USB methods above. The `@flash_args` command keeps your WiFi network and settings; the factory image and the browser flasher with **Erase device** ticked forget the WiFi network, and the panel opens the WiFi setup screen on its next start.
+
 ## Recovery
 
-If the panel will not start, or keeps restarting, erase it completely and install fresh:
+From 1.2, when HelixScreen fails to start after an update, the panel starts its recovery program on its own. It shows **Recovery** at the top, downloads the last version that worked (or the newest release) over WiFi, installs it and restarts. Leave the panel on while it shows **Do not power off**; if the power goes off anyway, it starts over on the next power-on.
+
+When the recovery program has no WiFi network to download from, it shows a plain **WiFi setup** screen: join the `HelixScreen-XXXX` network from your phone; the setup page usually opens by itself, or open `http://192.168.4.1`. Pick your network, enter the password and tap **Join**. It also keeps trying your saved network every few minutes, so a router that was simply slow to start needs nothing from you.
+
+If an update cannot be downloaded after three tries, for example because the download server is unreachable, the panel goes back to the version it was running.
+
+If the panel will not start at all, or keeps restarting, erase it completely and install fresh:
 
 ```bash
 python3 -m esptool --chip esp32s3 -p PORT erase_flash

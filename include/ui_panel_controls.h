@@ -72,7 +72,7 @@ class ControlsPanel : public PanelBase {
     ~ControlsPanel() override;
 
     //
-    // === PanelBase Implementation ===
+    // PanelBase Implementation
     //
 
     /**
@@ -140,7 +140,7 @@ class ControlsPanel : public PanelBase {
     friend struct helix::ui::ControlsPanelTestAccess;
 
     //
-    // === Panel Active State (observer suspension) ===
+    // Panel Active State (observer suspension)
     //
 
     bool active_ = false; ///< True when panel is visible; observer callbacks skip work when false
@@ -149,13 +149,13 @@ class ControlsPanel : public PanelBase {
     void refresh_all_displays();
 
     //
-    // === Subject Manager (RAII cleanup) ===
+    // Subject Manager (RAII cleanup)
     //
 
     SubjectManager subjects_; ///< RAII subject manager - auto-deinits all subjects
 
     //
-    // === V2 Dashboard Subjects (for XML bind_text/bind_value) ===
+    // V2 Dashboard Subjects (for XML bind_text/bind_value)
     //
 
     // Heating icon animators (nozzle/bed/chamber), bound from the panel's own
@@ -188,7 +188,7 @@ class ControlsPanel : public PanelBase {
     uint32_t last_fan_slider_input_ = 0; // Tick of last slider interaction (suppression window)
 
     //
-    // === Observer Guards (RAII cleanup) ===
+    // Observer Guards (RAII cleanup)
     //
 
     ObserverGuard fan_observer_;
@@ -199,11 +199,11 @@ class ControlsPanel : public PanelBase {
     bool fans_rebuild_pending_ = false; ///< Coalesces rapid fans_version observer notifications
 
     //
-    // === Lazily-Created Child Panels ===
+    // Lazily-Created Child Panels
     //
 
     //
-    // === Modal Dialog State ===
+    // Modal Dialog State
     //
 
     helix::ui::WidgetRef motors_confirmation_dialog_;
@@ -211,7 +211,7 @@ class ControlsPanel : public PanelBase {
     OperationTimeoutGuard operation_guard_;
 
     //
-    // === Dynamic UI Containers ===
+    // Dynamic UI Containers
     //
 
     lv_obj_t* secondary_fans_list_ = nullptr; // Container for dynamic fan rows
@@ -234,7 +234,7 @@ class ControlsPanel : public PanelBase {
     uint32_t fan_populate_gen_ = 0; ///< Incremented on each populate; stale callbacks skip
 
     //
-    // === Z-Offset Banner (reactive binding - no widget caching needed) ===
+    // Z-Offset Banner (reactive binding - no widget caching needed)
     //
 
     helix::Subject z_offset_delta_display_subject_{}; // Formatted delta string (e.g., "+0.05mm")
@@ -242,7 +242,7 @@ class ControlsPanel : public PanelBase {
     ObserverGuard pending_z_offset_observer_; // Observer to update display when delta changes
 
     //
-    // === Homing Status Subjects (for bind_style visual feedback) ===
+    // Homing Status Subjects (for bind_style visual feedback)
     //
 
     helix::Subject x_homed_{};          // 1 if X is homed (for position indicator)
@@ -253,7 +253,7 @@ class ControlsPanel : public PanelBase {
     ObserverGuard homed_axes_observer_; // Observer for PrinterState::homed_axes_
 
     //
-    // === Position Display Subjects (for Position card) ===
+    // Position Display Subjects (for Position card)
     //
 
     helix::Subject controls_pos_x_subject_{};
@@ -265,7 +265,7 @@ class ControlsPanel : public PanelBase {
     helix::ui::PositionObserverBundle<ControlsPanel> pos_observers_;
 
     //
-    // === Z-Offset Live Tuning ===
+    // Z-Offset Live Tuning
     //
 
     char controls_z_offset_buf_[16] = {};
@@ -278,7 +278,7 @@ class ControlsPanel : public PanelBase {
     ObserverGuard z_offset_print_active_observer_;
 
     //
-    // === Speed/Flow Override Subjects ===
+    // Speed/Flow Override Subjects
     //
 
     helix::Subject speed_override_subject_{};
@@ -288,7 +288,7 @@ class ControlsPanel : public PanelBase {
     helix::QuickActionButtons quick_actions_; ///< The four Quick Actions slots
 
   public:
-    // === Leveling Commands (shared with MotionPanel) ===
+    // Leveling Commands (shared with MotionPanel)
     void handle_qgl();
     /// handle_qgl() once the bed is known clear.
     void run_qgl();
@@ -298,7 +298,7 @@ class ControlsPanel : public PanelBase {
 
   private:
     //
-    // === Private Helpers ===
+    // Private Helpers
     //
 
     void register_observers();
@@ -311,7 +311,7 @@ class ControlsPanel : public PanelBase {
     void handle_save_z_offset();
 
     //
-    // === V2 Card Click Handlers (navigation to full panels) ===
+    // V2 Card Click Handlers (navigation to full panels)
     //
 
     void handle_quick_actions_clicked();
@@ -319,7 +319,7 @@ class ControlsPanel : public PanelBase {
     void handle_secondary_fans_clicked();
     void handle_secondary_temps_clicked();
     //
-    // === Quick Action Button Handlers ===
+    // Quick Action Button Handlers
     //
 
     /**
@@ -375,13 +375,13 @@ class ControlsPanel : public PanelBase {
     void handle_home_z();
 
     //
-    // === Speed/Flow Override Handlers ===
+    // Speed/Flow Override Handlers
     //
 
     void update_speed_display();
 
     //
-    // === Z-Offset Control Handlers ===
+    // Z-Offset Control Handlers
     //
 
     void handle_zoffset_tune(); ///< Open Print Tune overlay for live Z-offset tuning
@@ -393,13 +393,13 @@ class ControlsPanel : public PanelBase {
     void update_controls_z_offset_display();
 
     //
-    // === Fan Slider Handler ===
+    // Fan Slider Handler
     //
 
     void handle_fan_slider_changed(int value);
 
     //
-    // === Calibration & Motors Handlers ===
+    // Calibration & Motors Handlers
     //
 
     void handle_motors_clicked();

@@ -92,7 +92,7 @@ std::optional<bool> read_flag(const nlohmann::json* variables, const char* key) 
     return std::nullopt;
 }
 
-// --- ZMOD (AD5M / AD5X and friends) -----------------------------------------
+// ZMOD (AD5M / AD5X and friends)
 //
 // ZMOD's SET_GCODE_OFFSET override writes every offset the user dials in to the
 // `gcode_offsets` save-variable, its END_PRINT/CANCEL_PRINT zero the live
@@ -148,7 +148,7 @@ std::optional<bool> read_enabled_zmod(const nlohmann::json& status) {
     return read_flag(nested_object(status, "save_variables", "variables"), "load_zoffset");
 }
 
-// --- Forge-X (FlashForge Adventurer 5M / Pro mod) ----------------------------
+// Forge-X (FlashForge Adventurer 5M / Pro mod)
 //
 // The mod's klippy plugin keeps its parameters - z-offset among them - in its
 // own INI store, not klipper's save_variables, and mirrors them into the
@@ -179,7 +179,7 @@ std::optional<bool> read_enabled_forge_x(const nlohmann::json& status) {
     return read_flag(nested_object(status, "mod_params", "variables"), "load_zoffset");
 }
 
-// --- Helper-Script save-zoffset (Creality K1/K1C/K1 Max and friends) --------
+// Helper-Script save-zoffset (Creality K1/K1C/K1 Max and friends)
 //
 // Guilouz's Helper-Script ships save-zoffset.cfg: it wraps SET_GCODE_OFFSET
 // (rename_existing: _SET_GCODE_OFFSET), mirrors every offset into the
@@ -233,7 +233,7 @@ bool refuted_helper_script(const nlohmann::json& status) {
     return variables->find("zoffset") == variables->end();
 }
 
-// --- QIDI stock firmware (Q2, Plus4, Q1 Pro) ---------------------------------
+// QIDI stock firmware (Q2, Plus4, Q1 Pro)
 //
 // QIDI keeps the offset in klipper's save_variables as a flat `z_offset`
 // float. Its PRINT_START zeroes the live offset, probes, and then runs

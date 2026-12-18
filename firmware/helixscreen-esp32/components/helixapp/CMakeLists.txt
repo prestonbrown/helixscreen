@@ -98,11 +98,12 @@ idf_component_register(
     # (app_boot.cpp, Task 8) brings up the WiFi station before connecting.
     # esp_http_server: Task 14's provisioning captive portal (provisioning_esp.cpp).
     # esp_littlefs: erase-ahead on the settings partition (cfg_erase_ahead.cpp).
-    # app_update: the over-the-air update's slot writes (ota_update_esp.cpp).
+    # app_update: the over-the-air update's state checks (ota_update_esp.cpp).
     # esp_partition, mbedtls: the asset partition's boot check and rewrite
     # (asset_recovery_esp.cpp).
+    # recovery_handoff: an update is installed by the recovery app (ota_update_esp.cpp).
     PRIV_REQUIRES pthread esp_timer esp_wifi esp_netif esp_event nvs_flash esp_http_server
-                  esp_littlefs app_update esp_partition mbedtls)
+                  esp_littlefs app_update esp_partition mbedtls recovery_handoff)
 
 # The PCH -include is C++-only: font/image .c sources compile as plain C.
 target_compile_options(${COMPONENT_LIB} PRIVATE
@@ -155,11 +156,25 @@ target_compile_definitions(${COMPONENT_LIB} PRIVATE
     # and the Snake easter egg stay off the 4.3-inch panel.
     HELIX_HAS_CONSOLE=0
     HELIX_HAS_SNAKE_GAME=0
+    # Path sensors as ground truth (the rule, the canvas marks, the readout) are AMS display
+    # polish, kept off the image for size (#1918).
+    HELIX_HAS_PATH_SENSORS=0
     # No pty and no shell on the firmware: the Host Terminal and libvterm stay out.
     HELIX_HAS_HOST_TERMINAL=0
+    # Filament statistics are a management screen, kept off the image for size (#1918).
+    HELIX_HAS_AMS_STATISTICS=0
+    # The pause countdown is AMS display polish, kept off the image for size (#1918).
+    HELIX_HAS_PAUSE_COUNTDOWN=0
+    # Filament system device extras (HH 4.x controls, next-spool, the Measured row, the
+    # Flow help) are AMS polish, kept off the image for size (#1918).
+    HELIX_HAS_AMS_DEVICE_EXTRAS=0
+    # Layout templates and their picker: the K-Touch ships the default arrangement only.
+    HELIX_HAS_LAYOUT_TEMPLATES=0
     HELIX_HAS_GCODE_VIEWER=0
     HELIX_HAS_BED_MESH_3D=0
     HELIX_HAS_LABEL_PRINTER=0
+    # The Tool Map editor is a management screen kept off the image for size (#1918).
+    HELIX_HAS_TOOL_MAP_EDITOR=0
     # No CJK font fits the storage partition (~900KB for the faces the panel
     # uses), so zh/ja/ko are left out of the language list and the asset image.
     HELIX_HAS_CJK=0

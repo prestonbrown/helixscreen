@@ -11,6 +11,7 @@
 #include "core/timer_guard.h"
 #include "default_layout_resolver.h"
 #include "helix-xml/src/xml/lv_xml.h"
+#include "helix_features.h"
 #include "helix_fs.h"
 #include "helix_psram_attr.h"
 #include "home_layout_share.h"
@@ -26,6 +27,7 @@
 #include <algorithm>
 #include <cstdint>
 #include <iterator>
+#include <map>
 #include <memory>
 #include <optional>
 #include <set>
@@ -64,6 +66,12 @@ bool PanelWidgetConfig::has_uninterpretable_coordinates(const nlohmann::json& pa
     if (const json* block = helix::json_util::find_member(panel_node, "default");
         block && block->is_object()) {
         return false;
+    }
+    for (const auto& page : *pages) {
+        if (const json* block = helix::json_util::find_member(page, "default");
+            block && block->is_object()) {
+            return false;
+        }
     }
 
     // Only a placed widget carries a number whose units matter, so a layout
@@ -217,7 +225,6 @@ void PanelWidgetConfig::load() {
     pages_.clear();
     main_page_index_ = 0;
     next_page_id_ = 1;
-    read_default_block(json());
     grid_signature_.clear();
     parked_grids_ = json::object();
     legacy_units_ = false;
@@ -230,7 +237,7 @@ void PanelWidgetConfig::load() {
         page.id = "main";
         page.widgets = build_defaults();
         pages_.push_back(std::move(page));
-        stamp_default("");
+        stamp_default(0, "");
         loaded_ = true;
         return;
     }
@@ -286,12 +293,6 @@ void PanelWidgetConfig::load() {
         // layout — a pre-v22 layout is not a freshly-defaulted one — but both
         // are read here so whichever is present survives to populate.
         //
-        // The defaults builder's own arrangement, possibly still waiting for a
-        // measured grid. Anything else, including the block being absent, which
-        // is every layout that predates it, reads as "already placed" and is
-        // left alone.
-        read_default_block(saved);
-
         // Which grid `pages` counts against, and the arrangements parked for
         // other grids. Absent on every layout written before per-grid storage,
         // which reads as "not stamped yet" and is handled by switch_to_grid().
@@ -331,6 +332,11 @@ void PanelWidgetConfig::load() {
             ++page_idx;
         }
 
+        // The defaults builder's own pages, possibly still waiting for a
+        // measured grid. A page without a record, which is every layout that
+        // predates them, reads as "already placed" and is left alone.
+        read_default_records(saved);
+
         // Default next_page_id to pages_.size() if missing/zero
         if (next_page_id_ <= 0) {
             next_page_id_ = static_cast<int>(pages_.size());
@@ -351,7 +357,7 @@ void PanelWidgetConfig::load() {
 
         const bool migrated = panel_id_ == "home" && migrate_stuck_ams_filament_swap();
         if (defaulted) {
-            stamp_default("");
+            stamp_default(0, "");
         }
         if (defaulted || migrated) {
             save();
@@ -396,7 +402,7 @@ void PanelWidgetConfig::load() {
         if (defaulted) {
             // Left pending and unsaved: the old array stays on disk until the
             // READY resolve writes the default that replaces it.
-            stamp_default("");
+            stamp_default(0, "");
         } else {
             // Migrate to new format on disk
             save();
@@ -414,7 +420,7 @@ void PanelWidgetConfig::load() {
     next_page_id_ = 1;
     // Left pending and unsaved: the first READY populate resolves it from the
     // printer's own capabilities and writes it then.
-    stamp_default("");
+    stamp_default(0, "");
     loaded_ = true;
 }
 
@@ -429,103 +435,184 @@ static bool is_appended_registry_default(const PanelWidgetEntry& entry) {
            entry.colspan == def->colspan && entry.rowspan == def->rowspan;
 }
 
+nlohmann::json PanelWidgetConfig::serialize_page(size_t page_index) const {
+    const PageConfig& page = pages_[page_index];
+    json_util::ObjectBuilder page_obj;
+    page_obj.add("id", page.id);
+
+    // The first page is read back with the registry defaults appended, so
+    // writing those defaults out would cost every printer's settings.json
+    // a copy of the registry: about 2.4 KB, on a K-Touch whose whole
+    // settings partition is 128 KB.
+    const bool registry_appended_on_read = page_index == 0;
+    json widgets_array = json::array();
+    for (const auto& entry : page.widgets) {
+        if (registry_appended_on_read && is_appended_registry_default(entry)) {
+            continue;
+        }
+        json_util::ObjectBuilder item;
+        item.add("id", entry.id).add("enabled", entry.enabled);
+        if (!entry.config.empty()) {
+            item.add("config", entry.config);
+        }
+        // Always write grid coordinates so auto-placed positions survive reload
+        item.add("col", entry.col)
+            .add("row", entry.row)
+            .add("colspan", entry.colspan)
+            .add("rowspan", entry.rowspan);
+        widgets_array.push_back(item.build());
+    }
+    // The saved entries no definition vouches for ride after the known
+    // ones, verbatim, so the layout keeps them until the definition returns.
+    for (const auto& item : page.retained) {
+        widgets_array.push_back(item);
+    }
+    page_obj.add("widgets", std::move(widgets_array));
+    // Inside the page so a parked grid carries the record its own arrangement
+    // was stamped with, and each page follows its own table or template.
+    if (page.dflt.present) {
+        json_util::ObjectBuilder block;
+        if (!page.dflt.template_name.empty()) {
+            block.add("template", page.dflt.template_name);
+        }
+        block.add("signature", page.dflt.signature).add("hash", page.dflt.hash);
+        page_obj.add("default", block.build());
+    }
+    return page_obj.build();
+}
+
 nlohmann::json PanelWidgetConfig::serialize_pages() const {
     json pages_json = json::array();
-    for (const auto& page : pages_) {
-        json_util::ObjectBuilder page_obj;
-        page_obj.add("id", page.id);
-
-        // The first page is read back with the registry defaults appended, so
-        // writing those defaults out would cost every printer's settings.json
-        // a copy of the registry: about 2.4 KB, on a K-Touch whose whole
-        // settings partition is 128 KB.
-        const bool registry_appended_on_read = pages_json.empty();
-        json widgets_array = json::array();
-        for (const auto& entry : page.widgets) {
-            if (registry_appended_on_read && is_appended_registry_default(entry)) {
-                continue;
-            }
-            json_util::ObjectBuilder item;
-            item.add("id", entry.id).add("enabled", entry.enabled);
-            if (!entry.config.empty()) {
-                item.add("config", entry.config);
-            }
-            // Always write grid coordinates so auto-placed positions survive reload
-            item.add("col", entry.col)
-                .add("row", entry.row)
-                .add("colspan", entry.colspan)
-                .add("rowspan", entry.rowspan);
-            widgets_array.push_back(item.build());
-        }
-        // The saved entries no definition vouches for ride after the known
-        // ones, verbatim, so the layout keeps them until the definition returns.
-        for (const auto& item : page.retained) {
-            widgets_array.push_back(item);
-        }
-        page_obj.add("widgets", std::move(widgets_array));
-        pages_json.push_back(page_obj.build());
+    for (size_t i = 0; i < pages_.size(); ++i) {
+        pages_json.push_back(serialize_page(i));
     }
 
     json_util::ObjectBuilder out;
     out.add("pages", std::move(pages_json));
     out.add("main_page_index", static_cast<std::int64_t>(main_page_index_));
     out.add("next_page_id", next_page_id_);
-    // Inside the payload so a parked grid carries the block its own
-    // arrangement was stamped with.
-    if (has_default_) {
-        out.add("default", json_util::ObjectBuilder()
-                               .add("signature", default_signature_)
-                               .add("hash", default_hash_)
-                               .build());
-    }
     return out.build();
 }
 
-void PanelWidgetConfig::stamp_default(std::string signature) {
-    has_default_ = true;
-    provisional_signature_.clear();
-    default_signature_ = std::move(signature);
-    default_hash_ = helix::layout::arrangement_hash(serialize_pages());
+std::string PanelWidgetConfig::page_hash(size_t page_index) const {
+    json payload = json::object();
+    payload["pages"] = json::array({serialize_page(page_index)});
+    return helix::layout::arrangement_hash(payload);
 }
 
-void PanelWidgetConfig::read_default_block(const nlohmann::json& node) {
-    has_default_ = false;
-    default_signature_.clear();
-    default_hash_.clear();
-    provisional_signature_.clear();
-    if (const json* block = helix::json_util::find_member(node, "default");
+void PanelWidgetConfig::stamp_default(size_t page_index, std::string signature) {
+    PageDefault& d = pages_[page_index].dflt;
+    d.present = true;
+    d.provisional.clear();
+    d.signature = std::move(signature);
+    d.hash = page_hash(page_index);
+}
+
+namespace {
+
+/// A page's `default` record as saved, or an absent one.
+PageDefault read_page_record(const json& page_json) {
+    PageDefault d;
+    if (const json* block = helix::json_util::find_member(page_json, "default");
         block && block->is_object()) {
-        has_default_ = true;
-        default_signature_ = helix::json_util::safe_string(*block, "signature");
-        default_hash_ = helix::json_util::safe_string(*block, "hash");
+        d.present = true;
+        d.template_name = helix::json_util::safe_string(*block, "template");
+        d.signature = helix::json_util::safe_string(*block, "signature");
+        d.hash = helix::json_util::safe_string(*block, "hash");
+    }
+    return d;
+}
+
+} // namespace
+
+void PanelWidgetConfig::read_default_records(const nlohmann::json& node) {
+    size_t k = 0;
+    if (const json* pages = helix::json_util::find_array(node, "pages")) {
+        for (const auto& page_json : *pages) {
+            if (!page_json.is_object()) {
+                continue;
+            }
+            if (k < pages_.size()) {
+                pages_[k].dflt = read_page_record(page_json);
+            }
+            ++k;
+        }
+    }
+    if (pages_.empty() || pages_[0].dflt.present) {
         return;
     }
-    // The older spelling of a block still waiting for a measured grid. It
-    // carries no hash and no signature, which is_unedited_default() reads as
-    // the builder's own pending default.
-    if (helix::json_util::safe_string(node, "anchors") == "pending") {
-        has_default_ = true;
+    // The panel-level block a layout carried before pages had records of their
+    // own. It hashed every page and the page count, so it still describes the
+    // layout only if that hash matches; then it is page 0's.
+    if (const json* block = helix::json_util::find_member(node, "default");
+        block && block->is_object()) {
+        const std::string signature = helix::json_util::safe_string(*block, "signature");
+        const std::string hash = helix::json_util::safe_string(*block, "hash");
+        if (hash.empty()) {
+            if (signature.empty()) {
+                pages_[0].dflt.present = true;
+            }
+        } else if (hash == helix::layout::arrangement_hash(node)) {
+            stamp_default(0, signature);
+        }
+        return;
     }
+    // The older spelling of a block still waiting for a measured grid.
+    if (helix::json_util::safe_string(node, "anchors") == "pending") {
+        pages_[0].dflt.present = true;
+    }
+}
+
+bool PanelWidgetConfig::page_is_unedited(size_t page_index) const {
+    if (page_index >= pages_.size() || !pages_[page_index].dflt.present) {
+        return false;
+    }
+    const PageDefault& d = pages_[page_index].dflt;
+    if (d.hash.empty()) {
+        return d.signature.empty();
+    }
+    return d.hash == page_hash(page_index);
 }
 
 bool PanelWidgetConfig::is_unedited_default() const {
-    if (!has_default_) {
+    if (pages_.empty()) {
         return false;
     }
-    if (default_hash_.empty()) {
-        return default_signature_.empty();
+    for (size_t i = 0; i < pages_.size(); ++i) {
+        if (!page_is_unedited(i)) {
+            return false;
+        }
     }
-    return default_hash_ == helix::layout::arrangement_hash(serialize_pages());
+    return true;
+}
+
+bool PanelWidgetConfig::has_pending_anchors() const {
+    return std::any_of(pages_.begin(), pages_.end(), [](const PageConfig& p) {
+        return p.dflt.present && p.dflt.signature.empty();
+    });
+}
+
+std::string PanelWidgetConfig::page_template(size_t page_index) const {
+    if (page_index >= pages_.size() || !pages_[page_index].dflt.present) {
+        return {};
+    }
+    return pages_[page_index].dflt.template_name;
 }
 
 void PanelWidgetConfig::restamp_default_hash() {
-    if (has_default_) {
-        default_hash_ = helix::layout::arrangement_hash(serialize_pages());
+    for (size_t i = 0; i < pages_.size(); ++i) {
+        restamp_default_hash(i);
+    }
+}
+
+void PanelWidgetConfig::restamp_default_hash(size_t page_index) {
+    if (page_index < pages_.size() && pages_[page_index].dflt.present) {
+        pages_[page_index].dflt.hash = page_hash(page_index);
     }
 }
 
 std::string PanelWidgetConfig::default_signature() const {
-    return has_default_ ? default_signature_ : std::string{};
+    return pages_.empty() || !pages_[0].dflt.present ? std::string{} : pages_[0].dflt.signature;
 }
 
 void PanelWidgetConfig::mark_dirty() {
@@ -701,7 +788,8 @@ void PanelWidgetConfig::reset_to_defaults() {
     pages_[0].widgets = build_defaults();
     main_page_index_ = 0;
     next_page_id_ = 1;
-    stamp_default("");
+    pages_[0].dflt = PageDefault{};
+    stamp_default(0, "");
     had_saved_layout_ = true;
 }
 
@@ -992,6 +1080,29 @@ ParsedFileCache& preset_overlay_cache() {
     return cache;
 }
 
+/// One slot per template name: a layout's pages may follow different templates,
+/// and each populate resolves them all.
+std::map<std::string, ParsedFileCache>& template_overlay_caches() {
+    static std::map<std::string, ParsedFileCache> caches;
+    return caches;
+}
+
+int& template_overlay_read_count() {
+    static int reads = 0;
+    return reads;
+}
+
+/// The default table's own arrangement: picking it stores no template name.
+constexpr const char* kBalancedTemplate = "balanced";
+/// The dense template, offered from this breakpoint up.
+constexpr const char* kProTemplate = "pro";
+constexpr UiBreakpoint kProMinBreakpoint = UiBreakpoint::Medium;
+
+/// @p name as a page record stores it: the default table's own name is empty.
+std::string stored_template_name(const std::string& name) {
+    return name == kBalancedTemplate ? std::string{} : name;
+}
+
 /// @p path parsed through @p cache: @p interpret turns the file's text into the
 /// tree to keep. A file that cannot be read is null. Callers share one
 /// immutable tree; a reload swaps the pointer, so a tree a caller still holds
@@ -1025,6 +1136,70 @@ load_cached_json(ParsedFileCache& cache, const std::string& path, Interpret inte
 }
 
 } // namespace
+
+void PanelWidgetConfig::release_cached_tables() {
+    default_table_cache().parsed.reset();
+    preset_overlay_cache().parsed.reset();
+    for (auto& [name, cache] : template_overlay_caches()) {
+        cache.parsed.reset();
+    }
+}
+
+int PanelWidgetConfig::template_overlay_reads() {
+    return template_overlay_read_count();
+}
+
+const std::vector<std::string>& PanelWidgetConfig::template_names() {
+    static const std::vector<std::string> names{"glance", kBalancedTemplate, kProTemplate};
+    return names;
+}
+
+bool PanelWidgetConfig::template_offered(const std::string& name, UiBreakpoint breakpoint) {
+    if (name == kProTemplate) {
+        return to_int(breakpoint) >= to_int(kProMinBreakpoint);
+    }
+    return std::find(template_names().begin(), template_names().end(), name) !=
+           template_names().end();
+}
+
+bool PanelWidgetConfig::template_available(const std::string& name) {
+    const std::string stored = stored_template_name(name);
+    if (stored.empty()) {
+        return name == kBalancedTemplate;
+    }
+    if (!HELIX_HAS_LAYOUT_TEMPLATES) {
+        return false;
+    }
+    if (std::find(template_names().begin(), template_names().end(), stored) ==
+        template_names().end()) {
+        return false;
+    }
+    return helix::text_io::file_size(helix::find_readable("layout_templates/" + stored + ".json"))
+        .has_value();
+}
+
+std::shared_ptr<const nlohmann::json>
+PanelWidgetConfig::load_template_overlay(const std::string& name) {
+    static const auto none = std::make_shared<const nlohmann::json>();
+    const std::string stored = stored_template_name(name);
+    if (!HELIX_HAS_LAYOUT_TEMPLATES || stored.empty() ||
+        stored.find_first_of("/\\.") != std::string::npos) {
+        return none;
+    }
+    const std::string path = helix::find_readable("layout_templates/" + stored + ".json");
+    ParsedFileCache& cache = template_overlay_caches()[stored];
+    const int before = cache.reads;
+    auto parsed = load_cached_json(cache, path, [&](const std::string& text) {
+        nlohmann::json overlay = nlohmann::json::parse(text, nullptr, false);
+        if (!overlay.is_object()) {
+            spdlog::warn("[PanelWidgetConfig] Layout template '{}' is not a JSON object", path);
+            return nlohmann::json();
+        }
+        return overlay;
+    });
+    template_overlay_read_count() += cache.reads - before;
+    return parsed;
+}
 
 int PanelWidgetConfig::default_table_reads() {
     return default_table_cache().reads;
@@ -1093,11 +1268,15 @@ PanelWidgetConfig::snapshot_capabilities(const nlohmann::json& table,
 
 namespace {
 
+/// The current breakpoint tier, MEDIUM before the subject exists.
+UiBreakpoint current_breakpoint() {
+    lv_subject_t* bp_subj = lv_xml_find_subject(nullptr, kBreakpointSubjectName);
+    return bp_subj ? as_breakpoint(lv_subject_get_int(bp_subj)) : UiBreakpoint::Medium;
+}
+
 /// The name the default table keys the current breakpoint's tier by.
 const char* current_tier_name() {
-    lv_subject_t* bp_subj = lv_xml_find_subject(nullptr, kBreakpointSubjectName);
-    const UiBreakpoint breakpoint = bp_subj ? as_breakpoint(lv_subject_get_int(bp_subj))
-                                            : UiBreakpoint::Medium; // Default MEDIUM
+    const UiBreakpoint breakpoint = current_breakpoint();
 
     // One name per UiBreakpoint tier. Indexed by the enum, so it must stay
     // seven long: XXLarge is 6 and a six-entry table read past its end.
@@ -1110,8 +1289,9 @@ const char* current_tier_name() {
 
 } // namespace
 
-helix::layout::ResolvedDefault PanelWidgetConfig::resolve_default(int grid_cols, int grid_rows,
-                                                                  const nlohmann::json* overlay) {
+helix::layout::ResolvedDefault
+PanelWidgetConfig::resolve_default(int grid_cols, int grid_rows, const nlohmann::json* overlay,
+                                   const std::string& template_name) {
     // A missing or malformed table is null, which the resolver reports as
     // unusable.
     const auto layout_ptr = load_default_table();
@@ -1123,20 +1303,34 @@ helix::layout::ResolvedDefault PanelWidgetConfig::resolve_default(int grid_cols,
     // and TINY_PORTRAIT falls through tiny_portrait → portrait → base (#1216).
     const Config* cfg = Config::get_instance();
     const std::string preset = cfg ? cfg->get_preset() : std::string{};
-    const auto caps = snapshot_capabilities(layout, overlay);
+    // A template the current breakpoint does not offer resolves as the
+    // default table; the page keeps its name, and takes the template again on
+    // a screen that offers it.
+    const std::string applied =
+        template_offered(template_name, current_breakpoint()) ? template_name : std::string{};
+    const auto tmpl = load_template_overlay(applied);
+    const nlohmann::json* tmpl_json =
+        HELIX_HAS_LAYOUT_TEMPLATES && tmpl->is_object() ? tmpl.get() : nullptr;
+    auto caps = snapshot_capabilities(layout, overlay);
+    if (tmpl_json) {
+        const auto more = snapshot_capabilities(*tmpl_json, nullptr);
+        caps.subjects.insert(more.subjects.begin(), more.subjects.end());
+    }
     return helix::layout::resolve_default_layout(
         layout, overlay, current_tier_name(), grid_cols, grid_rows,
-        LayoutManager::instance().variant_chain(), preset, caps);
+        LayoutManager::instance().variant_chain(), preset, caps, tmpl_json,
+        tmpl_json ? stored_template_name(applied) : std::string{});
 }
 
-std::vector<PanelWidgetEntry> PanelWidgetConfig::build_default_grid(int grid_cols, int grid_rows,
-                                                                    std::string* signature,
-                                                                    const nlohmann::json* overlay) {
+std::vector<PanelWidgetEntry>
+PanelWidgetConfig::build_default_grid(int grid_cols, int grid_rows, std::string* signature,
+                                      const nlohmann::json* overlay,
+                                      const std::string& template_name) {
     const auto& defs = get_all_widget_defs();
     const char* bp_name = current_tier_name();
     const bool portrait = is_portrait_layout(LayoutManager::instance().type());
 
-    auto resolved = resolve_default(grid_cols, grid_rows, overlay);
+    auto resolved = resolve_default(grid_cols, grid_rows, overlay, template_name);
     if (signature) {
         *signature = resolved.signature;
     }
@@ -1150,7 +1344,7 @@ std::vector<PanelWidgetEntry> PanelWidgetConfig::build_default_grid(int grid_col
     std::vector<helix::layout::ResolvedPlacement> anchors = std::move(resolved.placed);
 
     // Fallback: if the table placed nothing, use hardcoded defaults so the
-    // dashboard always has printer_image, print_status, and tips placed sensibly.
+    // dashboard always has printer_image and print_status placed sensibly.
     if (!resolved.ok) {
         spdlog::debug("[PanelWidgetConfig] Using hardcoded anchor fallback (bp={}, {})", bp_name,
                       portrait ? "portrait" : "landscape");
@@ -1163,7 +1357,6 @@ std::vector<PanelWidgetEntry> PanelWidgetConfig::build_default_grid(int grid_col
             anchors = {
                 {"printer_image", 0, 0, 4, 4, {}},
                 {"print_status", 0, 4, 4, 4, {}},
-                {"tips", 4, 0, 4, 4, {}},
             };
         }
     }
@@ -1313,12 +1506,11 @@ bool PanelWidgetConfig::is_grid_format() const {
     return false;
 }
 
-std::vector<PanelWidgetEntry>
-PanelWidgetConfig::build_default_grid_with_seed(int grid_cols, int grid_rows,
-                                                std::string* signature) const {
+std::vector<PanelWidgetEntry> PanelWidgetConfig::build_default_grid_with_seed(
+    int grid_cols, int grid_rows, std::string* signature, const std::string& template_name) const {
     const auto overlay = load_preset_overlay(config_.get_preset());
     return build_default_grid(grid_cols, grid_rows, signature,
-                              overlay->is_null() ? nullptr : overlay.get());
+                              overlay->is_null() ? nullptr : overlay.get(), template_name);
 }
 
 std::vector<PanelWidgetEntry> PanelWidgetConfig::build_defaults() const {
@@ -1327,7 +1519,6 @@ std::vector<PanelWidgetEntry> PanelWidgetConfig::build_defaults() const {
 
 void PanelWidgetConfig::restore_pages(const nlohmann::json& payload) {
     pages_.clear();
-    read_default_block(payload);
     main_page_index_ = static_cast<size_t>(helix::json_util::safe_int(payload, "main_page_index"));
     next_page_id_ = helix::json_util::safe_int(payload, "next_page_id");
     if (const json* pages = helix::json_util::find_array(payload, "pages")) {
@@ -1343,12 +1534,13 @@ void PanelWidgetConfig::restore_pages(const nlohmann::json& payload) {
             pages_.push_back(std::move(page));
         }
     }
+    read_default_records(payload);
     if (pages_.empty()) {
         PageConfig page;
         page.id = "main";
         page.widgets = build_defaults();
         pages_.push_back(std::move(page));
-        stamp_default("");
+        stamp_default(0, "");
     }
     if (main_page_index_ >= pages_.size()) {
         main_page_index_ = 0;
@@ -1379,9 +1571,14 @@ void PanelWidgetConfig::switch_to_grid(int cols, int rows) {
     }
 
     const std::string outgoing = grid_signature_;
-    // An unedited default open in Edit Mode is ported like any arrangement, so
-    // the session keeps what it is showing, but it stays the builder's.
-    const bool keep_default = edit_session_open_ && is_unedited_default();
+    // A page still the builder's is the table's or its template's on the new
+    // grid too: it resolves there rather than keeping a port. In an open Edit
+    // Mode session it is ported like any arrangement, so the session keeps what
+    // it is showing, and resolves when the session closes.
+    std::vector<bool> builders(pages_.size());
+    for (size_t i = 0; i < pages_.size(); ++i) {
+        builders[i] = page_is_unedited(i);
+    }
     const int old_cols = parse_grid_axis(outgoing, /*want_cols=*/true);
     const int old_rows = parse_grid_axis(outgoing, /*want_cols=*/false);
 
@@ -1406,20 +1603,26 @@ void PanelWidgetConfig::switch_to_grid(int cols, int rows) {
         (old_cols > 0 && old_rows > 0) ? port_pages(old_cols, old_rows, cols, rows) : 0;
 
     grid_signature_ = target;
-    if (keep_default) {
-        // Pending, it resolves for this grid at the first populate after the
-        // session closes, and writes then.
-        stamp_default("");
-        spdlog::info("[PanelWidgetConfig] '{}': carried the default onto the {} grid for the "
-                     "open edit session; it resolves when the session closes",
-                     panel_id_, target);
-        return;
+    // A builder's page goes pending: it resolves for this grid at the next
+    // populate (after the session closes, in Edit Mode). A user's page keeps
+    // its port.
+    int pending = 0;
+    for (size_t i = 0; i < pages_.size(); ++i) {
+        if (builders[i]) {
+            stamp_default(i, "");
+            ++pending;
+        } else {
+            pages_[i].dflt = PageDefault{};
+        }
     }
-
-    // The ported pages replace the resolver's output for this grid.
-    has_default_ = false;
-    default_signature_.clear();
-    default_hash_.clear();
+    if (pending > 0 && edit_session_open_) {
+        spdlog::info("[PanelWidgetConfig] '{}': carried {} default page(s) onto the {} grid for "
+                     "the open edit session; they resolve when the session closes",
+                     panel_id_, pending, target);
+        if (pending == static_cast<int>(pages_.size())) {
+            return;
+        }
+    }
     spdlog::info("[PanelWidgetConfig] '{}': seeded the {} grid from {} ({} widget(s) reseated, "
                  "the rest auto-placed)",
                  panel_id_, target, outgoing, seated);
@@ -1485,7 +1688,9 @@ bool PanelWidgetConfig::import_layout(const helix::home_layout::ParsedLayout& la
 
     restore_pages(payload);
     // The import is the user's arrangement, whatever bookkeeping it carried.
-    read_default_block(json());
+    for (auto& page : pages_) {
+        page.dflt = PageDefault{};
+    }
     legacy_units_ = false;
     legacy_rows_ = 0;
     loaded_ = true;
@@ -1539,36 +1744,108 @@ void PanelWidgetConfig::apply_pending_anchors(int grid_cols, int grid_rows) {
     // tier and carries per-widget config, and a grid-qualified entry may differ
     // from the tier entry in any of those, not only in coordinates — so the
     // answer for this grid is whatever build_default_grid() says for it.
-    //
-    // Page 0 only. Extra pages are user-made, and a user who has built one has
-    // arranged page 0 too, so a layout still tagged pending has exactly one.
-    std::string signature;
-    auto rebuilt = build_default_grid_with_seed(grid_cols, grid_rows, &signature);
-    if (rebuilt.empty() || pages_.empty()) {
+    int resolved = 0;
+    for (size_t i = 0; i < pages_.size(); ++i) {
+        const PageDefault& d = pages_[i].dflt;
+        if (!d.present || !d.signature.empty()) {
+            continue;
+        }
+        std::string signature;
+        auto rebuilt =
+            build_default_grid_with_seed(grid_cols, grid_rows, &signature, d.template_name);
+        if (rebuilt.empty()) {
+            continue;
+        }
+        install_default(i, std::move(rebuilt), std::move(signature), grid_cols, grid_rows);
+        ++resolved;
+    }
+    if (resolved == 0) {
         return;
     }
-    install_default(std::move(rebuilt), std::move(signature), grid_cols, grid_rows);
-
-    int anchored = 0;
-    for (const auto& e : pages_[0].widgets) {
-        if (e.has_grid_position()) {
-            ++anchored;
-        }
-    }
-    spdlog::info("[PanelWidgetConfig] '{}': applied default anchors for a {}x{} track grid, {} of "
-                 "{} widget(s) placed",
-                 panel_id_, grid_cols, grid_rows, anchored, pages_[0].widgets.size());
+    spdlog::info("[PanelWidgetConfig] '{}': applied default anchors for a {}x{} track grid to {} "
+                 "page(s)",
+                 panel_id_, grid_cols, grid_rows, resolved);
     save();
 }
 
-void PanelWidgetConfig::install_default(std::vector<PanelWidgetEntry> rebuilt,
+void PanelWidgetConfig::install_default(size_t page_index, std::vector<PanelWidgetEntry> rebuilt,
                                         std::string signature, int cols, int rows) {
+    PageConfig& page = pages_[page_index];
+    const bool registry_page = page_index == 0;
+
+    // Off the registry page only what the builder placed lands: the rest of
+    // its list is the registry's catalog, which page 0 already holds.
+    if (!registry_page) {
+        rebuilt.erase(std::remove_if(rebuilt.begin(), rebuilt.end(),
+                                     [](const PanelWidgetEntry& e) { return !e.is_placed(); }),
+                      rebuilt.end());
+    }
+
+    // Ids are unique across pages. A widget this page already showed keeps
+    // the id it had here, so the page hashes the same on the next resolve;
+    // one placed on another page lands as a copy, or not at all when the
+    // widget allows no copies.
+    std::vector<std::string> kept_ids;
+    // Page 0 keeps an entry under every widget's own id; one it places as a
+    // copy keeps that entry too, unplaced and off, or a reload hands the id
+    // back to the registry enabled and the widget is placed a second time.
+    std::vector<PanelWidgetEntry> own_entries;
+    for (auto it = rebuilt.begin(); it != rebuilt.end();) {
+        if (!it->is_placed()) {
+            ++it;
+            continue;
+        }
+        const std::string type{widget_type_id(it->id)};
+        std::string reuse;
+        for (const auto& old : page.widgets) {
+            if (old.is_placed() && widget_type_id(old.id) == type &&
+                std::find(kept_ids.begin(), kept_ids.end(), old.id) == kept_ids.end()) {
+                reuse = old.id;
+                break;
+            }
+        }
+        bool elsewhere = false;
+        const std::string& candidate = reuse.empty() ? it->id : reuse;
+        for (size_t p = 0; p < pages_.size(); ++p) {
+            if (p == page_index) {
+                continue;
+            }
+            for (const auto& e : pages_[p].widgets) {
+                elsewhere = elsewhere || (e.id == candidate && e.is_placed());
+            }
+        }
+        if (!elsewhere) {
+            it->id = candidate;
+        } else {
+            const auto* def = find_widget_def(type);
+            if (def && def->multi_instance) {
+                if (registry_page) {
+                    PanelWidgetEntry own = *it;
+                    own.disable_and_unplace();
+                    own_entries.push_back(std::move(own));
+                }
+                it->id = mint_instance_id(type);
+            } else if (registry_page) {
+                it->disable_and_unplace();
+                ++it;
+                continue;
+            } else {
+                it = rebuilt.erase(it);
+                continue;
+            }
+        }
+        kept_ids.push_back(it->id);
+        ++it;
+    }
+    rebuilt.insert(rebuilt.end(), std::make_move_iterator(own_entries.begin()),
+                   std::make_move_iterator(own_entries.end()));
+
     // Per-widget config (an LED strip, a print_status style) is outside the
     // arrangement, so it belongs to the widget and survives a re-resolve. The
     // table's config for the new placement is the base: a key the widget's
     // config does not set keeps the table's value.
     for (auto& entry : rebuilt) {
-        for (const auto& old : pages_[0].widgets) {
+        for (const auto& old : page.widgets) {
             if (old.id != entry.id || old.config.empty()) {
                 continue;
             }
@@ -1580,9 +1857,9 @@ void PanelWidgetConfig::install_default(std::vector<PanelWidgetEntry> rebuilt,
             break;
         }
     }
-    pages_[0].widgets = std::move(rebuilt);
+    page.widgets = std::move(rebuilt);
     grid_signature_ = std::to_string(cols) + "x" + std::to_string(rows);
-    stamp_default(std::move(signature));
+    stamp_default(page_index, std::move(signature));
 }
 
 bool PanelWidgetConfig::parked_layout_is_users(const std::string& signature) const {
@@ -1590,24 +1867,22 @@ bool PanelWidgetConfig::parked_layout_is_users(const std::string& signature) con
     if (it == nullptr) {
         return false;
     }
-    const json* block = helix::json_util::find_member(*it, "default");
-    if (!block || !block->is_object()) {
-        return true;
-    }
-    const std::string hash = helix::json_util::safe_string(*block, "hash");
-    if (hash.empty()) {
-        return !helix::json_util::safe_string(*block, "signature").empty();
-    }
-    return hash != helix::layout::arrangement_hash(*it);
+    // Read back the way the pages would be, so a parked grid answers as
+    // page_is_unedited() would once restored.
+    PanelWidgetConfig probe(panel_id_, config_);
+    probe.restore_pages(*it);
+    return !probe.is_unedited_default();
 }
 
 bool PanelWidgetConfig::reresolve_default_if_changed(int cols, int rows, bool persist) {
-    if (edit_session_open_ || cols <= 0 || rows <= 0 || pages_.empty() || !is_unedited_default()) {
+    if (edit_session_open_ || cols <= 0 || rows <= 0 || pages_.empty()) {
         return false;
     }
     const std::string target = std::to_string(cols) + "x" + std::to_string(rows);
     const bool grid_changes = grid_signature_ != target;
-    if (grid_changes && parked_layout_is_users(target)) {
+    // A grid change resolves only a layout that is the builder's throughout;
+    // one with a page of the user's is ported, page by page, by switch_to_grid().
+    if (grid_changes && (!is_unedited_default() || parked_layout_is_users(target))) {
         return false;
     }
     // Capabilities read while the printer is not READY do not rearrange a
@@ -1617,41 +1892,111 @@ bool PanelWidgetConfig::reresolve_default_if_changed(int cols, int rows, bool pe
         return false;
     }
 
-    // The signature decides; the entries are built only when it moved. A
-    // pending block has no signature yet, so it always differs when persisting.
     const auto overlay = load_preset_overlay(config_.get_preset());
     const nlohmann::json* seed = overlay->is_null() ? nullptr : overlay.get();
-    const std::string signature = resolve_default(cols, rows, seed).signature;
-    const std::string& shown = persist ? default_signature_ : provisional_signature_;
-    if (!grid_changes && signature == shown) {
+    bool changed = false;
+    for (size_t i = 0; i < pages_.size(); ++i) {
+        if (!page_is_unedited(i)) {
+            continue;
+        }
+        PageDefault& d = pages_[i].dflt;
+        if (!persist && !grid_changes && !d.signature.empty()) {
+            continue;
+        }
+        // The signature decides; the entries are built only when it moved. A
+        // pending record has no signature yet, so it always differs when
+        // persisting.
+        const std::string signature = resolve_default(cols, rows, seed, d.template_name).signature;
+        const std::string& shown = persist ? d.signature : d.provisional;
+        if (!grid_changes && signature == shown) {
+            continue;
+        }
+        auto rebuilt = build_default_grid(cols, rows, nullptr, seed, d.template_name);
+        if (rebuilt.empty()) {
+            continue;
+        }
+
+        if (!persist) {
+            // Shown, but left pending and unsaved: the first READY populate
+            // resolves it from the printer's own values and writes it then.
+            install_default(i, std::move(rebuilt), "", cols, rows);
+            pages_[i].dflt.provisional = signature;
+            spdlog::debug("[PanelWidgetConfig] '{}': resolved page {} for the {} grid for "
+                          "display while the printer is not READY ({}); it stays pending",
+                          panel_id_, i, target, signature);
+            changed = true;
+            continue;
+        }
+
+        const std::string from = d.signature;
+        install_default(i, std::move(rebuilt), signature, cols, rows);
+        spdlog::info("[PanelWidgetConfig] '{}': re-resolved page {} for the {} grid ({} -> {})",
+                     panel_id_, i, target, from.empty() ? "pending" : from, signature);
+        changed = true;
+    }
+    if (changed && persist) {
+        // This grid's arrangement is the one just resolved; a parked copy of an
+        // older default for it would only shadow it on the next switch.
+        parked_grids_.erase(target);
+        save_soon();
+    }
+    return changed;
+}
+
+bool PanelWidgetConfig::apply_template(size_t page_index, const std::string& name, int cols,
+                                       int rows) {
+    if (page_index >= pages_.size() || cols <= 0 || rows <= 0) {
         return false;
     }
-    auto rebuilt = build_default_grid(cols, rows, nullptr, seed);
+    const std::string stored = stored_template_name(name);
+    if (!stored.empty() &&
+        (!HELIX_HAS_LAYOUT_TEMPLATES || std::find(template_names().begin(), template_names().end(),
+                                                  stored) == template_names().end())) {
+        spdlog::warn("[PanelWidgetConfig] '{}': no layout template '{}'", panel_id_, name);
+        return false;
+    }
+    // install_default() reads the page's current entries for the ids and
+    // per-widget config it carries across.
+    std::string signature;
+    auto rebuilt = build_default_grid_with_seed(cols, rows, &signature, stored);
     if (rebuilt.empty()) {
         return false;
     }
-
-    if (!persist) {
-        // Shown, but left pending and unsaved: the first READY populate
-        // resolves it from the printer's own values and writes it then.
-        install_default(std::move(rebuilt), "", cols, rows);
-        provisional_signature_ = signature;
-        spdlog::debug("[PanelWidgetConfig] '{}': resolved the default for the {} grid for display "
-                      "while the printer is not READY ({}); it stays pending",
-                      panel_id_, target, signature);
-        return true;
-    }
-
-    const std::string from = default_signature_;
-    install_default(std::move(rebuilt), signature, cols, rows);
-    // This grid's arrangement is the one just resolved; a parked copy of an
-    // older default for it would only shadow it on the next switch.
-    parked_grids_.erase(target);
-    spdlog::info("[PanelWidgetConfig] '{}': re-resolved the default layout for the {} grid ({} "
-                 "-> {})",
-                 panel_id_, target, from.empty() ? "pending" : from, signature);
-    save_soon();
+    pages_[page_index].dflt = PageDefault{};
+    pages_[page_index].dflt.template_name = stored;
+    install_default(page_index, std::move(rebuilt), std::move(signature), cols, rows);
+    spdlog::info("[PanelWidgetConfig] '{}': page {} now follows the {} layout", panel_id_,
+                 page_index, stored.empty() ? kBalancedTemplate : stored);
+    save();
     return true;
+}
+
+std::vector<PanelWidgetEntry> PanelWidgetConfig::template_preview(const std::string& name, int cols,
+                                                                  int rows) const {
+    const std::string stored = stored_template_name(name);
+    if (!HELIX_HAS_LAYOUT_TEMPLATES || cols <= 0 || rows <= 0 ||
+        (!stored.empty() && std::find(template_names().begin(), template_names().end(), stored) ==
+                                template_names().end())) {
+        return {};
+    }
+    auto entries = build_default_grid_with_seed(cols, rows, nullptr, stored);
+    entries.erase(std::remove_if(entries.begin(), entries.end(),
+                                 [](const PanelWidgetEntry& e) { return !e.is_placed(); }),
+                  entries.end());
+    return entries;
+}
+
+int PanelWidgetConfig::add_page_from_template(const std::string& name, int position, int cols,
+                                              int rows) {
+    const int at = add_page("", position);
+    if (at < 0) {
+        return -1;
+    }
+    if (!apply_template(static_cast<size_t>(at), name, cols, rows)) {
+        remove_page(static_cast<size_t>(at));
+        return -1;
+    }
+    return at;
 }
 
 std::pair<int, int> PanelWidgetConfig::stamped_grid() const {

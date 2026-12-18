@@ -304,6 +304,18 @@ class AmsErrorHelper {
     }
 
     /**
+     * @brief Create an error for a filament system switched off at the printer
+     * @param detail Technical detail for the log
+     * @return AmsError configured for UI display
+     *
+     * The firmware refuses every lane action until it is enabled again.
+     */
+    static AmsError system_disabled(const std::string& detail) {
+        return AmsError(AmsResult::WRONG_STATE, detail, lv_tr("Filament system disabled"),
+                        lv_tr("Enable it to use its lanes."));
+    }
+
+    /**
      * @brief Create a "nothing discovered yet" error for a backend with no slots
      * @param noun The backend's word for one position
      * @return AmsError configured for UI display
@@ -662,9 +674,7 @@ class AmsErrorHelper {
 
 } // namespace helix
 
-// ============================================================================
 // AMS errors — the one place an AmsError becomes user-visible
-// ============================================================================
 
 namespace helix::ui {
 

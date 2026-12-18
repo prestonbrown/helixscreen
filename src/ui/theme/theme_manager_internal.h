@@ -56,6 +56,17 @@ bool has_dynamic_suffix(const std::string& name);
 /// font goes through here, so none is left at the authored size.
 std::string scaled_linked_face(lv_xml_component_scope_t* scope, const char* face);
 
+/// @p display, or the default LVGL display when @p display is null; nullptr when
+/// neither exists. The one place the "null means default" rule for display
+/// arguments is written.
+lv_display_t* display_or_default(lv_display_t* display);
+
+/// Emit the trace line that reports a registration pass: the kind of token
+/// registered ("fonts", "spacing"), the tier label picked, the cramped-axis
+/// dimension that picked it and how many tokens were auto-registered.
+void trace_tier_registration(const char* kind, const char* tier_label, int32_t cramped_px,
+                             int registered);
+
 /// Apply the high-DPI UI scale to one authored px token. Opacities (`*_opacity`,
 /// `*_opa`), zero and anything that is not a bare integer pass through unchanged.
 /// Shared by the responsive resolver and the static-constant registration so a

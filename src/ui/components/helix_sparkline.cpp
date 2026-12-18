@@ -16,7 +16,7 @@
 namespace helix {
 namespace ui {
 
-// ---- HelixSparkline implementation ----
+// HelixSparkline implementation
 
 lv_obj_t* HelixSparkline::create(lv_obj_t* parent, const std::string& source) {
     auto* impl = new HelixSparkline(source);
@@ -128,7 +128,7 @@ void HelixSparkline::on_delete(lv_event_t* e) {
     delete self;
 }
 
-// ---- XML widget registration ----
+// XML widget registration
 
 namespace {
 

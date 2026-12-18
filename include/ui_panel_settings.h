@@ -57,7 +57,7 @@ class SettingsPanel : public PanelBase {
     ~SettingsPanel() override;
 
     //
-    // === PanelBase Implementation ===
+    // PanelBase Implementation
     //
 
     /**
@@ -127,7 +127,7 @@ class SettingsPanel : public PanelBase {
 
   private:
     //
-    // === Widget References ===
+    // Widget References
     //
 
     // Restart prompt dialog
@@ -138,7 +138,7 @@ class SettingsPanel : public PanelBase {
     // its subjects under fixed XML names, so a second owner here would fight it.
 
     //
-    // === Reactive Subjects ===
+    // Reactive Subjects
     //
 
     /// RAII manager for automatic subject cleanup

@@ -418,6 +418,25 @@ TEST_CASE_METHOD(MetadataStripFixture,
         subjects.set("toolchange_visible", 1);
         CHECK_FALSE(lv_obj_is_hidden(line));
     }
+    SECTION("a change under way shows its target even with no known change total") {
+        subjects.set("ams_slot_count", 0);
+        subjects.set("filament_sensor_count", 0);
+        subjects.set("toolchange_visible", 0);
+        subjects.set("toolchange_next_shown", 0);
+        CHECK(lv_obj_is_hidden(line));
+        CHECK(lv_obj_is_hidden(label("toolchange_status")));
+
+        subjects.set("toolchange_next_shown", 1);
+        CHECK_FALSE(lv_obj_is_hidden(line));
+        CHECK_FALSE(lv_obj_is_hidden(label("toolchange_status")));
+        CHECK_FALSE(lv_obj_is_hidden(label("toolchange_next")));
+        // No "N / M" without a total: the target stands in its place.
+        CHECK(lv_obj_is_hidden(label("toolchange_count")));
+
+        subjects.set("toolchange_visible", 1);
+        CHECK_FALSE(lv_obj_is_hidden(label("toolchange_count")));
+        CHECK_FALSE(lv_obj_is_hidden(label("toolchange_next")));
+    }
     SECTION("micro and tiny leave the tool change count off, so the lane's name keeps the line") {
         subjects.set("ams_slot_count", 4);
         subjects.set("ams_current_tool", 0);

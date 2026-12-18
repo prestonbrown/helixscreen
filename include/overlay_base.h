@@ -90,7 +90,7 @@ class OverlayBase : public ViewLifecycleBase, public helix::FullPageContent {
     OverlayBase& operator=(const OverlayBase&) = delete;
 
     //
-    // === Core Interface (must implement) ===
+    // Core Interface (must implement)
     //
 
     /**
@@ -267,7 +267,7 @@ class OverlayBase : public ViewLifecycleBase, public helix::FullPageContent {
     const char* get_name() const override = 0;
 
     //
-    // === Optional Hooks (override as needed) ===
+    // Optional Hooks (override as needed)
     //
 
     /**
@@ -310,7 +310,7 @@ class OverlayBase : public ViewLifecycleBase, public helix::FullPageContent {
     virtual void cleanup();
 
     //
-    // === State Queries ===
+    // State Queries
     //
 
     /**
@@ -419,7 +419,7 @@ class OverlayBase : public ViewLifecycleBase, public helix::FullPageContent {
     lv_obj_t* create_overlay_from_xml(lv_obj_t* parent, const char* component_name);
 
     //
-    // === Protected State ===
+    // Protected State
     //
 
     helix::ui::WidgetRef overlay_root_; ///< Root widget of overlay UI
@@ -471,7 +471,7 @@ class OverlayBase : public ViewLifecycleBase, public helix::FullPageContent {
     }
 
     //
-    // === Subject Init/Deinit Guards ===
+    // Subject Init/Deinit Guards
     //
 
     /**

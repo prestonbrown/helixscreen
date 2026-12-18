@@ -149,7 +149,7 @@ class PrintExcludeObjectManager {
     }
 
     //
-    // === Testing API ===
+    // Testing API
     //
 
     /**
@@ -193,7 +193,7 @@ class PrintExcludeObjectManager {
 
   private:
     //
-    // === Dependencies ===
+    // Dependencies
     //
 
     IMoonrakerAPI* api_;
@@ -201,7 +201,7 @@ class PrintExcludeObjectManager {
     lv_obj_t* gcode_viewer_;
 
     //
-    // === State ===
+    // State
     //
 
     /// Objects already excluded (sent to Klipper, cannot be undone)
@@ -242,7 +242,7 @@ class PrintExcludeObjectManager {
     bool initialized_{false};
 
     //
-    // === Internal Handlers ===
+    // Internal Handlers
     //
 
     /**
@@ -295,7 +295,7 @@ class PrintExcludeObjectManager {
     friend class ::PrintExcludeObjectManagerTestAccess;
 
     //
-    // === Static Callbacks ===
+    // Static Callbacks
     //
 
     /**

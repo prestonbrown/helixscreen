@@ -177,6 +177,8 @@ TEST_CASE("ACE status parse reads the ACEPRO unit link", "[ace][status_parse]") 
         CHECK(linked(down) == false);
     }
     CHECK_FALSE(linked("rebooting"));
+    CHECK_FALSE(linked(""));
+    CHECK_FALSE(linked("Connected"));
 }
 
 TEST_CASE("ACE status parse reads the dryer under either spelling", "[ace][status_parse]") {

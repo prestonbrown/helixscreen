@@ -407,3 +407,49 @@ TEST_CASE("resolve_install_root finds nothing for a bind-mounted binary on a boa
 
     CHECK(helix::board::resolve_install_root(gui.string(), tree.root).empty());
 }
+
+// ============================================================================
+// invoked_exe_path: the dev tree behind a symlinked build/ directory
+// ============================================================================
+
+TEST_CASE_METHOD(DataRootFixture,
+                 "invoked path finds a dev tree whose build/ is a symlink the real path misses",
+                 "[data_root][invoked_path]") {
+    fs::path project = temp_root / "worktree";
+    fs::create_directories(project / "ui_xml");
+    fs::path scratch = temp_root / "scratch" / "worktree";
+    fs::create_directories(scratch / "bin");
+    std::ofstream(scratch / "bin" / "helix-screen").put('x');
+    fs::create_directory_symlink(scratch, project / "build");
+
+    const std::string real = fs::canonical(project / "build" / "bin" / "helix-screen").string();
+    REQUIRE(helix::resolve_data_root_from_exe(real).empty());
+
+    SECTION("relative argv[0] from inside the tree") {
+        const std::string invoked =
+            helix::invoked_exe_path("./build/bin/helix-screen", project.string());
+        CHECK(invoked == project.string() + "/build/bin/helix-screen");
+        CHECK(helix::resolve_data_root_from_exe(invoked) == project.string());
+    }
+    SECTION("absolute argv[0] from anywhere") {
+        const std::string argv0 = (project / "build" / "bin" / "helix-screen").string();
+        CHECK(helix::invoked_exe_path(argv0, "/tmp") == argv0);
+        CHECK(helix::resolve_data_root_from_exe(helix::invoked_exe_path(argv0, "/tmp")) ==
+              project.string());
+    }
+}
+
+TEST_CASE("invoked_exe_path: relative argv[0] joins the startup cwd", "[data_root][invoked_path]") {
+    CHECK(helix::invoked_exe_path("../wt/build/bin/helix-screen", "/home/me/src") ==
+          "/home/me/src/../wt/build/bin/helix-screen");
+    CHECK(helix::invoked_exe_path("bin/helix-screen", "/") == "/bin/helix-screen");
+}
+
+TEST_CASE("invoked_exe_path: nothing to go on gives an empty path", "[data_root][invoked_path]") {
+    // A bare name was found through PATH: argv[0] does not say where.
+    CHECK(helix::invoked_exe_path("helix-screen", "/home/me").empty());
+    CHECK(helix::invoked_exe_path("", "/home/me").empty());
+    // A relative path cannot be made absolute against an unknown or relative cwd.
+    CHECK(helix::invoked_exe_path("build/bin/helix-screen", "").empty());
+    CHECK(helix::invoked_exe_path("build/bin/helix-screen", "relative").empty());
+}

@@ -84,6 +84,11 @@ class DisplayBackendFbdev : public DisplayBackend {
         return "Linux Framebuffer";
     }
     bool is_available() const override;
+
+    /// A CPU-blitted framebuffer: a full-screen blend per frame is the slow case.
+    bool full_redraw_is_cheap() const override {
+        return false;
+    }
     DetectedResolution detect_resolution() const override;
 
     // Framebuffer operations

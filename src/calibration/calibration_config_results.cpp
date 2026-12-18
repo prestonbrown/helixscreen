@@ -19,6 +19,7 @@ namespace helix::calibration {
 namespace {
 
 using json = nlohmann::json;
+namespace ju = helix::json_util;
 
 const json* section_of(const json& settings, std::string_view name) {
     return helix::json_util::find_object(settings, std::string(name));
@@ -85,24 +86,23 @@ void z_offset(const json& settings, ConfigResults& out) {
         return hw::classify_section(name, kNameOnly).kind == hw::ObjectKind::Probe;
     };
     bool other_probe = false;
-    for (const auto& [name, body] : settings.items()) {
+    ju::for_each_member(settings, [&](const std::string& name, const json&) {
         other_probe = other_probe || (is_probe(name) && !hw::is_fallback_probe_section(name));
-    }
-    for (const auto& [name, body] : settings.items()) {
-        const std::string& section = name; // a lambda cannot capture a structured binding
-        const bool modeled =
-            std::any_of(std::begin(kModelOffsetRows), std::end(kModelOffsetRows),
-                        [&section](const auto& row) { return row.probe == section; });
+    });
+    ju::any_member(settings, [&](const std::string& name, const json& body) {
+        const bool modeled = std::any_of(std::begin(kModelOffsetRows), std::end(kModelOffsetRows),
+                                         [&name](const auto& row) { return row.probe == name; });
         if (!body.is_object() || !is_probe(name) || modeled ||
             (other_probe && hw::is_fallback_probe_section(name))) {
-            continue;
+            return false;
         }
-        if (const json* value = number_in(&body, "z_offset");
-            value && value->get<double>() != 0.0) {
-            out["z_offset"] = format_z_offset(value->get<double>());
-            return;
+        const json* value = number_in(&body, "z_offset");
+        if (!value || value->get<double>() == 0.0) {
+            return false;
         }
-    }
+        out["z_offset"] = format_z_offset(value->get<double>());
+        return true;
+    });
 }
 
 // A heater section's control when it is a tuned one, "pid_v" read as "pid";
@@ -119,8 +119,9 @@ std::optional<std::string> tuned_control(const json& section) {
     if (kind == "pid" || kind == "pid_v") {
         return std::string("pid");
     }
-    if (kind == "mpc" && section.contains("block_heat_capacity") &&
-        section.contains("sensor_responsiveness") && section.contains("ambient_transfer")) {
+    if (kind == "mpc" && ju::has_member(section, "block_heat_capacity") &&
+        ju::has_member(section, "sensor_responsiveness") &&
+        ju::has_member(section, "ambient_transfer")) {
         return kind;
     }
     return std::nullopt;
@@ -142,14 +143,13 @@ void heaters(const json& settings, ConfigResults& out) {
 void bed_mesh(const json& settings, ConfigResults& out) {
     static constexpr std::string_view kPrefix = "bed_mesh ";
     std::string found;
-    for (const auto& [name, body] : settings.items()) {
-        if (name.size() > kPrefix.size() && name.compare(0, kPrefix.size(), kPrefix) == 0) {
-            found = name.substr(kPrefix.size());
-            if (found == "default") {
-                break;
-            }
+    ju::any_member(settings, [&found](const std::string& name, const json&) {
+        if (name.size() <= kPrefix.size() || name.compare(0, kPrefix.size(), kPrefix) != 0) {
+            return false;
         }
-    }
+        found = name.substr(kPrefix.size());
+        return found == "default";
+    });
     if (!found.empty()) {
         out["bed_mesh"] = fmt::format("profile {}", found);
     }
@@ -198,14 +198,14 @@ std::optional<double> pending_number(const json& section, const char* option) {
     if (!section.is_object()) {
         return std::nullopt;
     }
-    const auto it = section.find(option);
-    if (it == section.end()) {
+    const json* value = ju::find_member(section, option);
+    if (value == nullptr) {
         return std::nullopt;
     }
-    if (it->is_number()) {
-        return it->get<double>();
+    if (value->is_number()) {
+        return value->get<double>();
     }
-    return it->is_string() ? text_io::parse_double(it->get<std::string>()) : std::nullopt;
+    return value->is_string() ? text_io::parse_double(value->get<std::string>()) : std::nullopt;
 }
 
 } // namespace
@@ -275,19 +275,16 @@ std::optional<double> mesh_points_range(const json& points) {
     if (!points.is_array()) {
         return std::nullopt;
     }
-    for (const auto& row : points) {
-        if (!row.is_array()) {
-            continue;
-        }
-        for (const auto& z : row) {
+    ju::for_each_element(points, [&](const json& row) {
+        ju::for_each_element(row, [&](const json& z) {
             if (!z.is_number()) {
-                continue;
+                return;
             }
             const double v = z.get<double>();
             lo = lo ? std::min(*lo, v) : v;
             hi = hi ? std::max(*hi, v) : v;
-        }
-    }
+        });
+    });
     if (!lo) {
         return std::nullopt;
     }
@@ -295,11 +292,8 @@ std::optional<double> mesh_points_range(const json& points) {
 }
 
 std::optional<PidGains> staged_pid(const json& pending_items, const std::string& heater) {
-    if (!pending_items.is_object()) {
-        return std::nullopt;
-    }
-    const auto section = pending_items.find(heater);
-    if (section == pending_items.end()) {
+    const json* section = ju::find_member(pending_items, heater);
+    if (section == nullptr) {
         return std::nullopt;
     }
     // The config writer lowercases option names; the command names them pid_Kp.
@@ -352,21 +346,22 @@ bool is_z_offset_section(const std::string& name) {
 }
 
 std::optional<double> staged_z_offset(const json& pending_items) {
-    if (!pending_items.is_object()) {
-        return std::nullopt;
-    }
-    for (const auto& [name, body] : pending_items.items()) {
-        if (is_probe_offset_section(name)) {
-            for (const char* option : {"z_offset", "model_offset"}) {
-                if (const auto v = pending_number(body, option)) {
-                    return v;
-                }
-            }
+    std::optional<double> staged;
+    ju::any_member(pending_items, [&staged](const std::string& name, const json& body) {
+        if (!is_probe_offset_section(name)) {
+            return false;
         }
+        staged = pending_number(body, "z_offset");
+        if (!staged) {
+            staged = pending_number(body, "model_offset");
+        }
+        return staged.has_value();
+    });
+    if (staged) {
+        return staged;
     }
-    const auto stepper = pending_items.find("stepper_z");
-    return stepper != pending_items.end() ? pending_number(*stepper, "position_endstop")
-                                          : std::nullopt;
+    const json* stepper = ju::find_member(pending_items, "stepper_z");
+    return stepper != nullptr ? pending_number(*stepper, "position_endstop") : std::nullopt;
 }
 
 ConfigResults results_in_config(const json& settings) {
@@ -386,14 +381,14 @@ HeaterControls heater_controls_in_config(const json& settings) {
     if (!settings.is_object()) {
         return out;
     }
-    for (auto it = settings.begin(); it != settings.end(); ++it) {
-        if (!it->is_object()) {
-            continue;
+    ju::for_each_member(settings, [&out](const std::string& name, const json& section) {
+        if (!section.is_object()) {
+            return;
         }
-        if (const auto kind = tuned_control(*it)) {
-            out[it.key()] = *kind;
+        if (const auto kind = tuned_control(section)) {
+            out[name] = *kind;
         }
-    }
+    });
     return out;
 }
 

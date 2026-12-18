@@ -1,11 +1,19 @@
-// Copyright (C) 2026 356C LLC
+// Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
-//
-// The E-Stop confirmation dialog comes from the bare Modal::show() factory,
-// which never tells the overlay when a backdrop tap or ESC closes it. Every
-// later press must still reach the printer (prestonbrown/helixscreen#1795).
-// The lock screen's E-Stop has no dialog and fires only on a full hold
-// (prestonbrown/helixscreen#2258).
+
+/**
+ * @file test_estop_confirmation.cpp
+ * @brief The E-Stop confirmation cycle: first press asks, second press confirms,
+ *        and a dialog dismissed any other way never leaves the button dead.
+ *        The lock screen's E-Stop has no dialog and fires only on a full hold (#2258).
+ *
+ * The navbar E-Stop stays above modal backdrops, so it can be pressed again while
+ * its own confirmation is up. The dialog handle must clear itself when the dialog
+ * object is freed, or a backdrop tap leaves it set and every later press reads as
+ * "already visible" (#1795).
+ *
+ * Run with: ./build/bin/helix-tests "[estop][confirmation]"
+ */
 
 #include "ui_emergency_stop.h"
 #include "ui_lock_screen.h"
@@ -13,108 +21,171 @@
 #include "ui_nav_manager.h"
 
 #include "../lvgl_ui_test_fixture.h"
+#include "../test_helpers/emergency_stop_test_access.h"
 #include "../ui_test_utils.h"
 #include "core/update_queue.h"
 #include "helix-xml/src/xml/lv_xml.h"
-#include "moonraker_api.h"
-#include "moonraker_client.h"
+#include "moonraker_api_mock.h"
+#include "moonraker_client_mock.h"
 
 #include <lvgl.h>
-#include <string>
 
 #include "../catch_amalgamated.hpp"
 
 namespace {
 
-/// Counts M112 requests instead of sending them.
-class StopCountingMoonrakerAPI : public MoonrakerAPI {
+using Access = EmergencyStopOverlayTestAccess;
+
+/// Counts stop requests and never answers them, so no recovery dialog follows.
+class CountingApi : public MoonrakerAPIMock {
   public:
-    using MoonrakerAPI::MoonrakerAPI;
+    using MoonrakerAPIMock::MoonrakerAPIMock;
+
     void emergency_stop(SuccessCallback, ErrorCallback) override {
-        ++stops;
+        ++stop_requests;
     }
-    int stops = 0;
+
+    int stop_requests = 0;
 };
 
-struct EstopConfirmFixture : public LVGLUITestFixture {
-    EstopConfirmFixture() : stop_api_(*client(), state()) {
-        auto& estop = EmergencyStopOverlay::instance();
-        estop.init_subjects();
-        estop.init(state(), &stop_api_);
+class EstopConfirmationFixture : public LVGLUITestFixture {
+  public:
+    MoonrakerClientMock client{MoonrakerClientMock::PrinterType::VORON_24};
+    CountingApi counting_api{client, state()};
+    EmergencyStopOverlay& estop = EmergencyStopOverlay::instance();
+
+    EstopConfirmationFixture() {
+        estop.init(state(), &counting_api);
+        estop.create();
         estop.set_require_confirmation(true);
-    }
-    ~EstopConfirmFixture() override {
-        EmergencyStopOverlay::instance().set_require_confirmation(false);
-        close_all_modals();
+        settle();
     }
 
-    /// Press a button wired to @p callback in XML. The trampolines ignore the event.
-    static void press(const char* callback) {
-        lv_event_cb_t cb = lv_xml_get_event_cb(nullptr, callback);
-        REQUIRE(cb != nullptr);
-        cb(nullptr);
+    ~EstopConfirmationFixture() override {
+        estop.set_require_confirmation(false);
+        Access::reset_recovery_reason(estop);
+        Access::reset_dependencies(estop);
+        settle();
+    }
+
+    void settle() {
+        process_lvgl(20);
         helix::ui::UpdateQueue::instance().drain();
     }
 
-    static lv_obj_t* open_confirmation() {
-        lv_obj_t* top = Modal::get_top();
-        return top && lv_obj_get_name(top) &&
-                       std::string(lv_obj_get_name(top)) == "estop_confirmation_dialog"
-                   ? top
-                   : nullptr;
+    void press() {
+        Access::handle_click(estop);
+        settle();
     }
 
-    void close_all_modals() {
-        while (lv_obj_t* top = Modal::get_top()) {
-            Modal::hide(top);
-            process_lvgl(500);
-            helix::ui::UpdateQueue::instance().drain();
-        }
+    bool dialog_up() const {
+        return Access::confirmation_dialog(estop) != nullptr;
     }
-
-    StopCountingMoonrakerAPI stop_api_;
 };
 
 } // namespace
 
-TEST_CASE_METHOD(EstopConfirmFixture, "E-Stop asks again after its dialog is dismissed by backdrop",
-                 "[estop][estop_confirm]") {
-    press("emergency_stop_clicked");
-    lv_obj_t* first = open_confirmation();
-    REQUIRE(first != nullptr);
+TEST_CASE_METHOD(EstopConfirmationFixture, "E-Stop: the first press asks for confirmation",
+                 "[estop][confirmation]") {
+    REQUIRE_FALSE(dialog_up());
 
-    // A backdrop tap or ESC closes it through Modal::hide(), not the overlay.
-    close_all_modals();
-    REQUIRE(open_confirmation() == nullptr);
+    press();
 
-    press("emergency_stop_clicked");
-    CHECK(open_confirmation() != nullptr);
-    CHECK(stop_api_.stops == 0);
+    CHECK(dialog_up());
+    CHECK(counting_api.stop_requests == 0);
 }
 
-TEST_CASE_METHOD(EstopConfirmFixture, "a second E-Stop press while confirming stops the printer",
-                 "[estop][estop_confirm]") {
-    press("emergency_stop_clicked");
-    REQUIRE(open_confirmation() != nullptr);
-    REQUIRE(stop_api_.stops == 0);
+TEST_CASE_METHOD(EstopConfirmationFixture,
+                 "E-Stop: a confirmation closed by a backdrop tap does not kill the button",
+                 "[estop][confirmation][1795]") {
+    press();
+    REQUIRE(dialog_up());
 
-    press("emergency_stop_clicked");
-    CHECK(stop_api_.stops == 1);
+    // A backdrop tap or ESC hides the modal without going through the overlay.
+    helix::ui::modal_hide(Access::confirmation_dialog(estop));
+    settle();
+    REQUIRE_FALSE(dialog_up());
+
+    press();
+
+    CHECK(dialog_up());
+    CHECK(counting_api.stop_requests == 0);
 }
 
-TEST_CASE_METHOD(EstopConfirmFixture, "the dialog's STOP button stops the printer once",
-                 "[estop][estop_confirm]") {
-    press("emergency_stop_clicked");
-    REQUIRE(open_confirmation() != nullptr);
+TEST_CASE_METHOD(EstopConfirmationFixture,
+                 "E-Stop: a second press while the dialog is up confirms, exactly once",
+                 "[estop][confirmation]") {
+    press();
+    REQUIRE(dialog_up());
 
-    press("estop_dialog_confirm_clicked");
-    CHECK(stop_api_.stops == 1);
+    press();
+
+    CHECK(counting_api.stop_requests == 1);
+    CHECK_FALSE(dialog_up());
+}
+
+TEST_CASE_METHOD(EstopConfirmationFixture,
+                 "E-Stop: cancel sends nothing and the next press starts the cycle again",
+                 "[estop][confirmation]") {
+    press();
+    REQUIRE(dialog_up());
+
+    Access::estop_dialog_cancel_clicked();
+    settle();
+
+    CHECK(counting_api.stop_requests == 0);
+    CHECK_FALSE(dialog_up());
+
+    press();
+    CHECK(dialog_up());
+    CHECK(counting_api.stop_requests == 0);
+}
+
+TEST_CASE_METHOD(EstopConfirmationFixture, "E-Stop: the confirm button stops once and closes",
+                 "[estop][confirmation]") {
+    press();
+    REQUIRE(dialog_up());
+
+    Access::estop_dialog_confirm_clicked();
+    settle();
+
+    CHECK(counting_api.stop_requests == 1);
+    CHECK_FALSE(dialog_up());
+}
+
+TEST_CASE_METHOD(EstopConfirmationFixture,
+                 "E-Stop: with confirmation off a press stops at once and shows no dialog",
+                 "[estop][confirmation]") {
+    estop.set_require_confirmation(false);
+
+    press();
+
+    CHECK(counting_api.stop_requests == 1);
+    CHECK_FALSE(dialog_up());
+}
+
+TEST_CASE_METHOD(EstopConfirmationFixture,
+                 "E-Stop: a recovery dialog dismissed by hand does not block the next one",
+                 "[estop][confirmation][recovery]") {
+    REQUIRE(Access::show_recovery_for_main(estop, RecoveryReason::DISCONNECTED));
+    settle();
+    REQUIRE(Access::recovery_dialog(estop) != nullptr);
+
+    helix::ui::modal_hide(Access::recovery_dialog(estop));
+    settle();
+    REQUIRE(Access::recovery_dialog(estop) == nullptr);
+
+    Access::reset_recovery_reason(estop);
+    REQUIRE(Access::show_recovery_for_main(estop, RecoveryReason::DISCONNECTED));
+    settle();
+
+    CHECK(Access::recovery_dialog(estop) != nullptr);
 }
 
 namespace {
 
 /// The lock screen up during a print, with a finger on its E-Stop.
-struct LockEstopFixture : EstopConfirmFixture {
+struct LockEstopFixture : EstopConfirmationFixture {
     LockEstopFixture() {
         auto& lock = helix::ui::LockScreenOverlay::instance();
         lock.hide();
@@ -178,38 +249,38 @@ constexpr uint32_t kHoldMs = EmergencyStopOverlay::kLockEstopHoldMs;
 
 TEST_CASE_METHOD(LockEstopFixture,
                  "a press shorter than the hold on the lock screen E-Stop stops nothing",
-                 "[estop][estop_confirm][2258]") {
+                 "[estop][confirmation][2258]") {
     press();
     release();
-    CHECK(stop_api_.stops == 0);
+    CHECK(counting_api.stop_requests == 0);
 
     press();
     hold_until(kHoldMs - 100);
     release();
-    CHECK(stop_api_.stops == 0);
-    CHECK(open_confirmation() == nullptr);
+    CHECK(counting_api.stop_requests == 0);
+    CHECK_FALSE(dialog_up());
 }
 
 TEST_CASE_METHOD(LockEstopFixture, "holding the lock screen E-Stop through the fill stops once",
-                 "[estop][estop_confirm][2258]") {
+                 "[estop][confirmation][2258]") {
     // The lock screen is on lv_layer_top, above any modal: the hold is the
     // confirmation, and no dialog opens hidden behind it.
     press();
     hold_until(kHoldMs / 2);
     CHECK(fill() == 50);
-    CHECK(stop_api_.stops == 0);
+    CHECK(counting_api.stop_requests == 0);
 
     hold_until(kHoldMs);
-    CHECK(stop_api_.stops == 1);
+    CHECK(counting_api.stop_requests == 1);
     hold_until(kHoldMs + 500);
     release();
-    CHECK(stop_api_.stops == 1);
+    CHECK(counting_api.stop_requests == 1);
     CHECK(fill() == 0);
-    CHECK(open_confirmation() == nullptr);
+    CHECK_FALSE(dialog_up());
 }
 
 TEST_CASE_METHOD(LockEstopFixture, "letting go of the lock screen E-Stop mid-hold empties the fill",
-                 "[estop][estop_confirm][2258]") {
+                 "[estop][confirmation][2258]") {
     press();
     hold_until(kHoldMs * 3 / 4);
     REQUIRE(fill() == 75);
@@ -220,12 +291,12 @@ TEST_CASE_METHOD(LockEstopFixture, "letting go of the lock screen E-Stop mid-hol
     press();
     hold_until(kHoldMs / 2);
     CHECK(fill() == 50);
-    CHECK(stop_api_.stops == 0);
+    CHECK(counting_api.stop_requests == 0);
     release();
 }
 
 TEST_CASE_METHOD(LockEstopFixture, "a lock screen E-Stop hold the print outlives stops nothing",
-                 "[estop][estop_confirm][2258]") {
+                 "[estop][confirmation][2258]") {
     press();
     hold_until(kHoldMs / 2);
     REQUIRE(fill() == 50);
@@ -233,14 +304,14 @@ TEST_CASE_METHOD(LockEstopFixture, "a lock screen E-Stop hold the print outlives
     // The job ends with the finger still down: the button hides, the press goes on.
     lv_subject_set_int(visible_, 0);
     hold_until(kHoldMs + 500);
-    CHECK(stop_api_.stops == 0);
+    CHECK(counting_api.stop_requests == 0);
     CHECK(fill() == 0);
     release();
 }
 
-TEST_CASE_METHOD(EstopConfirmFixture,
+TEST_CASE_METHOD(EstopConfirmationFixture,
                  "a second tap on the navbar E-Stop over its own confirmation stops",
-                 "[estop][estop_confirm][modal_covers_navbar]") {
+                 "[estop][confirmation][modal_covers_navbar]") {
     lv_subject_t* visible = lv_xml_get_subject(nullptr, "estop_visible");
     REQUIRE(visible != nullptr);
     const int saved = lv_subject_get_int(visible);
@@ -267,11 +338,11 @@ TEST_CASE_METHOD(EstopConfirmFixture,
     };
 
     CHECK(tap() == estop);
-    REQUIRE(open_confirmation() != nullptr);
-    REQUIRE(stop_api_.stops == 0);
+    REQUIRE(dialog_up());
+    REQUIRE(counting_api.stop_requests == 0);
 
     CHECK(tap() == estop);
-    CHECK(stop_api_.stops == 1);
+    CHECK(counting_api.stop_requests == 1);
 
     lv_subject_set_int(visible, saved);
     helix::ui::UpdateQueue::instance().drain();

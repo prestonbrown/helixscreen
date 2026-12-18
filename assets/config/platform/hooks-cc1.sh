@@ -1,18 +1,18 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
-# Platform hooks: Elegoo Centauri Carbon 1 (Open Centauri firmware)
+# Platform hooks: Elegoo Centauri Carbon 1 (CC1) on Open Centauri COSMOS firmware.
+# Sourced by /etc/init.d/helixscreen (POSIX sh, so no `local`).
 #
-# The CC1 runs an OpenWrt/BusyBox system with procd init. The Open Centauri
-# firmware manages Klipper + Moonraker. HelixScreen renders directly to the
-# framebuffer (/dev/fb0, 480x272, 32bpp ARGB8888).
+# Device facts:
+#   - OpenWrt/BusyBox userland with procd.
+#   - SoC: Allwinner R528 (sun8iw20), dual Cortex-A7, 128 MB RAM.
+#   - Display: 480x272 LCD rendered through /dev/fb0 (32 bpp ARGB8888) on the
+#     Allwinner disp subsystem, which has no standard backlight interface.
+#   - Touch: Goodix gt9xxnew_ts, the only input device (event0); the app finds it by capability.
+#   - Storage: 6.5 GB ext4 UDISK, mounted at /opt and /root.
+#   - Access: SSH as root on port 22, or the bind shell on port 4567.
 #
-# SoC: Allwinner R528 (sun8iw20), Cortex-A7 dual-core, 128MB RAM
-# Display: 480x272 LCD, Allwinner disp subsystem (no standard backlight iface)
-# Touch: Goodix gt9xxnew_ts on /dev/input/event1
-# Storage: UDISK (6.5GB ext4) mounted at /opt and /root
-# SSH access: root@<ip> (port 22 or bind-shell on 4567)
-
 # Boot-time self-heal of the COSMOS gui-switcher hijack.
 #
 # COSMOS replaces the squashfs rootfs via SWUpdate on upgrade but does NOT touch
@@ -68,46 +68,51 @@ WRAPPER_EOF
     unset _helix_s _helix_target _helix_backup
 }
 
-# Stop any competing screen UIs so HelixScreen has exclusive framebuffer access.
-platform_stop_competing_uis() {
-    _killed_any=0
 
-    # Stop any known competing third-party UIs
-    for ui in guppyscreen GuppyScreen KlipperScreen klipperscreen featherscreen FeatherScreen; do
-        pidof "$ui" >/dev/null 2>&1 || continue
-        _killed_any=1
+# Free the framebuffer: stop every competing screen UI so HelixScreen owns it.
+platform_stop_competing_uis() {
+    _helix_killed=0
+
+    for _helix_ui in guppyscreen GuppyScreen KlipperScreen klipperscreen featherscreen \
+        FeatherScreen; do
+        [ -n "$(pidof "$_helix_ui" 2>/dev/null)" ] || continue
+        _helix_killed=1
         if command -v killall >/dev/null 2>&1; then
-            killall "$ui" 2>/dev/null || true
+            killall "$_helix_ui" 2>/dev/null || true
         else
-            for pid in $(pidof "$ui" 2>/dev/null); do
-                kill "$pid" 2>/dev/null || true
+            for _helix_pid in $(pidof "$_helix_ui" 2>/dev/null); do
+                kill "$_helix_pid" 2>/dev/null || true
             done
         fi
     done
 
-    # Kill python-based KlipperScreen if running
+    # KlipperScreen runs as a python process rather than a named binary. BusyBox has
+    # no pgrep here, so the process table is read directly.
     # shellcheck disable=SC2009
-    for pid in $(ps aux 2>/dev/null | grep -E 'python.*screen\.py' | grep -v grep | awk '{print $2}'); do
-        echo "Killing KlipperScreen python process (PID $pid)"
-        _killed_any=1
-        kill "$pid" 2>/dev/null || true
+    for _helix_pid in $(ps aux 2>/dev/null | grep -E 'python.*screen\.py' | grep -v grep |
+        awk '{print $2}'); do
+        echo "Killing KlipperScreen python process (PID $_helix_pid)"
+        kill "$_helix_pid" 2>/dev/null || true
+        _helix_killed=1
     done
 
-    # Only pay the settle delay when something was actually signalled. On this
-    # platform HelixScreen IS the configured UI, so the usual case kills nothing
-    # and the wait is pure latency. That matters because the stock resonance
-    # macro restarts the UI through a Klipper shell command with a 5s budget
-    # (GUI_START -> gui-switcher start -> this init script), and a caller killed
-    # on timeout takes the whole process group with it.
-    if [ "$_killed_any" = "1" ]; then
-        sleep 1
-    fi
-    unset _killed_any
+    # Wait only when something was signalled. On a normal start nothing is
+    # running, and the delay would be pure latency: the stock resonance macro
+    # restarts the UI through GUI_START -> gui-switcher -> this init script
+    # inside a 5 s budget.
+    [ "$_helix_killed" = 1 ] && sleep 1
+
+    unset _helix_killed _helix_ui _helix_pid
+    return 0
 }
 
-# The CC1 uses the Allwinner disp subsystem for backlight control.
-# There is no standard /sys/class/backlight interface.
+# The Allwinner disp subsystem has no /sys/class/backlight to enable.
 platform_enable_backlight() {
+    return 0
+}
+
+# Open Centauri starts Klipper and Moonraker before this init script runs.
+platform_wait_for_services() {
     return 0
 }
 
@@ -115,12 +120,6 @@ platform_enable_backlight() {
 # stops Moonraker through it (rc6.d/K04moonraker links to it).
 platform_moonraker_init_script() {
     echo /etc/init.d/moonraker
-}
-
-# Open Centauri manages Klipper/Moonraker - they should be available by the
-# time HelixScreen starts.
-platform_wait_for_services() {
-    return 0
 }
 
 platform_pre_start() {

@@ -383,3 +383,26 @@ teardown() {
     run env HELIX_SESSION_ID=sess-y "$CLAIM" held-by-other build:mainrepo
     [ "$status" -eq 0 ]
 }
+
+@test "a claim is HELD when checked from a directory outside any repository" {
+    # The script sits in the repo; the caller does not. $PWD must never name the registry.
+    mkdir -p "$MAIN/scripts"
+    cp "$CLAIM" "$MAIN/scripts/helix-claim"
+    "$MAIN/scripts/helix-claim" take device:cc1 "held" --pid "$OWNER" >/dev/null
+    OUTSIDE="$BATS_TEST_TMPDIR/not-a-repo"
+    mkdir -p "$OUTSIDE"
+    cd "$OUTSIDE"
+    run "$MAIN/scripts/helix-claim" check device:cc1
+    [ "$status" -eq 1 ]
+    contains "held" "$output"
+    [ ! -e "$OUTSIDE/.helix-claims" ]
+}
+
+@test "outside any repository, a script outside any repository dies instead of inventing a registry" {
+    mkdir -p "$BATS_TEST_TMPDIR/loose" "$BATS_TEST_TMPDIR/not-a-repo"
+    cp "$CLAIM" "$BATS_TEST_TMPDIR/loose/helix-claim"
+    cd "$BATS_TEST_TMPDIR/not-a-repo"
+    run "$BATS_TEST_TMPDIR/loose/helix-claim" check device:cc1
+    [ "$status" -eq 2 ]
+    [ ! -e "$BATS_TEST_TMPDIR/not-a-repo/.helix-claims" ]
+}

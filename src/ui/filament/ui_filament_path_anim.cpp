@@ -55,7 +55,7 @@ bool animations_enabled() {
     return DisplaySettingsManager::instance().get_animations_enabled();
 }
 
-// --- exec callbacks (distinct function pointers — lv_anim_delete keys on them) ---
+// exec callbacks (distinct function pointers — lv_anim_delete keys on them)
 
 void segment_anim_cb(void* var, int32_t value) {
     lv_obj_t* obj = static_cast<lv_obj_t*>(var);
@@ -222,6 +222,19 @@ void stop_error_pulse(lv_obj_t* obj, FilamentPathData* data) {
     lv_anim_delete(obj, error_pulse_anim_cb);
     data->anim.error_pulse_active = false;
     data->anim.error_pulse_opa = LV_OPA_COVER;
+}
+
+void sync_pulse(lv_obj_t* obj, FilamentPathData* data) {
+    // One throb drives both: the error segment's color and a homing move's target band.
+#if HELIX_HAS_PATH_SENSORS
+    const bool want = data->error_segment > 0 || data->sensor_marks.homing != PathSegment::NONE;
+#else
+    const bool want = data->error_segment > 0;
+#endif
+    if (want)
+        start_error_pulse(obj, data);
+    else if (data->anim.error_pulse_active)
+        stop_error_pulse(obj, data);
 }
 
 // Heat glow pulse

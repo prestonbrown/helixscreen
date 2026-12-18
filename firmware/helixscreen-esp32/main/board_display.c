@@ -22,10 +22,25 @@ static bool s_backlight_ok;
 #define BACKLIGHT_RAMP_PERIOD_US (20 * 1000)
 #define BACKLIGHT_RAMP_MIN_RISE (BACKLIGHT_DUTY_MAX / 4)
 
-// Both the UI thread and the esp_timer task write the duty, each under this lock.
+// The UI thread, the presenter and the esp_timer task write the duty, each under this lock.
 static SemaphoreHandle_t s_backlight_lock;
 static esp_timer_handle_t s_ramp_timer;
 static backlight_ramp s_ramp;
+// The panel stays dark until the first frame reaches it (board_display_reveal): lit any
+// earlier it shows whatever the panel holds before that frame, and the backlight's surge
+// lands in the middle of bring-up. Until then a set only records the level the reveal
+// lights at.
+static bool s_revealed;
+static uint8_t s_level = 100;
+// No level ever goes past this (board_display_set_ceiling).
+static uint8_t s_ceiling = 100;
+// What the panel lights at goes no higher than this until the hold is released
+// (board_display_hold); s_level keeps the level asked for.
+static uint8_t s_hold = 100;
+
+static uint8_t held(uint8_t percent) {
+    return percent < s_hold ? percent : s_hold;
+}
 
 static void write_duty(uint32_t duty) {
     ledc_set_duty(LEDC_LOW_SPEED_MODE, LEDC_CHANNEL_0, duty);
@@ -163,17 +178,12 @@ esp_lcd_panel_handle_t board_display_init(void) {
         return panel;
     }
     s_backlight_ok = true;
-    board_display_backlight(100);
     return panel;
 }
 
-void board_display_backlight(uint8_t percent) {
-    if (!s_backlight_ok)
-        return;
-    if (percent > 100)
-        percent = 100;
+// Under s_backlight_lock.
+static void apply_level_locked(uint8_t percent) {
     uint32_t duty = ((uint32_t)percent * BACKLIGHT_DUTY_MAX) / 100;
-    xSemaphoreTake(s_backlight_lock, portMAX_DELAY);
     // Stopping a timer that is not running fails harmlessly; a tick already
     // dispatched finds the ramp ended or replaced once it takes the lock.
     esp_timer_stop(s_ramp_timer);
@@ -181,7 +191,59 @@ void board_display_backlight(uint8_t percent) {
     if (s_ramp.ramping) {
         esp_timer_start_periodic(s_ramp_timer, BACKLIGHT_RAMP_PERIOD_US);
     }
+}
+
+void board_display_set_ceiling(uint8_t percent) {
+    s_ceiling = percent > 100 ? 100 : percent;
+    if (s_level > s_ceiling)
+        s_level = s_ceiling;
+}
+
+void board_display_backlight(uint8_t percent) {
+    if (!s_backlight_ok)
+        return;
+    if (percent > s_ceiling)
+        percent = s_ceiling;
+    xSemaphoreTake(s_backlight_lock, portMAX_DELAY);
+    s_level = percent;
+    if (s_revealed) {
+        apply_level_locked(held(percent));
+    }
     xSemaphoreGive(s_backlight_lock);
+}
+
+void board_display_reveal(void) {
+    if (!s_backlight_ok)
+        return;
+    xSemaphoreTake(s_backlight_lock, portMAX_DELAY);
+    if (!s_revealed) {
+        s_revealed = true;
+        apply_level_locked(held(s_level));
+    }
+    xSemaphoreGive(s_backlight_lock);
+}
+
+static void set_hold(uint8_t percent) {
+    if (percent > 100)
+        percent = 100;
+    if (!s_backlight_ok) {
+        s_hold = percent;
+        return;
+    }
+    xSemaphoreTake(s_backlight_lock, portMAX_DELAY);
+    s_hold = percent;
+    if (s_revealed) {
+        apply_level_locked(held(s_level));
+    }
+    xSemaphoreGive(s_backlight_lock);
+}
+
+void board_display_hold(uint8_t percent) {
+    set_hold(percent);
+}
+
+void board_display_release_hold(void) {
+    set_hold(100);
 }
 
 bool board_display_backlight_available(void) {

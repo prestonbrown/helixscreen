@@ -264,6 +264,15 @@ TEST_CASE_METHOD(XMLTestFixture, "moves_machine installs the toolhead guard by c
     REQUIRE(lv_obj_has_state(control, LV_STATE_DISABLED));
     state().print_state().set_spool_latch(false);
     REQUIRE_FALSE(lv_obj_has_state(control, LV_STATE_DISABLED));
+
+    // So does a firmware routine that moves the machine by itself; one a
+    // screen steps through holds nothing.
+    state().print_state().set_firmware_activity("Calibrating input shaper", true);
+    REQUIRE(lv_obj_has_state(control, LV_STATE_DISABLED));
+    state().print_state().set_firmware_activity("Adjusting bed screws", false);
+    REQUIRE_FALSE(lv_obj_has_state(control, LV_STATE_DISABLED));
+    state().print_state().set_firmware_activity(nullptr, false);
+    REQUIRE_FALSE(lv_obj_has_state(control, LV_STATE_DISABLED));
 }
 
 // The census
@@ -354,6 +363,7 @@ constexpr GuardedFile kGuardedFiles[] = {
     {"ui_xml/cfs_chute_calibration_overlay.xml", 2},
     {"ui_xml/snapmaker_nozzle_offset_overlay.xml", 3},
     {"ui_xml/stepper_resonance_cal_modal.xml", 1},
+    {"ui_xml/motor_compensation_modal.xml", 2},
     {"ui_xml/components/ams_sidebar.xml", 3},
     {"ui_xml/components/chamber_dryer_row.xml", 1},
     {"ui_xml/components/filament_operations_group.xml", 2},
@@ -417,11 +427,15 @@ constexpr const char* kNoMachineControlFiles[] = {
     "ui_xml/about_settings_overlay.xml",
     "ui_xml/advanced_panel.xml",
     "ui_xml/ams_clear_lane_modal.xml",
+    // A service counter's Reset zeroes a count the firmware keeps; nothing moves.
+    "ui_xml/ams_counter_row.xml",
     "ui_xml/components/ams_edit_multi_color.xml",
     "ui_xml/ams_context_menu.xml",
     "ui_xml/ams_current_tool.xml",
     "ui_xml/ams_edit_overlay.xml",
     "ui_xml/ams_environment_overlay.xml",
+    // The (i) that shows the readout's help; each sensor's switch is a sensor_row toggle.
+    "ui_xml/ams_path_sensors_overlay.xml",
     // What a dryer's spool places hold: a label the user keeps, nothing sent to the printer.
     "ui_xml/components/dryer_spool_row.xml",
     "ui_xml/dryer_spool_place_menu.xml",
@@ -431,6 +445,9 @@ constexpr const char* kNoMachineControlFiles[] = {
     "ui_xml/ams_recover_state_modal.xml",
     "ui_xml/ams_selector_menu.xml",
     "ui_xml/ams_slot_view.xml",
+    // The tool map routes later tool changes; it moves nothing itself.
+    "ui_xml/ams_tool_map_overlay.xml",
+    "ui_xml/components/ams_tool_map_cell.xml",
     "ui_xml/ams_unit_card.xml",
     "ui_xml/ams_unit_tile.xml",
     "ui_xml/barcode_scanner_settings.xml",
@@ -529,6 +546,7 @@ constexpr const char* kNoMachineControlFiles[] = {
     "ui_xml/components/heater_row.xml",
     "ui_xml/components/heater_rows.xml",
     "ui_xml/components/home_action_tile.xml",
+    "ui_xml/components/home_layout_card.xml",
     "ui_xml/components/home_next_page_slot.xml",
     "ui_xml/components/home_page_container.xml",
     "ui_xml/components/icon_picker_cell.xml",
@@ -664,6 +682,7 @@ constexpr const char* kNoMachineControlFiles[] = {
     "ui_xml/history_detail_overlay.xml",
     "ui_xml/history_list_panel.xml",
     "ui_xml/history_list_row.xml",
+    "ui_xml/home_layout_picker_modal.xml",
     "ui_xml/home_panel.xml",
     // A shell on the host: nothing here commands the printer through Klipper.
     "ui_xml/host_terminal_panel.xml",

@@ -43,7 +43,7 @@ class PrinterImageManager {
     /// Panels observe the subject from their constructors, so it must exist before them.
     void init_subjects();
 
-    // --- Active image resolution ---
+    // Active image resolution
 
     /// Get the active image ID from config ("shipped:name", "custom:name", or "" for auto)
     std::string get_active_image_id() const;
@@ -77,7 +77,7 @@ class PrinterImageManager {
      *  two digits become dots (e.g., "voron-0-2" → "voron 0.2"). */
     static std::string format_display_name(const std::string& stem);
 
-    // --- Browsing ---
+    // Browsing
 
     struct ImageInfo {
         std::string id;           // "shipped:voron-v2" or "custom:my-printer"
@@ -99,7 +99,7 @@ class PrinterImageManager {
     /// Scan directory for importable PNG/JPEG files
     std::vector<std::string> scan_for_images(const std::string& dir) const;
 
-    // --- Import + conversion ---
+    // Import + conversion
 
     struct ImportResult {
         bool success = false;
@@ -115,7 +115,7 @@ class PrinterImageManager {
     void import_image_async(const std::string& source_path,
                             std::function<void(ImportResult)> callback);
 
-    // --- Cleanup ---
+    // Cleanup
 
     /// Removes both tiers and the image's user tags. Main thread only.
     bool delete_custom_image(const std::string& name);

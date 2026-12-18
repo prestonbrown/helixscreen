@@ -79,6 +79,15 @@ TEST_CASE("Lane classification is exhaustively pinned", "[ams][lane_state]") {
     }
 }
 
+TEST_CASE("A row's empty and ghost flags read back as its lane state", "[ams][lane_state]") {
+    using helix::ui::lane_state_of;
+    CHECK(lane_state_of(false, false) == LaneState::Present);
+    CHECK(lane_state_of(true, false) == LaneState::Empty);
+    // A ghost is an empty bay showing the spool it remembers.
+    CHECK(lane_state_of(true, true) == LaneState::Ghosted);
+    CHECK(lane_state_of(false, true) == LaneState::Ghosted);
+}
+
 TEST_CASE("UNKNOWN is classified exactly as EMPTY", "[ams][lane_state]") {
     // UNKNOWN is the skeleton value every backend writes before firmware data
     // lands (ams_backend_qidi.cpp:72 and friends). Treating it as Present would

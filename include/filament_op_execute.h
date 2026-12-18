@@ -33,14 +33,13 @@ namespace helix {
 class AmsBackend;
 struct AmsError;
 class IMoonrakerAPI;
+class INextSpoolAssign;
 class PrinterState;
 } // namespace helix
 
 namespace helix::ui {
 
-// ============================================================================
 // Live-state half of the decision
-// ============================================================================
 //
 // filament_op_dispatch.h states the tier rules over plain values, so they stay
 // testable with no printer and no display. Getting from a live AmsBackend and
@@ -154,9 +153,7 @@ struct OpNozzle {
  */
 [[nodiscard]] bool load_is_by_hand(AmsBackend* backend, int slot, PrinterState& state);
 
-// ============================================================================
 // Preheat
-// ============================================================================
 
 /**
  * @brief Why heating the hotend ourselves before a filament op would be redundant.
@@ -192,9 +189,7 @@ enum class PreheatSkip {
 /// Short name for @p reason, for log lines. Never null.
 [[nodiscard]] const char* preheat_skip_name(PreheatSkip reason);
 
-// ============================================================================
 // Homing
-// ============================================================================
 
 /**
  * @brief The homing decision, from facts already gathered.
@@ -234,9 +229,7 @@ enum class PreheatSkip {
 [[nodiscard]] bool needs_prerequisite_home(const FilamentOpPlan& plan, StandardMacroSlot slot,
                                            AmsBackend* backend, bool toolhead_homed);
 
-// ============================================================================
 // The surface half of a dispatch
-// ============================================================================
 
 /**
  * @brief What one surface does around a filament op, so every surface can share
@@ -391,5 +384,16 @@ void execute_filament_purge(const char* log_tag);
 void run_after_purge_preamble(helix::IMoonrakerAPI* api, const char* log_tag,
                               std::function<void()> purge,
                               std::function<void(const MoonrakerError&)> on_error);
+
+#if HELIX_HAS_AMS_DEVICE_EXTRAS
+/// The connected filament system's next-spool assignment, or nullptr when it
+/// has none.
+[[nodiscard]] INextSpoolAssign* next_spool_assign();
+
+/// Assigns Spoolman spool @p spool_id to whichever lane the filament system
+/// loads next (0 cancels a pending one), through its INextSpoolAssign. Says
+/// what happened in a toast; false when nothing was sent.
+bool assign_next_load(int spool_id);
+#endif
 
 } // namespace helix::ui

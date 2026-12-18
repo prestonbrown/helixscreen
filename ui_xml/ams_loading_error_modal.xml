@@ -22,6 +22,8 @@
       <!-- Hint text -->
       <text_small name="error_hint"
                   width="100%" bind_text="$hint_subject" style_text_color="#text_muted" long_mode="wrap"/>
+      <!-- While the MMU holds the pause: when the paused heater turns off. -->
+      <pause_countdown_line name="pause_countdown"/>
     </dialog_frame-body>
     <dialog_frame-footer>
       <!-- AFC filament position diagram — self-hides unless AmsPanel recognised the fault

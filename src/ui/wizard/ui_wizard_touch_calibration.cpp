@@ -24,9 +24,7 @@
 using namespace helix;
 using helix::ui::create_ripple;
 
-// ============================================================================
 // Constants
-// ============================================================================
 
 // Crosshair widget size in pixels (defined in XML as 50x50)
 constexpr int kCrosshairSize = 50;
@@ -37,9 +35,7 @@ extern helix::Subject connection_test_passed;
 extern helix::Subject wizard_show_skip;
 extern helix::Subject wizard_subtitle;
 
-// ============================================================================
 // Global Instance
-// ============================================================================
 
 // Center the wizard header's bound subtitle labels (wizard_subtitle: the one-line
 // label and the two-line one portrait shows), or hand their alignment back to the header.
@@ -75,9 +71,7 @@ WizardTouchCalibrationStep* get_wizard_touch_calibration_step() {
     return &helix::lazy_global<WizardTouchCalibrationStep>("WizardTouchCalibrationStep");
 }
 
-// ============================================================================
 // Constructor / Destructor
-// ============================================================================
 
 WizardTouchCalibrationStep::WizardTouchCalibrationStep() {
     controller_.attach(*this);
@@ -128,9 +122,7 @@ WizardTouchCalibrationStep::~WizardTouchCalibrationStep() {
     screen_root_ = nullptr;
 }
 
-// ============================================================================
 // Subject Initialization
-// ============================================================================
 
 void WizardTouchCalibrationStep::init_subjects() {
     if (subjects_initialized_) {
@@ -149,9 +141,7 @@ void WizardTouchCalibrationStep::init_subjects() {
     spdlog::debug("[{}] Subjects initialized", get_name());
 }
 
-// ============================================================================
 // Callback Registration
-// ============================================================================
 
 void WizardTouchCalibrationStep::register_callbacks() {
     spdlog::debug("[{}] Registering callbacks", get_name());
@@ -168,9 +158,7 @@ void WizardTouchCalibrationStep::register_callbacks() {
     });
 }
 
-// ============================================================================
 // Screen Creation
-// ============================================================================
 
 lv_obj_t* WizardTouchCalibrationStep::create(lv_obj_t* parent) {
     spdlog::debug("[{}] Creating touch calibration screen", get_name());
@@ -252,9 +240,7 @@ lv_obj_t* WizardTouchCalibrationStep::create(lv_obj_t* parent) {
     return screen_root_;
 }
 
-// ============================================================================
 // Cleanup
-// ============================================================================
 
 void WizardTouchCalibrationStep::cleanup() {
     spdlog::debug("[{}] Cleaning up resources", get_name());
@@ -296,9 +282,7 @@ void WizardTouchCalibrationStep::cleanup() {
     controller_.clear_pending();
 }
 
-// ============================================================================
 // Commit Calibration (called when user clicks 'Next')
-// ============================================================================
 
 bool WizardTouchCalibrationStep::commit_calibration() {
     if (!controller_.has_pending()) {
@@ -351,9 +335,7 @@ bool WizardTouchCalibrationStep::should_skip() const {
     return false;
 }
 
-// ============================================================================
 // Instance Event Handlers
-// ============================================================================
 
 void WizardTouchCalibrationStep::handle_retry_clicked() {
     spdlog::info("[{}] Retry calibration clicked", get_name());
@@ -465,9 +447,7 @@ void WizardTouchCalibrationStep::create_ripple_at(int32_t x, int32_t y) {
     create_ripple(test_touch_area_, x, y);
 }
 
-// ============================================================================
 // Calibration Complete Callback
-// ============================================================================
 
 void WizardTouchCalibrationStep::on_calibration_complete(const helix::TouchCalibration* cal) {
     // Guard against callback during cleanup (screen_root_ is nulled first in cleanup())
@@ -528,9 +508,7 @@ void WizardTouchCalibrationStep::on_calibration_complete(const helix::TouchCalib
     update_button_visibility();
 }
 
-// ============================================================================
 // UI Update Helpers
-// ============================================================================
 
 void WizardTouchCalibrationStep::update_instruction_text() {
     if (!controller_.panel()) {

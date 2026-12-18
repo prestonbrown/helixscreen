@@ -9,6 +9,7 @@
 #include "bed_plate_context.h"
 #include "display_numbering.h"
 #include "macro_executor.h"
+#include "printer_capabilities_state.h"
 #include "printer_discovery.h"
 #include "printer_state.h"
 #include "stepper_resonance_calibration.h"
@@ -63,11 +64,44 @@ void confirm_stepper_resonance_cal() {
                                      []() { start_stepper_resonance_cal(0); });
 }
 
+/// The firmware keeps a saved switch and a calibration backs it: the row
+/// offers the switch before a new calibration.
+bool offers_saved_switch() {
+    PrinterState& ps = get_printer_state();
+    return !cal::saved_switch_gcode(ps.get_discovery(), true).empty() &&
+           ps.capabilities_state().motor_compensation_calibrated();
+}
+
 void on_row_clicked(lv_event_t*) {
     if (!cal::resolve(get_printer_state().get_discovery()).present()) {
         return;
     }
+    if (offers_saved_switch()) {
+        if (!MotorCompensationModal::show_owned()) {
+            NOTIFY_ERROR(lv_tr("Failed to show dialog"));
+        }
+        return;
+    }
     confirm_stepper_resonance_cal();
+}
+
+void on_compensation_toggled(lv_event_t* e) {
+    auto* sw = static_cast<lv_obj_t*>(lv_event_get_current_target(e));
+    const bool on = lv_obj_has_state(sw, LV_STATE_CHECKED);
+    MachineGcode cmd;
+    cmd.gcode = cal::saved_switch_gcode(get_printer_state().get_discovery(), on);
+    if (cmd.gcode.empty()) {
+        return;
+    }
+    cmd.log_name = cmd.gcode;
+    cmd.display_name = on ? lv_tr("Compensation on") : lv_tr("Compensation off");
+    // The switch shows the printer's report again once the send is over, so a
+    // refused send does not leave it showing a setting the printer lacks.
+    cmd.on_finished = []() {
+        lv_subject_notify(
+            get_printer_state().capabilities_state().subject(Capability::MotorCompensationOn));
+    };
+    execute_machine_gcode(get_moonraker_api(), cmd, "[MotorCompensation]");
 }
 
 } // namespace
@@ -125,6 +159,26 @@ void StepperResonanceCalModal::on_ok() {
     start_stepper_resonance_cal(tool);
 }
 
+bool MotorCompensationModal::show_owned() {
+    auto modal = std::make_unique<MotorCompensationModal>();
+    if (!modal->show(lv_screen_active(), nullptr)) {
+        return false;
+    }
+    lv_obj_t* backdrop = modal->backdrop();
+    ModalStack::instance().assume_ownership(backdrop, std::move(modal));
+    return true;
+}
+
+void MotorCompensationModal::on_show() {
+    wire_ok_button("btn_primary");
+    wire_cancel_button("btn_secondary");
+}
+
+void MotorCompensationModal::on_ok() {
+    hide();
+    confirm_stepper_resonance_cal();
+}
+
 void start_stepper_resonance_cal(int tool) {
     const PrinterDiscovery& hw = get_printer_state().get_discovery();
     const cal::Procedure procedure = cal::resolve(hw);
@@ -144,7 +198,8 @@ void start_stepper_resonance_cal(int tool) {
 }
 
 void init_stepper_resonance_cal_row_handler() {
-    register_xml_callbacks({{"on_stepper_resonance_cal_clicked", on_row_clicked}});
+    register_xml_callbacks({{"on_stepper_resonance_cal_clicked", on_row_clicked},
+                            {"on_motor_compensation_toggled", on_compensation_toggled}});
 }
 
 } // namespace helix::ui

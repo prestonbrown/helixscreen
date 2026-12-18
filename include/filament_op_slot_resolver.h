@@ -394,9 +394,7 @@ compute_machine_op_gating(bool print_blocks_op, bool reset_moves_filament, bool 
     return s;
 }
 
-// ---------------------------------------------------------------------------
 // Load preheat
-// ---------------------------------------------------------------------------
 
 /// A resolved preheat target. @c material_name is empty when no source named the
 /// material, which is the caller's cue to say "Heating to N°C" without a "for X".

@@ -71,8 +71,11 @@ RUN fetch "https://toolchains.bootlin.com/downloads/releases/toolchains/mips32el
 # ==============================================================================
 # OpenSSL 1.1.1w - Static Cross-Compiled Libraries
 # ==============================================================================
-# Build OpenSSL for MIPS with static linking. The libraries install into the
-# toolchain sysroot so cross-compilation finds them automatically.
+# Bootlin's musl toolchain ships no OpenSSL. HTTPS/WSS (updates, a remote
+# Moonraker) needs it, so it is built static for MIPS32 and installed into the
+# toolchain's sysroot, where cross builds find it without extra flags.
+#
+# PATH is set inline because the ENV PATH comes later in this Dockerfile.
 WORKDIR /tmp
 RUN export PATH="/opt/mips-toolchain/bin:$PATH" && \
     fetch https://www.openssl.org/source/openssl-1.1.1w.tar.gz && \

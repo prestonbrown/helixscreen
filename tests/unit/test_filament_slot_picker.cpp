@@ -13,6 +13,8 @@
 
 #include "../lvgl_ui_test_fixture.h"
 #include "core/update_queue.h"
+#include "theme_manager.h"
+#include "ui/ams_drawing_utils.h"
 
 #include <optional>
 #include <string>
@@ -116,11 +118,23 @@ TEST_CASE_METHOD(SlotPickerFixture,
     CHECK(text_of(ghost, "slot_material") == "ASA");
     CHECK_FALSE(hidden(lv_obj_find_by_name(ghost, "swatch")));
     CHECK(hidden(lv_obj_find_by_name(ghost, "empty_ring")));
-    const lv_opa_t full = lv_obj_get_style_opa(find("filament_picker_row_0"), LV_PART_MAIN);
-    const lv_opa_t dim_empty = lv_obj_get_style_opa(empty, LV_PART_MAIN);
-    const lv_opa_t dim_ghost = lv_obj_get_style_opa(ghost, LV_PART_MAIN);
-    CHECK(dim_empty < dim_ghost);
-    CHECK(dim_ghost < full);
+    // The ghost dims to the strength the slot view ghosts a spool to; the row itself does not.
+    lv_obj_t* present = find("filament_picker_row_0");
+    CHECK(lv_obj_get_style_opa(lv_obj_find_by_name(ghost, "swatch"), LV_PART_MAIN) ==
+          ams_draw::kGhostOpa);
+    CHECK(lv_obj_get_style_text_opa(lv_obj_find_by_name(ghost, "slot_material"), LV_PART_MAIN) ==
+          ams_draw::kGhostOpa);
+    CHECK(lv_obj_get_style_opa(lv_obj_find_by_name(present, "swatch"), LV_PART_MAIN) ==
+          LV_OPA_COVER);
+    CHECK(lv_obj_get_style_text_opa(lv_obj_find_by_name(present, "slot_material"), LV_PART_MAIN) ==
+          LV_OPA_COVER);
+    CHECK(lv_obj_get_style_opa(ghost, LV_PART_MAIN) == LV_OPA_COVER);
+    CHECK(lv_obj_get_style_opa(empty, LV_PART_MAIN) == LV_OPA_COVER);
+    // An empty bay is a plain unfilled outline, as in the slot view: not a warning.
+    lv_obj_t* ring = lv_obj_find_by_name(empty, "empty_ring");
+    CHECK(lv_obj_get_style_bg_opa(ring, LV_PART_MAIN) == LV_OPA_TRANSP);
+    CHECK_FALSE(lv_color_eq(lv_obj_get_style_border_color(ring, LV_PART_MAIN),
+                            theme_manager_get_color("warning")));
 }
 
 TEST_CASE_METHOD(SlotPickerFixture, "The slot picker lists rows in the order given, with reasons",

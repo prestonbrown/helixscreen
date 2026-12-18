@@ -48,141 +48,10 @@ std::vector<sensors::SensorEntry> rows_source(const SensorManager& manager) {
     return all;
 }
 
-/// The subjects of one row, in sensor_row's sensor_<slug>_row_<field>_<i> naming.
-enum RowField : uint8_t {
-    kName,
-    kDetail,
-    kHasDetail,
-    kState,
-    kHasState,
-    kAlert,
-    kRole,
-    kHasRole,
-    kRoleSet,
-    kHeldRole,
-    kHasHeldRole,
-    kToggleKind,
-    kToggle,
-    kHasNext,
-    kRowFieldCount
-};
-
-constexpr size_t kNameLen = 96;
-constexpr size_t kStateLen = 48;
-
-struct RowFieldSpec {
-    const char* name;
-    int8_t initial;      ///< int fields only
-    uint8_t buf_len;     ///< string fields: buffer size; 0 for an int field
-    uint16_t buf_offset; ///< string fields: offset into Row::bufs
-};
-
-constexpr RowFieldSpec kRowFields[kRowFieldCount] = {
-    {"name", 0, kNameLen, 0},   {"detail", 0, kNameLen, kNameLen},
-    {"has_detail", 0, 0, 0},    {"state", 0, kStateLen, 2 * kNameLen},
-    {"has_state", 0, 0, 0},     {"alert", 0, 0, 0},
-    {"role", -1, 0, 0},         {"has_role", 0, 0, 0},
-    {"role_set", 0, 0, 0},      {"held_role", 0, kStateLen, 2 * kNameLen + kStateLen},
-    {"has_held_role", 0, 0, 0}, {"toggle_kind", 0, 0, 0},
-    {"toggle", 0, 0, 0},        {"has_next", 0, 0, 0},
-};
-
-/// The order fill() writes a row's subjects in.
-constexpr uint8_t kRowFillOrder[kRowFieldCount] = {
-    kName,    kDetail, kHasDetail, kState,       kHasState,   kAlert,  kHasRole,
-    kRoleSet, kRole,   kHeldRole,  kHasHeldRole, kToggleKind, kToggle, kHasNext};
-
-} // namespace
-
-struct SensorRowSection::Row {
-    std::string ids[kRowFieldCount];
-    helix::Subject subjects[kRowFieldCount]{};
-    char bufs[2 * kNameLen + 2 * kStateLen]{};
-};
-
-namespace {
-
-std::vector<SensorRowSection*>& live_sections() {
-    static std::vector<SensorRowSection*> sections;
-    return sections;
-}
-
-void set_if_changed(helix::Subject& subject, int value) {
-    if (lv_subject_get_int(&subject) != value) {
-        lv_subject_set_int(&subject, value);
-    }
-}
-
-void set_if_changed(helix::Subject& subject, const char* value) {
-    if (std::strcmp(lv_subject_get_string(&subject), value) != 0) {
-        lv_subject_set_string(&subject, value);
-    }
-}
-
-/// The section and row a sensor_row event belongs to: user_data is "<slug>:<row>".
-SensorRowSection* section_for_event(lv_event_t* e, size_t& row) {
-    const char* arg = static_cast<const char*>(lv_event_get_user_data(e));
-    if (!arg) {
-        return nullptr;
-    }
-    const std::string key(arg);
-    const auto colon = key.rfind(':');
-    if (colon == std::string::npos) {
-        return nullptr;
-    }
-    row = static_cast<size_t>(std::atoi(key.c_str() + colon + 1));
-    return SensorRowSection::find(key.substr(0, colon));
-}
-
 } // namespace
 
 SensorRowSection::SensorRowSection(SensorManager& manager, SubjectManager& subjects)
-    : manager_(&manager), subjects_(subjects), slug_(manager.settings_section()),
-      count_id_("sensor_" + slug_ + "_row_count") {
-    UI_MANAGED_SUBJECT_INT(count_, 0, count_id_.c_str(), subjects_);
-    live_sections().push_back(this);
-}
-
-SensorRowSection::~SensorRowSection() {
-    auto& sections = live_sections();
-    sections.erase(std::remove(sections.begin(), sections.end(), this), sections.end());
-}
-
-SensorRowSection* SensorRowSection::find(const std::string& slug) {
-    for (auto* section : live_sections()) {
-        if (section->slug_ == slug) {
-            return section;
-        }
-    }
-    return nullptr;
-}
-
-void SensorRowSection::grow(size_t rows) {
-    while (rows_.size() < rows) {
-        auto row = std::make_unique<Row>();
-        const std::string prefix = "sensor_" + slug_ + "_row_";
-        const std::string suffix = "_" + std::to_string(rows_.size());
-        for (size_t f = 0; f < kRowFieldCount; ++f) {
-            const RowFieldSpec& spec = kRowFields[f];
-            std::string& id = row->ids[f];
-            id.reserve(prefix.size() + std::strlen(spec.name) + suffix.size());
-            id.append(prefix).append(spec.name).append(suffix);
-            helix::Subject& subject = row->subjects[f];
-            // UI_MANAGED_SUBJECT_INT/STRING, written once for every field.
-            const bool is_string = spec.buf_len != 0;
-            if (is_string) {
-                subject.init_string(row->bufs + spec.buf_offset, nullptr, spec.buf_len, "");
-            } else {
-                subject.init_int(spec.initial);
-            }
-            helix::xml::register_subject_in_current_scope(id.c_str(), &subject);
-            subjects_.register_subject(&subject, id.c_str());
-            HELIX_SUBJECT_DEBUG_REGISTER(&subject, id.c_str(),
-                                         is_string ? LV_SUBJECT_TYPE_STRING : LV_SUBJECT_TYPE_INT);
-        }
-        rows_.push_back(std::move(row));
-    }
-}
+    : SensorRows(manager.settings_section(), subjects), manager_(&manager) {}
 
 void SensorRowSection::fill(const SensorManager& manager) {
     filled_entries_ = rows_source(manager);
@@ -194,43 +63,12 @@ void SensorRowSection::fill(const SensorManager& manager) {
             listed.push_back(i);
         }
     }
-    slots_.clear();
-
-    // Grow before the count moves: the <repeat> rebuild it triggers binds by name.
-    grow(listed.size());
-    for (size_t k = 0; k < listed.size(); ++k) {
-        const SensorRowView view = manager.row(listed[k]);
-        Row& row = *rows_[k];
-        slots_.push_back({view.klipper_name, view.toggle});
-        // A role that is not offered selects unset_role_dropdown's trailing "-",
-        // one past the offered roles, and a held one also shows as text.
-        const bool role_set = view.selected_role >= 0;
-        const bool held = !role_set && !view.held_role_label.empty();
-        int ints[kRowFieldCount] = {};
-        ints[kHasDetail] = view.detail.empty() ? 0 : 1;
-        ints[kHasState] = view.state.empty() ? 0 : 1;
-        ints[kAlert] = view.alert ? 1 : 0;
-        ints[kHasRole] = view.role_count == 0 ? 0 : 1;
-        ints[kRoleSet] = role_set ? 1 : 0;
-        ints[kRole] = role_set ? view.selected_role : static_cast<int>(view.role_count);
-        ints[kHasHeldRole] = held ? 1 : 0;
-        ints[kToggleKind] = static_cast<int>(view.toggle);
-        ints[kToggle] = view.toggle_value ? 1 : 0;
-        ints[kHasNext] = k + 1 < listed.size() ? 1 : 0;
-        const char* strings[kRowFieldCount] = {};
-        strings[kName] = view.name.c_str();
-        strings[kDetail] = view.detail.c_str();
-        strings[kState] = view.state.c_str();
-        strings[kHeldRole] = held ? view.held_role_label.c_str() : "";
-        for (const uint8_t f : kRowFillOrder) {
-            if (kRowFields[f].buf_len != 0) {
-                set_if_changed(row.subjects[f], strings[f]);
-            } else {
-                set_if_changed(row.subjects[f], ints[f]);
-            }
-        }
+    std::vector<SensorRowView> views;
+    views.reserve(listed.size());
+    for (const size_t i : listed) {
+        views.push_back(manager.row(i));
     }
-    set_if_changed(count_, static_cast<int>(listed.size()));
+    SensorRows::fill(views);
 }
 
 bool SensorRowSection::rows_may_have_changed() const {
@@ -302,17 +140,15 @@ void apply_door_check(bool on) {
 }
 
 void SensorRowSection::pick_role(size_t row, int option) {
-    if (row >= slots_.size()) {
-        return;
+    if (const Slot* s = slot(row)) {
+        apply_sensor_role(*manager_, s->klipper_name, option);
     }
-    apply_sensor_role(*manager_, slots_[row].klipper_name, option);
 }
 
 void SensorRowSection::set_toggle(size_t row, bool on) {
-    if (row >= slots_.size()) {
-        return;
+    if (const Slot* s = slot(row)) {
+        apply_sensor_toggle(*manager_, s->klipper_name, s->toggle, on);
     }
-    apply_sensor_toggle(*manager_, slots_[row].klipper_name, slots_[row].toggle, on);
 }
 
 void SensorRowSection::watch(std::function<void()> after_fill) {
@@ -347,21 +183,8 @@ SensorSettingsOverlay::~SensorSettingsOverlay() {
 }
 
 void SensorSettingsOverlay::register_callbacks() {
+    SensorRows::register_row_callbacks();
     register_xml_callbacks({
-        {"on_sensor_row_role_changed",
-         [](lv_event_t* e) {
-             size_t row = 0;
-             if (auto* section = section_for_event(e, row)) {
-                 section->pick_role(row, event_selected(e));
-             }
-         }},
-        {"on_sensor_row_toggle_changed",
-         [](lv_event_t* e) {
-             size_t row = 0;
-             if (auto* section = section_for_event(e, row)) {
-                 section->set_toggle(row, event_checked(e));
-             }
-         }},
         {"on_input_door_check_changed", [](lv_event_t* e) { apply_door_check(event_checked(e)); }},
         {"on_switch_master_toggle_changed",
          [](lv_event_t* e) {
@@ -452,7 +275,9 @@ void SensorSettingsOverlay::update_total() {
     for (const auto& section : sections_) {
         total += section->row_count();
     }
-    set_if_changed(total_count_, static_cast<int>(total));
+    if (lv_subject_get_int(&total_count_) != static_cast<int>(total)) {
+        lv_subject_set_int(&total_count_, static_cast<int>(total));
+    }
 }
 
 // CHAMBER ASSIGNMENT
@@ -469,7 +294,7 @@ void SensorSettingsOverlay::populate_chamber_assignment() {
     auto& settings = helix::SettingsManager::instance();
     auto& discovery = get_printer_state().get_discovery();
 
-    // --- Chamber Heater Dropdown ---
+    // Chamber Heater Dropdown
     lv_obj_t* heater_dd = find_required(overlay_root_, "chamber_heater_dropdown", get_name());
     if (heater_dd) {
         std::vector<std::string> assignable;
@@ -491,7 +316,7 @@ void SensorSettingsOverlay::populate_chamber_assignment() {
         chamber_heater_names_ = std::move(built.names);
     }
 
-    // --- Chamber Sensor Dropdown ---
+    // Chamber Sensor Dropdown
     lv_obj_t* sensor_dd = find_required(overlay_root_, "chamber_sensor_dropdown", get_name());
     if (sensor_dd) {
         // A chamber heater measures its own chamber, so discovery leaves the

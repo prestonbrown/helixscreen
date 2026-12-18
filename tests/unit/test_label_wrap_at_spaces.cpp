@@ -3,9 +3,10 @@
 // TEST_MIRROR_OK: drives lib/lvgl as patched by patches/lvgl_label_wrap_at_spaces.patch and the
 // helix-xml label parser
 //
-// A label set to wrap at spaces (lv_label_set_wrap_at_spaces, XML wrap_at_spaces)
-// keeps "[save_variables]" whole instead of breaking it at its '_', and the height
-// the label measures for itself matches the lines it lays out.
+// Every wrapping label breaks only at spaces and hyphens (LV_TXT_BREAK_CHARS in lv_conf.h), so a
+// number such as "3.00" or an identifier such as "[save_variables]" stays whole. A label set to
+// wrap at spaces (lv_label_set_wrap_at_spaces, XML wrap_at_spaces) also keeps a hyphenated word
+// whole, and the height the label measures for itself matches the lines it lays out.
 
 #include "../lvgl_test_fixture.h"
 #include "../test_fixtures.h"
@@ -14,12 +15,6 @@
 #include "../catch_amalgamated.hpp"
 
 namespace {
-
-constexpr const char* kText = "Please add the [save_variables] section";
-// Byte offsets into kText.
-constexpr uint32_t kOpenBracket = 15; // '[' of "[save_variables]"
-constexpr uint32_t kVariables = 21;   // 'v' right after the '_'
-constexpr uint32_t kSection = 32;     // 's' of "section"
 
 int32_t text_width(const lv_font_t* font, const char* txt) {
     lv_point_t size = {0, 0};
@@ -33,41 +28,76 @@ lv_point_t letter_pos(lv_obj_t* label, uint32_t byte_id) {
     return p;
 }
 
-// A wrapping label exactly as wide as "Please add the [save_": the stock rule
-// breaks there, mid-word; wrapping at spaces moves the whole word down instead.
-lv_obj_t* make_label(lv_obj_t* parent) {
+// A wrapping label as wide as `fit`, a prefix of `text` that ends mid-word.
+lv_obj_t* make_label(lv_obj_t* parent, const char* text, const char* fit) {
     lv_obj_t* label = lv_label_create(parent);
     lv_obj_set_style_pad_all(label, 0, LV_PART_MAIN);
     lv_label_set_long_mode(label, LV_LABEL_LONG_MODE_WRAP);
     const lv_font_t* font = lv_obj_get_style_text_font(label, LV_PART_MAIN);
-    lv_obj_set_width(label, text_width(font, "Please add the [save_"));
+    lv_obj_set_width(label, text_width(font, fit));
     lv_obj_set_height(label, LV_SIZE_CONTENT);
-    lv_label_set_text(label, kText);
+    lv_label_set_text(label, text);
     lv_obj_update_layout(label);
     return label;
 }
 
 } // namespace
 
-TEST_CASE_METHOD(LVGLTestFixture, "A label wrapping at spaces keeps [save_variables] on one line",
+TEST_CASE_METHOD(LVGLTestFixture, "A wrapping label keeps a decimal number and an identifier whole",
                  "[label][wrap_at_spaces]") {
-    lv_obj_t* label = make_label(test_screen());
+    // Byte offsets: '3' of "3.00", the '0' after its '.', '[' and the 'v' after the '_'.
+    constexpr const char* kText = "after 3.00 mm [save_variables]";
+    constexpr uint32_t kThree = 6;
+    constexpr uint32_t kDecimals = 8;
+    constexpr uint32_t kOpenBracket = 14;
+    constexpr uint32_t kVariables = 20;
+    const lv_font_t* font =
+        lv_obj_get_style_text_font(lv_label_create(test_screen()), LV_PART_MAIN);
+    const int32_t line_h = lv_font_get_line_height(font);
+
+    SECTION("a number does not break at its decimal point") {
+        lv_obj_t* label = make_label(test_screen(), kText, "after 3.");
+        REQUIRE(text_width(font, "after 3.0") > lv_obj_get_content_width(label));
+
+        CHECK(letter_pos(label, kThree).x == 0);
+        CHECK(letter_pos(label, kThree).y == line_h);
+        CHECK(letter_pos(label, kDecimals).y == line_h);
+    }
+
+    SECTION("an identifier does not break at its underscore") {
+        lv_obj_t* label = make_label(test_screen(), kText, "after 3.00 mm [save_");
+        REQUIRE(text_width(font, "after 3.00 mm [save_v") > lv_obj_get_content_width(label));
+
+        CHECK(letter_pos(label, kOpenBracket).x == 0);
+        CHECK(letter_pos(label, kOpenBracket).y == line_h);
+        CHECK(letter_pos(label, kVariables).y == line_h);
+    }
+}
+
+TEST_CASE_METHOD(LVGLTestFixture, "A label wrapping at spaces keeps a hyphenated word on one line",
+                 "[label][wrap_at_spaces]") {
+    constexpr const char* kText = "Turn on auto-home first";
+    // Byte offsets: 'a' of "auto-home", 'h' right after the '-', 'f' of "first".
+    constexpr uint32_t kAuto = 8;
+    constexpr uint32_t kHome = 13;
+    constexpr uint32_t kFirst = 18;
+    lv_obj_t* label = make_label(test_screen(), kText, "Turn on auto-");
     const lv_font_t* font = lv_obj_get_style_text_font(label, LV_PART_MAIN);
     const int32_t line_h = lv_font_get_line_height(font);
     const int32_t w = lv_obj_get_content_width(label);
 
     // The width sits where the two rules disagree.
-    REQUIRE(text_width(font, "Please add the [save_v") > w);
-    REQUIRE(text_width(font, "[save_variables]") <= w);
-    REQUIRE(text_width(font, "[save_variables] section") > w);
-    REQUIRE(text_width(font, "variables] section") <= w);
+    REQUIRE(text_width(font, "Turn on auto-h") > w);
+    REQUIRE(text_width(font, "auto-home") <= w);
+    REQUIRE(text_width(font, "auto-home first") > w);
+    REQUIRE(text_width(font, "home first") <= w);
 
-    SECTION("stock wrapping breaks at the underscore") {
+    SECTION("stock wrapping breaks after the hyphen") {
         CHECK(lv_obj_get_height(label) == 2 * line_h);
-        CHECK(letter_pos(label, kOpenBracket).y == 0);
-        CHECK(letter_pos(label, kVariables).x == 0);
-        CHECK(letter_pos(label, kVariables).y == line_h);
-        CHECK(letter_pos(label, kSection).y == line_h);
+        CHECK(letter_pos(label, kAuto).y == 0);
+        CHECK(letter_pos(label, kHome).x == 0);
+        CHECK(letter_pos(label, kHome).y == line_h);
+        CHECK(letter_pos(label, kFirst).y == line_h);
     }
 
     SECTION("wrapping at spaces moves the whole word down") {
@@ -75,11 +105,11 @@ TEST_CASE_METHOD(LVGLTestFixture, "A label wrapping at spaces keeps [save_variab
         lv_obj_update_layout(label);
 
         CHECK(lv_obj_get_height(label) == 3 * line_h);
-        CHECK(letter_pos(label, kOpenBracket).x == 0);
-        CHECK(letter_pos(label, kOpenBracket).y == line_h);
-        CHECK(letter_pos(label, kVariables).y == line_h);
-        CHECK(letter_pos(label, kSection).x == 0);
-        CHECK(letter_pos(label, kSection).y == 2 * line_h);
+        CHECK(letter_pos(label, kAuto).x == 0);
+        CHECK(letter_pos(label, kAuto).y == line_h);
+        CHECK(letter_pos(label, kHome).y == line_h);
+        CHECK(letter_pos(label, kFirst).x == 0);
+        CHECK(letter_pos(label, kFirst).y == 2 * line_h);
     }
 
     SECTION("turning it back off restores the stock layout") {
@@ -89,7 +119,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "A label wrapping at spaces keeps [save_variab
         lv_obj_update_layout(label);
 
         CHECK(lv_obj_get_height(label) == 2 * line_h);
-        CHECK(letter_pos(label, kVariables).x == 0);
+        CHECK(letter_pos(label, kHome).x == 0);
     }
 }
 

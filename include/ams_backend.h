@@ -28,6 +28,9 @@
 #include "lane_source_store.h"
 #include "lane_tags.h"
 #include "print_start_params.h"
+#if HELIX_HAS_TOOL_MAP_EDITOR
+#include "tool_map_draft.h"
+#endif // HELIX_HAS_TOOL_MAP_EDITOR
 #include "tool_mapping_origin.h"
 #include "toolchanger_addon.h"
 #include "toolhead_style.h"
@@ -113,6 +116,7 @@ struct BackendTraits {
     bool parks_filament_off_toolhead_when_idle = false;
     bool sets_active_spool_on_link = false;
     bool print_routing_resets_to_identity = false;
+    bool remap_swaps_lanes = false;
     bool heads_share_heater = false;
     bool carriage_can_be_empty = false;
     bool firmware_owns_lane_identity = false;
@@ -2485,6 +2489,58 @@ class AmsBackend : public AmsCapabilityHost {
      */
     [[nodiscard]] bool firmware_reported_tool_mapping() const;
 
+#if HELIX_HAS_TOOL_MAP_EDITOR
+    // Whole-map editing (the Tool Map editor).
+
+    /// How aiming one tool at a lane moves the others: Swap where the remap
+    /// verb trades the two lanes' tools (BackendTraits::remap_swaps_lanes, AFC
+    /// SET_MAP), else Assign. The editor previews with it, so it shows what
+    /// the firmware will end up with.
+    [[nodiscard]] helix::printer::ToolRemapShape tool_remap_shape() const {
+        return traits().remap_swaps_lanes ? helix::printer::ToolRemapShape::Swap
+                                          : helix::printer::ToolRemapShape::Assign;
+    }
+
+    /// The configured defaults Reset stages, in tool_map_state()'s shape, or
+    /// nullopt when the backend cannot state them (Reset is then not offered).
+    [[nodiscard]] virtual std::optional<helix::printer::ToolMapState> tool_map_defaults() const {
+        return std::nullopt;
+    }
+
+    /// Whether the editor may change the tool half: a backend that owns a
+    /// tool table and would accept aiming T0 at its current lane.
+    [[nodiscard]] bool tool_map_tools_editable() const;
+
+    /// The live routing in the editor's shape: get_tool_mapping() plus the
+    /// endless-spool relation as endless_spool_draft_vector() writes it.
+    [[nodiscard]] helix::printer::ToolMapState tool_map_state() const;
+
+    /**
+     * @brief Send a whole edited map as one batch.
+     *
+     * Deliberately NOT virtual, like set_tool_mapping(). Sends only the halves
+     * that differ from tool_map_state(). Every changed tool passes
+     * can_set_tool_mapping() and the endless-spool half passes the
+     * capability and range checks before anything is sent, so a refusal sends
+     * nothing. Each changed tool is recorded as aimed on purpose, as
+     * set_tool_mapping() records it.
+     *
+     * @note Holds no lock; the hooks take `mutex_` themselves.
+     */
+    AmsError apply_tool_map(const helix::printer::ToolMapState& target);
+
+  protected:
+    /// Transport for the tool half of apply_tool_map(), reached after every
+    /// check passed. Default: set_tool_mapping_impl() per changed tool.
+    virtual AmsError apply_tool_mapping_batch(const std::vector<int>& target);
+
+    /// Transport for the endless-spool half, in endless_spool_draft_vector()'s
+    /// shape. Default: apply_endless_spool_backup() per changed slot for a
+    /// PerSlot backend; a Group backend overrides.
+    virtual AmsError apply_endless_spool_batch(const std::vector<int>& target);
+#endif // HELIX_HAS_TOOL_MAP_EDITOR
+
+  public:
     // Device-Specific Actions
 
     /**

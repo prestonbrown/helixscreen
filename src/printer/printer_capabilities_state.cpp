@@ -87,6 +87,8 @@ constexpr CapabilityDef kCapabilityDefs[] = {
     {Capability::HasLedEffects, "printer_has_led_effects", 0},
     {Capability::HasLedObject, "printer_has_led_object", 0},
     {Capability::EnclosureTopFitted, "printer_enclosure_top_fitted", 0},
+    {Capability::MotorCompensationOn, "printer_motor_compensation_on", 0},
+    {Capability::MotorCompensationCalibrated, "printer_motor_compensation_calibrated", 0},
     {Capability::HardwareGeneration, "printer_hardware_generation", 0},
 };
 static_assert(std::size(kCapabilityDefs) == kCapabilityCount);
@@ -237,6 +239,8 @@ void PrinterCapabilitiesState::set_hardware(const PrinterDiscovery& hardware,
     // A new printer's report arrives in its first status frame, which discovery
     // dispatches after this, so the previous printer's answer never carries over.
     set_capability(Capability::EnclosureTopFitted, 0);
+    set_capability(Capability::MotorCompensationOn, 0);
+    set_capability(Capability::MotorCompensationCalibrated, 0);
 
     set_capability(Capability::HasExtraFans,
                    PrinterFanState::count_extra_controllable_fans(hardware.fans()) > 0 ? 1 : 0);
@@ -486,6 +490,16 @@ void PrinterCapabilitiesState::set_bed_drying(bool enclosed, bool can_bed_dry) {
 
 void PrinterCapabilitiesState::set_enclosure_top_fitted(bool fitted) {
     set_capability(Capability::EnclosureTopFitted, fitted ? 1 : 0);
+}
+
+void PrinterCapabilitiesState::set_motor_compensation(std::optional<bool> saved_on,
+                                                      std::optional<bool> calibrated) {
+    if (saved_on) {
+        set_capability(Capability::MotorCompensationOn, *saved_on ? 1 : 0);
+    }
+    if (calibrated) {
+        set_capability(Capability::MotorCompensationCalibrated, *calibrated ? 1 : 0);
+    }
 }
 
 void PrinterCapabilitiesState::set_has_chamber_sensor(bool available) {

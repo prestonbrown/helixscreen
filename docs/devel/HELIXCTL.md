@@ -890,6 +890,8 @@ the volume steps and the volume HUD shows, then fades and saves the level 1.5 s 
 dialog, with AFC's position diagram or all four of Happy Hare's recovery buttons),
 `recovery-fault-u1-load` (a U1 head's failed load during a print, worded from its fault code;
 `HELIX_MOCK_PRINTER=snapmaker_u1`),
+`recovery-fault-hh-flowguard` (a FlowGuard clog with its trip reason and Clog Settings;
+`HELIX_MOCK_AMS=hh`),
 `recovery-fault-hub-blocked` (a tool change whose load the hub refuses, with the jog for the lane
 in the hub; `HELIX_MOCK_AMS=afc HELIX_MOCK_AMS_STATE=hubjam`),
 `spaghetti-detection`, `bed-check` (the modal a printer bed check raises when it stops a

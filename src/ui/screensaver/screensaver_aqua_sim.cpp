@@ -118,7 +118,7 @@ float rim_profile(float d) {
 
 } // namespace
 
-// ---------- AquaWater ----------
+// AquaWater
 
 namespace {
 
@@ -314,7 +314,7 @@ void AquaWater::clear() {
     gz_ = 0;
 }
 
-// ---------- AquaSplashes ----------
+// AquaSplashes
 
 void AquaSplashes::init(size_t capacity) {
     capacity_ = capacity;
@@ -448,7 +448,7 @@ void AquaSplashes::clear() {
     emitted_ = 0;
 }
 
-// ---------- Clock ----------
+// Clock
 
 AquaRings aqua_rings(const ClockReading& reading) {
     const ClockTime& t = reading.time;
@@ -535,7 +535,7 @@ AquaClockLayout layout_aqua_clock(int32_t w, int32_t h, int32_t dx, int32_t dy) 
     return l;
 }
 
-// ---------- AquaSim ----------
+// AquaSim
 
 /// Shades one slice of water for the renderer: fresnel reflection of the softbox bands, a sun
 /// glint, and light through thin crests, from the height grid plus one octave of wrinkle.

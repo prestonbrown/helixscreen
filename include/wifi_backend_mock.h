@@ -54,9 +54,7 @@ class WifiBackendMock : public WifiBackend {
     WifiBackendMock();
     ~WifiBackendMock();
 
-    // ========================================================================
     // WifiBackend Interface Implementation
-    // ========================================================================
 
     WiFiError start() override;
     void start_async() override;
@@ -160,9 +158,7 @@ class WifiBackendMock : public WifiBackend {
     void release_held_status();
 
   private:
-    // ========================================================================
     // Internal State
-    // ========================================================================
 
     /// The connection as a disconnect or a forget on the control lane needs it,
     /// read under status_mutex_: the radio toggle clears it on its caller's thread.
@@ -224,9 +220,7 @@ class WifiBackendMock : public WifiBackend {
     // the CONNECTED event.
     std::map<std::string, std::string> saved_networks_; ///< SSID -> password it joined with
 
-    // ========================================================================
     // Internal Helpers
-    // ========================================================================
 
     void init_mock_networks();
     void vary_signal_strengths(); // Add realism with signal variations; holds networks_mutex_

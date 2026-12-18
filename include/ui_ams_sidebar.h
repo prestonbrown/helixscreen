@@ -372,7 +372,7 @@ class AmsOperationSidebar {
                                       int slot_index,
                                       helix::SharedCallback<void(helix::ui::FilamentOpTicket)> run);
 
-    // ---- Shared dispatch plan (filament_op_dispatch.h) ----------------------
+    // Shared dispatch plan (filament_op_dispatch.h)
     // Read the live backend's capabilities into the planner's plain-value form.
     // `info_out` receives the system info the caps were derived from so callers
     // that need current_slot / slot mapping don't re-fetch it.
@@ -384,7 +384,7 @@ class AmsOperationSidebar {
     [[nodiscard]] helix::ui::BackendCaps read_backend_caps(AmsSystemInfo& info_out,
                                                            int target_slot) const;
 
-    // ---- Tiers 2 and 3 (configured macro, then raw gcode) ------------------
+    // Tiers 2 and 3 (configured macro, then raw gcode)
     // Reached when there is no AMS backend, or when bypass hands the op to the
     // user's macro. Neither tier has an AMS operation to narrate, so they run
     // through the shared executor without the stepper bookkeeping.
@@ -397,7 +397,7 @@ class AmsOperationSidebar {
     /// macro_temp_prefill() offers the macro.
     [[nodiscard]] helix::ui::FilamentOpSurface op_surface(const char* tag, int slot_index);
 
-    // ---- Action button gating (filament_op_slot_resolver.h) -----------------
+    // Action button gating (filament_op_slot_resolver.h)
     // Recompute every gated sidebar button and publish the results on
     // ams_sidebar_unload_disabled, ams_sidebar_load_disabled,
     // ams_sidebar_reset_disabled and ams_sidebar_check_gates_disabled. Load
@@ -455,6 +455,10 @@ class AmsOperationSidebar {
     void handle_bypass_toggle();
     void handle_reset();
     void handle_check_gates();
+    /// Enable: switches a unit the user disabled back on (IUnitLink::enable_unit()).
+    void handle_enable_unit();
+    /// Whether a job holds the machine, so Enable greys and refuses.
+    [[nodiscard]] bool enable_blocked_by_job() const;
     /// The loaded card's tap: the loaded lane's spool in the editor, or the
     /// spool picker when Spoolman is up and the lane links no spool (#2094).
     void handle_loaded_card_tap();

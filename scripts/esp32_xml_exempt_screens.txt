@@ -5,6 +5,10 @@
 # nothing the firmware compiles opens it; a path the firmware stops shipping
 # must come off the list.
 action_prompt_modal.xml
+ams_tool_map_overlay.xml
+ams_path_sensors_overlay.xml
+ams_counter_row.xml
+ams_statistics_overlay.xml
 barcode_scanner_settings.xml
 bed_mesh_calibrate_modal.xml
 bed_mesh_panel.xml
@@ -23,6 +27,7 @@ clock_face_picker.xml
 components/action_prompt_button.xml
 components/action_prompt_swatch.xml
 components/action_prompt_text_line.xml
+components/ams_tool_map_cell.xml
 components/barcode_scanner_device_row.xml
 components/bed_check_modal.xml
 components/bed_mesh_intro_footer.xml
@@ -65,6 +70,7 @@ host_terminal_panel.xml
 input_shaper_panel.xml
 label_printer_settings.xml
 memory_stats_overlay.xml
+motor_compensation_modal.xml
 motor_ripple_panel.xml
 pa_nonlinear_overlay.xml
 pa_tuning_overlay.xml

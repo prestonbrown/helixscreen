@@ -15,6 +15,7 @@
 #include "print_history_manager.h"
 #include "print_lifecycle_state.h" // PrintState, job_holds_machine
 #include "src/ui/panel_widgets/print_status_widget_layout.h"
+#include "src/ui/panel_widgets/tip_line.h"
 #include "subject_managed_panel.h"
 #if defined(HELIX_PLATFORM_ESP32)
 #include "esp_psram_thumbnail.h"
@@ -23,6 +24,7 @@
 #include <atomic>
 #include <cstdint>
 #include <ctime>
+#include <functional>
 #include <memory>
 #include <string>
 #include <vector>
@@ -42,6 +44,10 @@ struct LastPrintText {
 /// seconds, passed in so every branch is reachable from a test.
 [[nodiscard]] LastPrintText describe_last_print(const PrintHistoryJob& job, double now_s);
 
+/// "Good morning" from 5:00, "Good afternoon" from 12:00, "Good evening" from 17:00
+/// until 5:00, for a local @p hour of 0 to 23.
+[[nodiscard]] const char* greeting_for_hour(int hour);
+
 /// Print Status home tile. Idle it offers the file list and a reprint of the last
 /// print; while a job holds the machine it shows the progress, the finish time and
 /// Pause and Stop. What shows at each size is decide_print_status_widget_layout().
@@ -57,6 +63,13 @@ class PrintStatusWidget : public PanelWidget {
     void attach(lv_obj_t* widget_obj, lv_obj_t* parent_screen) override;
     void detach() override;
     void on_activate() override;
+    void on_deactivate() override;
+    void set_config(const nlohmann::json& config) override;
+    bool has_edit_configure() const override {
+        return true;
+    }
+    /// Flips whether the idle tile shows tips, saves it and asks for a rebuild.
+    bool on_edit_configure() override;
     void on_size_changed(int colspan, int rowspan, int width_px, int height_px) override;
     /// Refuses a box that holds neither the idle tile's buttons nor the
     /// printing tile's progress line.
@@ -64,6 +77,8 @@ class PrintStatusWidget : public PanelWidget {
     /// Factory-registration key. Callers scanning a widget list match on id()
     /// and static_cast: the firmware builds -fno-rtti.
     static constexpr const char* kWidgetId = "print_status";
+    /// Config key: the idle tile shows a rotating tip and a greeting. On unless set false.
+    static constexpr const char* kConfigIdleTips = "idle_tips";
 
     /// Re-check runout condition after wizard completion
     void trigger_idle_runout_check();
@@ -109,9 +124,11 @@ class PrintStatusWidget : public PanelWidget {
     [[nodiscard]] TileState tile_state() const;
     /// The print has objects to skip, so the control row adds Skip.
     [[nodiscard]] bool skip_offered() const;
-    /// @p skip: the control row carries Skip as a third button.
-    [[nodiscard]] PrintStatusWidgetLayoutVerdict
-    decide(int width_px, int height_px, TileState state, bool big_tile, bool skip) const;
+    /// @p skip: the control row carries Skip as a third button. @p tips: the idle tile
+    /// shows its tip and greeting; off for fits_at(), which the tip never decides.
+    [[nodiscard]] PrintStatusWidgetLayoutVerdict decide(int width_px, int height_px,
+                                                        TileState state, bool big_tile, bool skip,
+                                                        bool tips = false) const;
     void schedule_refresh();
     void refresh();
 
@@ -120,6 +137,11 @@ class PrintStatusWidget : public PanelWidget {
     void handle_reprint();
     void on_print_state_changed(PrintState state);
     static void update_idle_text();
+    /// Runs the tip line and holds the lifetime totals exactly while the idle
+    /// tile with tips is on screen; stops both otherwise.
+    void sync_idle_tips();
+    /// The greeting for the time of day and the lifetime totals line.
+    void update_greeting();
 
     [[nodiscard]] std::string get_last_print_thumbnail_path() const;
     /// Source gcode mtime for the history entry get_last_print_thumbnail_path()
@@ -187,6 +209,17 @@ class PrintStatusWidget : public PanelWidget {
     lv_subject_t* show_up_next_subject_ = nullptr;
     lv_subject_t* show_temps_subject_ = nullptr;
     lv_subject_t* skip_subject_ = nullptr;
+    lv_subject_t* show_tip_subject_ = nullptr;
+    lv_subject_t* show_greeting_subject_ = nullptr;
+    lv_subject_t* greeting_full_subject_ = nullptr;
+    lv_subject_t* greeting_subject_ = nullptr;
+    lv_subject_t* lifetime_subject_ = nullptr;
+
+    bool idle_tips_ = true;
+    bool on_screen_ = false;
+    bool tips_running_ = false;
+    TipLine tip_line_;
+    std::function<void()> totals_listener_;
 
     bool is_active_ = false;
     int granted_w_ = 0;

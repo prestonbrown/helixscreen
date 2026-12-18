@@ -48,13 +48,13 @@ class IppPrinter : public ILabelPrinter {
     IppPrinter(const IppPrinter&) = delete;
     IppPrinter& operator=(const IppPrinter&) = delete;
 
-    // === ILabelPrinter interface ===
+    // ILabelPrinter interface
 
     [[nodiscard]] std::string name() const override;
     void print(const LabelBitmap& bitmap, const LabelSize& size, PrintCallback callback) override;
     [[nodiscard]] std::vector<LabelSize> supported_sizes() const override;
 
-    // === IPP-specific API ===
+    // IPP-specific API
 
     /// Set the target printer (host, port, resource path from mDNS TXT "rp").
     /// The path is normalized; an empty one targets ipp::kDefaultResourcePath.

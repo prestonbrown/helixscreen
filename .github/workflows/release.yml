@@ -1161,6 +1161,10 @@ jobs:
     name: Build (ESP32 K-Touch)
     needs: [plan]
     if: ${{ !startsWith(github.ref, 'refs/tags/v1.0.') && github.ref != 'refs/heads/release/1.0' }}
+    # The called workflow's size gate reads Actions, and a caller grants at most its own token.
+    permissions:
+      contents: read
+      actions: read
     uses: ./.github/workflows/esp32-build.yml
     with:
       release_tag: ${{ needs.plan.outputs.tag }}
@@ -2047,8 +2051,8 @@ jobs:
 
     - name: Install minisign
       run: |
-        sudo apt-get update -qq
-        sudo apt-get install -y -qq minisign
+        helix-apt update -qq
+        helix-apt install -y -qq minisign
         minisign -v
 
     # Each channel's manifest is generated, checked and signed here, before
@@ -2303,7 +2307,7 @@ jobs:
               echo "::error::${CHANNEL} manifest lists ${esp_url}, which is not downloadable"
               ESP_FAILED="${ESP_FAILED:-} ${esp_url}"
             fi
-          done < <(jq -r '.assets | to_entries[] | select(.key | startswith("esp32-")) | .value | .url, (.app.url // empty), (.storage.url // empty)' <<<"$body")
+          done < <(jq -r '.assets | to_entries[] | select(.key | startswith("esp32-")) | .value | .url, (.app.url // empty), (.main.url // empty), (.storage.url // empty)' <<<"$body")
 
           echo "=== ${CHANNEL} manifest uploaded and verified (v${served}) ==="
         done

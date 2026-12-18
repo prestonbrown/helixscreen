@@ -187,7 +187,7 @@ sudo systemctl restart helixscreen
 
 **Supported hardware for `drm`:** Raspberry Pi 3B+, Pi 4, Pi 5, BTT CB1 (and other Allwinner H616 boards). Requires a display connected via HDMI or DSI — SPI displays are not supported with `drm`. If the `drm` backend fails to initialize, HelixScreen falls back to `fbdev` automatically.
 
-**Rotation paths:** A GPU-accelerated DRM/EGL build rotates the completed display texture in its OpenGL ES presentation pass, including 90° and 270°, and keeps the DRM backend active. A dumb-buffer DRM build uses the KMS plane when it supports the requested angle. If neither path is available, HelixScreen switches to `fbdev` and uses LVGL's software rotation. That fallback is logged as:
+**Automatic fbdev fallback for rotation:** When display rotation is configured (e.g., `"rotate": 180`) and the DRM plane does not support hardware rotation (common on Pi DSI displays where the plane rotation mask is `0x0`), HelixScreen automatically switches from `drm` to `fbdev` before applying rotation. The fbdev backend uses LVGL's native software rotation which is flicker-free — unlike the DRM path which must do CPU pixel reversal in the flush callback, risking visible tearing. This fallback is transparent and logged as:
 ```
 DRM lacks hardware rotation for 180°, falling back to fbdev (flicker-free software rotation)
 ```
@@ -340,9 +340,11 @@ HELIX_DISPLAY_ROTATION=180 ./build/bin/helix-screen
 
 **Note:** Software rotation is only supported on embedded backends (fbdev/DRM). On SDL (desktop dev), rotation is logged as a warning and skipped due to LVGL's DIRECT render mode limitation.
 
-**Automatic backend switching:** DRM/EGL performs every supported rotation on the GPU and does not switch backends. A dumb-buffer DRM build switches to fbdev when its KMS plane cannot rotate to the requested angle. The DRM software rotation path remains a last resort for direct backend use.
+**Rotation paths:** A GPU-accelerated DRM/EGL build rotates the completed display texture in its OpenGL ES presentation pass, including 90° and 270°, and stays on the DRM backend (log line `GPU presentation rotation 90° (OpenGL ES)`). A dumb-buffer DRM build uses the KMS plane when the plane supports the angle. If neither is available, HelixScreen switches to `fbdev` with LVGL software rotation and logs `DRM lacks hardware rotation for 180°, falling back to fbdev (flicker-free software rotation)`.
 
-**Touch auto-rotation:** On DRM/EGL and fbdev, LVGL rotates panel-attached absolute touch coordinates with the display. DRM plane rotation uses HelixScreen's pointer-frame hook because LVGL remains unrotated on that path. Relative mouse positions are protected from a second transform. `HELIX_TOUCH_SWAP_AXES` remains available as a manual override for edge cases.
+**Automatic backend switching:** DRM/EGL does every supported rotation on the GPU and never switches. Dumb-buffer DRM switches to fbdev when the plane cannot do the angle, so users get flicker-free rotation without setting `HELIX_DISPLAY_BACKEND=fbdev`. The DRM software rotation path (CPU pixel reversal in `drm_flush()`) stays a last resort for direct backend use.
+
+**Touch auto-rotation:** On DRM/EGL and fbdev, LVGL rotates panel-attached absolute touch (e.g., Goodix, sun4i_ts) together with the display. USB HID touchscreens (e.g., BTT HDMI) report logical coordinates natively and are not transformed. DRM plane rotation leaves LVGL unrotated, so HelixScreen's pointer-frame hook (`include/pointer_frame_hook.h`) turns the touch point instead; relative mouse positions are protected from a second transform. `HELIX_TOUCH_SWAP_AXES` remains a manual override for edge cases.
 
 ### `HELIX_SHOW_ROTATION_SETTING`
 
@@ -1284,18 +1286,19 @@ HELIX_PWM_MIN_NOTE_MS=35 ./build/bin/helix-screen
 
 ### `HELIX_PCM_PLAYER`
 
-The player the PCM pipe backend streams through (the unified MIPS build: a static binary that cannot open the K1's ALSA codec itself, so a child `aplay` reads raw S16 mono from a pipe). Unset, the backend takes the first executable of `/usr/bin/aplay`, `/usr/local/bin/aplay`, `/bin/aplay`, `/usr/sbin/aplay` and additionally requires a playback node (`pcmC*D*p`) under `/dev/snd`; a named path skips the `/dev/snd` check. Read once at backend probe (`SoundManager::create_backend()`); relaunch to change it. Set it in the shell that starts the binary: `helixscreen.env` does not reach it, because the launcher's allowlist admits no variable that names a program to run. To turn sound off on a device, use the `disable_sound` setting.
+Names the player the PCM pipe backend (K1 series) runs, or turns the backend off. The player must accept raw signed 16-bit little-endian mono at 44100 Hz on stdin with `aplay`'s flags (`-q -t raw -f S16_LE -c 1 -r 44100 -B <us> -`). A named path skips the `/dev/snd` playback-node check. Read once, when `SoundManager::create_backend()` probes, so relaunch to change it. It does not reach the app through `helixscreen.env`: the launcher's allowlist admits no variable that names a program to run. Set it in the shell that starts the binary.
 
 | Property | Value |
 |----------|-------|
-| **Values** | a path to an `aplay`-compatible player; `0`, `off` or `no` disables the backend |
-| **Default** | unset |
+| **Values** | path to an `aplay`-compatible player, or `0`, `off`, `no` to disable the backend |
+| **Default** | `unset` - the first executable `aplay` in `/usr/bin`, `/usr/local/bin`, `/bin`, `/usr/sbin`, and a playback node under `/dev/snd` |
 | **File** | `src/sound/pcm_pipe_sound_backend.cpp` (`PcmPipeSoundBackend::find_player`) |
 
 ```bash
-# K1: play through a wrapper script instead of the stock aplay
-HELIX_PCM_PLAYER=/usr/data/aplay-wrapper.sh ./helix-screen
-# Keep the Sound row hidden even though aplay exists
+# Use a wrapper script as the player
+HELIX_PCM_PLAYER=/usr/data/bin/my-aplay ./helix-screen
+
+# Keep the backend off
 HELIX_PCM_PLAYER=0 ./helix-screen
 ```
 
@@ -2738,6 +2741,12 @@ These are set at compile time to enable/disable features:
 | `HELIX_BUILD_LOCK` | `0` turns the build lock off, so a make never waits for another in the same tree | On where `flock(1)` exists |
 | `HELIX_BUILD_LOCK_TIMEOUT` | Whole seconds a make waits for a lock before it fails | `0` (waits) |
 | `HELIX_BUILD_LOCK_REPEAT` | Seconds between repeats of the waiting line | `300` |
+
+### Worktree Build Output (`scripts/setup-worktree.sh`, `scripts/teardown-worktree.sh`)
+
+| Variable | Purpose | Default |
+|----------|---------|---------|
+| `HELIX_BUILD_ROOT` | Absolute directory (a fast separate drive) that holds each new worktree's build output. Setup makes `build/` a symlink to `$HELIX_BUILD_ROOT/<worktree dir name>`, writing a `.helix-build-owner` marker (the worktree path) into it. Setup refuses an existing target that has no marker or names another worktree, and empties only its own; teardown removes the target only when it is exactly `<root>/<worktree dir name>` and the marker names the worktree | Unset: `build/` is a plain directory in the worktree |
 
 ### Screenshot Script (`scripts/screenshot.sh`)
 

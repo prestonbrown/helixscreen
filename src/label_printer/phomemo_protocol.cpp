@@ -13,7 +13,7 @@ std::vector<uint8_t> phomemo_build_raster(const LabelBitmap& bitmap, const Label
     std::vector<uint8_t> cmd;
     cmd.reserve(19 + static_cast<size_t>(bytes_per_line) * num_lines + 8);
 
-    // === Header (11 bytes) ===
+    // Header (11 bytes)
 
     // Print speed: ESC N 0D <speed>
     cmd.push_back(0x1B);
@@ -32,7 +32,7 @@ std::vector<uint8_t> phomemo_build_raster(const LabelBitmap& bitmap, const Label
     cmd.push_back(0x11);
     cmd.push_back(size.media_type);
 
-    // === Image: GS v 0 raster block ===
+    // Image: GS v 0 raster block
 
     // GS v 0 command
     cmd.push_back(0x1D);
@@ -54,7 +54,7 @@ std::vector<uint8_t> phomemo_build_raster(const LabelBitmap& bitmap, const Label
         cmd.insert(cmd.end(), row, row + bytes_per_line);
     }
 
-    // === Footer (8 bytes) ===
+    // Footer (8 bytes)
 
     // Finalize: 1F F0 05 00
     cmd.push_back(0x1F);

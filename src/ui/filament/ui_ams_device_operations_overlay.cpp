@@ -11,7 +11,19 @@
 #include "ui_ams_detail.h"
 #include "ui_ams_device_section_detail_overlay.h"
 #include "ui_ams_lane_pull_out_modal.h"
+#if HELIX_HAS_PATH_SENSORS
+#include "ui_ams_path_sensors_overlay.h"
+#endif
 #include "ui_ams_recover_state_modal.h"
+#if HELIX_HAS_TOOL_MAP_EDITOR
+#include "ui_ams_tool_map_overlay.h"
+#endif
+#if HELIX_HAS_AMS_STATISTICS
+#include "ui_ams_statistics_overlay.h"
+
+#include "ams_statistics_source.h"
+#include "ams_statistics_view.h"
+#endif
 #include "ui_callback_helpers.h"
 #include "ui_error_reporting.h"
 #include "ui_modal.h"
@@ -44,18 +56,14 @@
 
 namespace helix::ui {
 
-// ============================================================================
 // DESTRUCTOR
-// ============================================================================
 
 AmsDeviceOperationsOverlay::~AmsDeviceOperationsOverlay() {
     // subjects_ tears the subjects down, withdrawing each XML-scope name before
     // the storage it resolves to goes away.
 }
 
-// ============================================================================
 // INITIALIZATION
-// ============================================================================
 
 void AmsDeviceOperationsOverlay::init_subjects() {
     init_subjects_guarded([this]() {
@@ -98,9 +106,21 @@ void AmsDeviceOperationsOverlay::init_subjects() {
         // EndlessSpoolCapabilities::editable() in update_from_backend().
         UI_MANAGED_SUBJECT_INT(can_reset_endless_spool_subject_, 0,
                                "ams_device_ops_can_reset_endless_spool", subjects_);
+        // "Tool Map" row visibility: AmsToolMapOverlay::can_edit(), set in
+        // update_from_backend().
+        UI_MANAGED_SUBJECT_INT(can_edit_tool_map_subject_, 0, "ams_device_ops_can_edit_tool_map",
+                               subjects_);
+        UI_MANAGED_SUBJECT_INT(has_statistics_subject_, 0, "ams_device_ops_has_statistics",
+                               subjects_);
+        UI_MANAGED_SUBJECT_INT(counters_over_subject_, 0, "ams_device_ops_counters_over",
+                               subjects_);
+        UI_MANAGED_SUBJECT_STRING(counters_over_text_subject_, counters_over_text_buf_, "",
+                                  "ams_device_ops_counters_over_text", subjects_);
         UI_MANAGED_SUBJECT_INT(can_abort_subject_, 0, "ams_device_ops_can_abort", subjects_);
         UI_MANAGED_SUBJECT_INT(can_home_subject_, 0, "ams_device_ops_can_home", subjects_);
         UI_MANAGED_SUBJECT_INT(can_recover_subject_, 0, "ams_device_ops_can_recover", subjects_);
+        UI_MANAGED_SUBJECT_STRING(path_sensors_summary_subject_, path_sensors_summary_buf_, "",
+                                  "ams_path_sensors_summary", subjects_);
         UI_MANAGED_SUBJECT_STRING(details_subject_, details_buf_, "", "ams_device_ops_details",
                                   subjects_);
         UI_MANAGED_SUBJECT_INT(has_details_subject_, 0, "ams_device_ops_has_details", subjects_);
@@ -154,6 +174,13 @@ void AmsDeviceOperationsOverlay::register_callbacks() {
          [](lv_event_t*) {
              helix::settings::get_toolhead_settings_overlay().show(
                  get_ams_device_operations_overlay().parent_screen_);
+         }},
+        {"on_ams_device_ops_path_sensors",
+         [](lv_event_t*) {
+#if HELIX_HAS_PATH_SENSORS // its row is hidden without it
+             get_ams_path_sensors_overlay().show(
+                 get_ams_device_operations_overlay().parent_screen_);
+#endif
          }},
         {"on_ams_device_ops_home",
          [](lv_event_t*) {
@@ -294,6 +321,12 @@ void AmsDeviceOperationsOverlay::register_callbacks() {
              AmsState::instance().sync_from_backend();
              get_ams_device_operations_overlay().update_from_backend();
          }},
+        {"on_ams_tool_map_clicked",
+         [](lv_event_t*) {
+#if HELIX_HAS_TOOL_MAP_EDITOR // without the editor the row stays hidden
+             get_ams_tool_map_overlay().show(get_ams_device_operations_overlay().parent_screen_);
+#endif
+         }},
         {"on_ams_reset_endless_spool_clicked",
          [](lv_event_t*) {
              // The reset wipes ALL failover config, so it needs a confirmation, not a
@@ -337,12 +370,16 @@ void AmsDeviceOperationsOverlay::register_callbacks() {
              get_ams_device_section_detail_overlay().show(self.parent_screen_, section.id,
                                                           section.label);
          }},
+        {"on_ams_statistics_clicked",
+         [](lv_event_t*) {
+#if HELIX_HAS_AMS_STATISTICS // without it the row stays hidden
+             get_ams_statistics_overlay().show(get_ams_device_operations_overlay().parent_screen_);
+#endif
+         }},
     });
 }
 
-// ============================================================================
 // UI CREATION
-// ============================================================================
 
 lv_obj_t* AmsDeviceOperationsOverlay::create(lv_obj_t* parent) {
     if (!OverlayBase::create(parent)) {
@@ -366,8 +403,17 @@ lv_obj_t* AmsDeviceOperationsOverlay::create(lv_obj_t* parent) {
         AmsState::instance().get_subjects_lifetime());
     revision_observer_ = observe<int>(
         AmsState::instance().get_ams_data_revision_subject(), this,
-        [](AmsDeviceOperationsOverlay* self, int) { self->update_recovery_available(); },
+        [](AmsDeviceOperationsOverlay* self, int) {
+            self->update_recovery_available();
+            self->update_statistics_row();
+        },
         AmsState::instance().get_subjects_lifetime());
+#if HELIX_HAS_PATH_SENSORS
+    path_sensors_observer_ = observe<int>(
+        AmsState::instance().get_path_sensors_version_subject(), this,
+        [](AmsDeviceOperationsOverlay* self, int) { self->refresh_path_sensors_summary(); },
+        AmsState::instance().get_subjects_lifetime());
+#endif
 
     return overlay_root_;
 }
@@ -378,6 +424,9 @@ void AmsDeviceOperationsOverlay::on_ui_destroyed() {
     can_cancel_observer_.reset();
     hidden_operation_observer_.reset();
     revision_observer_.reset();
+#if HELIX_HAS_PATH_SENSORS
+    path_sensors_observer_.reset();
+#endif
     // A tree re-created for a layout change is the same open view: the bypass
     // the user was promised still follows the unload.
     if (rebuilding_tree()) {
@@ -518,6 +567,30 @@ bool open_unit_colors(int unit_index) {
         lv_screen_active(), ams_unit_identity(info->units[static_cast<size_t>(unit_index)]));
 }
 
+bool open_device_section(const std::string& section_id, const std::string& focus_action) {
+    AmsBackend* backend = AmsState::instance().get_backend();
+    if (!backend) {
+        return false;
+    }
+    for (const auto& section : backend->get_device_sections()) {
+        if (section.id != section_id) {
+            continue;
+        }
+        auto& overlay = get_ams_device_section_detail_overlay();
+        overlay.show(lv_screen_active(), section.id, section.label);
+        lv_obj_t* root = overlay.get_root();
+        if (lv_obj_t* row = root && !focus_action.empty()
+                                ? lv_obj_find_by_name(root, focus_action.c_str())
+                                : nullptr) {
+            lv_obj_update_layout(root);
+            lv_obj_scroll_to_view_recursive(row, LV_ANIM_OFF);
+        }
+        return true;
+    }
+    spdlog::warn("[AMS Device Operations] No section '{}' to open", section_id);
+    return false;
+}
+
 bool AmsDeviceOperationsOverlay::show_unit_colors(lv_obj_t* parent_screen,
                                                   const std::string& identity) {
     spdlog::info("[{}] Opening the colors of {}", get_name(), identity);
@@ -654,11 +727,21 @@ void AmsDeviceOperationsOverlay::refresh() {
     spdlog::debug("[{}] Refreshing from backend", get_name());
     update_from_backend();
     helix::settings::get_toolhead_settings_overlay().refresh_summary();
+#if HELIX_HAS_PATH_SENSORS
+    refresh_path_sensors_summary();
+#endif
 }
 
-// ============================================================================
+#if HELIX_HAS_PATH_SENSORS
+void AmsDeviceOperationsOverlay::refresh_path_sensors_summary() {
+    const std::string summary = path_sensors_summary(AmsState::instance().path_sensors());
+    if (summary != lv_subject_get_string(&path_sensors_summary_subject_)) {
+        lv_subject_set_string(&path_sensors_summary_subject_, summary.c_str());
+    }
+}
+#endif
+
 // BACKEND QUERIES
-// ============================================================================
 
 void AmsDeviceOperationsOverlay::update_abort_available() {
     if (!subjects_initialized_) {
@@ -700,6 +783,8 @@ void AmsDeviceOperationsOverlay::update_from_backend() {
         lv_subject_set_int(&printer_retains_spool_info_subject_, 0);
         lv_subject_set_int(&firmware_owns_spool_retention_subject_, 0);
         lv_subject_set_int(&can_reset_endless_spool_subject_, 0);
+        lv_subject_set_int(&can_edit_tool_map_subject_, 0);
+        update_statistics_row();
         lv_subject_set_int(&can_abort_subject_, 0);
         lv_subject_set_int(&can_home_subject_, 0);
         lv_subject_set_int(&can_recover_subject_, 0);
@@ -779,22 +864,48 @@ void AmsDeviceOperationsOverlay::update_from_backend() {
 
     // "Reset Endless Spool" lights up for any backend whose endless-spool
     // mapping the UI may write (editable() = available + not ReadOnly): AFC's
-    // per-slot edges, single-unit Happy Hare's groups, and the mock. CFS and
+    // per-slot edges, Happy Hare's groups, and the mock. CFS and
     // AD5X IFS are read-only, so the row stays hidden there. The base
     // reset_endless_spool() re-checks this and rejects if it moved, so a
     // stale button that won the race just reports the refusal.
     lv_subject_set_int(&can_reset_endless_spool_subject_,
                        backend->get_endless_spool_capabilities().editable() ? 1 : 0);
+#if HELIX_HAS_TOOL_MAP_EDITOR // without the editor the row stays hidden
+    lv_subject_set_int(&can_edit_tool_map_subject_, AmsToolMapOverlay::can_edit(*backend) ? 1 : 0);
+#endif
 
     update_recovery_available();
+    update_statistics_row();
 
     // Populate section rows
     populate_section_list();
 }
 
-// ============================================================================
+void AmsDeviceOperationsOverlay::update_statistics_row() {
+    int has = 0;
+    int over = 0;
+    std::string over_text;
+#if HELIX_HAS_AMS_STATISTICS
+    AmsBackend* backend = AmsState::instance().get_backend();
+    if (const auto* source = backend ? backend->as<IAmsStatistics>() : nullptr) {
+        const AmsStatistics stats = source->get_statistics();
+        has = stats.available ? 1 : 0;
+        over = counters_over_limit(stats);
+        over_text = counters_over_text(over);
+    }
+#endif
+    if (lv_subject_get_int(&has_statistics_subject_) != has) {
+        lv_subject_set_int(&has_statistics_subject_, has);
+    }
+    if (lv_subject_get_int(&counters_over_subject_) != over) {
+        lv_subject_set_int(&counters_over_subject_, over);
+    }
+    if (over_text != lv_subject_get_string(&counters_over_text_subject_)) {
+        lv_subject_set_string(&counters_over_text_subject_, over_text.c_str());
+    }
+}
+
 // SECTION LIST
-// ============================================================================
 
 void AmsDeviceOperationsOverlay::populate_section_list() {
     if (!section_list_container_) {

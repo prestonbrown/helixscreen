@@ -1170,3 +1170,17 @@ TEST_CASE("a Spoolman fetch amends the linked lane's record and keeps its colour
         CHECK(mock_printer.client.mock_db_get("lane_data", "lane1")["vendor_name"] == "Sunlu");
     }
 }
+
+TEST_CASE("an Orca filament id is usable only as one token naming a preset",
+          "[spoolman][orca_id]") {
+    for (const char* id : {"OFDSrzZ8", "P123abcd", "my_id-2", "a", "gf1"}) {
+        CAPTURE(id);
+        CHECK(helix::is_usable_orca_filament_id(id));
+    }
+    // empty and all digits are no preset; a dot, space or line break marks a display
+    // name; GF is a Bambu catalog code Orca's Bambu agent alone translates
+    for (const char* id : {"", "55", "1.5", "P bad", "P\n123", "GFA00", "GF", "\xC3\xA9"}) {
+        CAPTURE(id);
+        CHECK_FALSE(helix::is_usable_orca_filament_id(id));
+    }
+}

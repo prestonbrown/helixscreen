@@ -201,6 +201,22 @@ void PrintSelectCardView::ensure_gradient_cache(int32_t card_width, int32_t card
     helix::safe_draw_buf_destroy(old_gradient, "ps_grad");
 }
 
+void PrintSelectCardView::release_gradient() {
+    if (!cached_gradient_)
+        return;
+    // Every card lets go of the buffer before it is freed.
+    for (lv_obj_t* card : card_pool_) {
+        if (lv_obj_t* gradient_bg = lv_obj_find_by_name(card, "gradient_bg"))
+            lv_image_set_src(gradient_bg, nullptr);
+    }
+    helix::safe_draw_buf_destroy(cached_gradient_, "ps_grad");
+}
+
+void PrintSelectCardView::restore_gradient() {
+    if (!cached_gradient_ && cached_gradient_w_ > 0 && cached_gradient_h_ > 0)
+        ensure_gradient_cache(cached_gradient_w_, cached_gradient_h_);
+}
+
 void PrintSelectCardView::apply_gradient_to_card(lv_obj_t* card) {
     if (!cached_gradient_ || !card)
         return;

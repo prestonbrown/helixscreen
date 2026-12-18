@@ -21,6 +21,8 @@ constexpr const char* kInstallSources[] = {"helix-installer", "kiauh", "helper-s
 struct HostModRow {
     const char* id;
     const char* markers[8];
+    /// A probe asked before the markers, given the root the markers are read under.
+    bool (*probe)(const std::string& root) = nullptr;
 };
 
 // The installer's firmware-mod markers, plus Rinkhals: those of
@@ -31,11 +33,11 @@ struct HostModRow {
 // (scripts/lib/installer/main.sh). The precedence is this table's own:
 // Forge-X comes first because its tree can coexist with the markers below it.
 constexpr HostModRow kHostMods[] = {
-    // Besides helix::forgex_mod_tree_present(), which detect_host_mod() asks first;
-    // its shell copies are host_profile.sh's HOST_MOD_ROOT probe and the
+    // The probe's shell copies are host_profile.sh's HOST_MOD_ROOT probe and the
     // launcher's heap-diag gate.
     {"forge_x",
-     {"/opt/config/mod/.root", "/usr/data/.mod/.forge-x", "/data/.mod/.forge-x", nullptr}},
+     {"/opt/config/mod/.root", "/usr/data/.mod/.forge-x", "/data/.mod/.forge-x", nullptr},
+     helix::forgex_mod_tree_present},
     {"zmod", {"/ZMOD", nullptr}},
     {"klipper_mod", {"/root/printer_software", "/mnt/data/.klipper_mod", nullptr}},
     {"cosmos", {"/usr/bin/update-cosmos", nullptr}},
@@ -131,8 +133,7 @@ const char* read_install_source(const std::string& config_dir) {
 
 const char* detect_host_mod(const std::string& root) {
     for (const auto& mod : kHostMods) {
-        if (std::string_view(mod.id) == "forge_x" &&
-            helix::forgex_mod_tree_present(root.empty() ? "/" : root)) {
+        if (mod.probe != nullptr && mod.probe(root.empty() ? "/" : root)) {
             return mod.id;
         }
         for (const char* const* marker = mod.markers; *marker != nullptr; ++marker) {

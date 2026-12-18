@@ -1441,24 +1441,29 @@ use_local_tarball() {
 
     local dest
     dest=$(_archive_tmp_path)
-    if [ "$src" != "$dest" ]; then
-        # Resolve to absolute path so a symlink created in $TMP_DIR doesn't
-        # become dangling if the user passed a relative path. host_profile.sh
-        # owns the realpath/readlink-f fallback the BusyBox hosts need; the
-        # `|| abs_src="$src"` covers its empty-input refusal under `set -e`.
-        local abs_src
-        abs_src=$(host_canonical_path "$src") || abs_src="$src"
-
-        # Prefer a symlink to avoid copying large files on constrained devices,
-        # but *verify* the staged tarball is readable. Fall back to copying.
-        if ln -sf "$abs_src" "$dest" 2>/dev/null && [ -r "$dest" ]; then
-            : # symlink OK
-        elif cp "$abs_src" "$dest" 2>/dev/null && [ -r "$dest" ]; then
-            : # copy OK
-        else
+    # A symlink resolves relative to its own directory, so one made in TMP_DIR
+    # to a relative $src would dangle. Resolve first; an empty answer keeps
+    # $src as written.
+    local abs_src abs_dest
+    abs_src=$(host_canonical_path "$src" 2>/dev/null) || abs_src=""
+    [ -n "$abs_src" ] || abs_src="$src"
+    abs_dest=$(host_canonical_path "$dest" 2>/dev/null) || abs_dest=""
+    # The archive may already be the staging file under another spelling;
+    # clearing $dest then would delete the user's only copy.
+    if [ "$abs_src" != "$abs_dest" ]; then
+        # `|| true` on each attempt: under set -e a failed ln or cp must reach the
+        # readable check below, which is what decides.
+        rm -f "$dest"
+        ln -sf "$abs_src" "$dest" 2>/dev/null || true
+        if [ ! -r "$dest" ]; then
+            # No symlinks (FAT/exFAT), or the link dangles: copy instead.
+            rm -f "$dest"
+            cp "$abs_src" "$dest" 2>/dev/null || true
+        fi
+        if [ ! -r "$dest" ]; then
             log_error "Failed to stage archive at $dest"
-            log_error "Source: $abs_src"
-            log_error "Check that the source file exists and the temp directory is writable."
+            log_error "  Source: $abs_src"
+            log_error "  Check that the source file exists and the temp directory is writable."
             exit 1
         fi
     fi

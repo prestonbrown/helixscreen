@@ -655,7 +655,7 @@ void PrintSelectDetailView::show(const std::string& filename, const std::string&
         preflight_ready_timeout_timer_ = nullptr;
     }
 
-    // --- Tools-used cache: instant authoritative chip state on re-prints ---
+    // Tools-used cache: instant authoritative chip state on re-prints
     // Reset + publish "not ready" FIRST so a miss shows the skeleton (subjects
     // settle before the first frame renders — LVGL batches within one show()
     // call). A hit then seeds the used-tool set and marks the scan done, so
@@ -773,7 +773,7 @@ void PrintSelectDetailView::resolve_local_gcodes_root() {
     auto token = lifetime_.token();
     api_->files().get_file_roots(
         [this, token](const std::vector<FileRoot>& roots) {
-            // === BG THREAD: pure lookup into a local, no `this` access ===
+            // BG THREAD: pure lookup into a local, no `this` access
             const std::string root = helix::readable_root_path(roots, "gcodes");
             token.defer("DetailView::local_gcodes_root", [this, root]() {
                 local_gcodes_root_ = root;

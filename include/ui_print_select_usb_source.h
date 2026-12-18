@@ -100,7 +100,7 @@ class PrintSelectUsbSource {
     PrintSelectUsbSource(const PrintSelectUsbSource&) = delete;
     PrintSelectUsbSource& operator=(const PrintSelectUsbSource&) = delete;
 
-    // === Setup ===
+    // Setup
 
     /**
      * @brief Initialize with the source selector
@@ -118,7 +118,7 @@ class PrintSelectUsbSource {
      */
     void set_usb_manager(UsbManager* manager);
 
-    // === Callbacks ===
+    // Callbacks
 
     /**
      * @brief Set callback for when USB files are ready
@@ -134,7 +134,7 @@ class PrintSelectUsbSource {
         on_source_changed_ = std::move(callback);
     }
 
-    // === Source Selection ===
+    // Source Selection
 
     /**
      * @brief Switch to Printer (Moonraker) source
@@ -169,7 +169,7 @@ class PrintSelectUsbSource {
         return current_source_ == FileSource::USB;
     }
 
-    // === USB Drive Events ===
+    // USB Drive Events
 
     /**
      * @brief Handle USB drive insertion
@@ -217,7 +217,7 @@ class PrintSelectUsbSource {
         return moonraker_has_usb_access_;
     }
 
-    // === File Operations ===
+    // File Operations
 
     /**
      * @brief Refresh USB file list
@@ -241,18 +241,18 @@ class PrintSelectUsbSource {
     static void init_subjects();
 
   private:
-    // === Dependencies ===
+    // Dependencies
     UsbManager* usb_manager_ = nullptr;
 
-    // === Widget References ===
+    // Widget References
     lv_obj_t* source_selector_ = nullptr; // Container for all source buttons
 
-    // === State ===
+    // State
     FileSource current_source_ = FileSource::PRINTER;
     std::vector<UsbGcodeFile> usb_files_;
     bool moonraker_has_usb_access_ = false; ///< True if Moonraker has symlink to USB files
 
-    // === Callbacks ===
+    // Callbacks
     UsbFilesReadyCallback on_files_ready_;
     SourceChangedCallback on_source_changed_;
 
@@ -263,7 +263,7 @@ class PrintSelectUsbSource {
     /// Hand on_files_ready an empty list.
     void deliver_empty();
 
-    // === Internal Methods ===
+    // Internal Methods
 
     /**
      * @brief Update source subject — XML bindings handle button appearance

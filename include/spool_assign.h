@@ -183,7 +183,7 @@ enum class LaneTap {
 /// say "PLA"), so a line under it need not repeat the material.
 [[nodiscard]] bool product_names_material(const std::string& product, const std::string& material);
 
-// === Spool size ===
+// Spool size
 
 inline constexpr float kDefaultSpoolGrams = 1000.0f;
 

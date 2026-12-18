@@ -140,7 +140,7 @@ class AmsOverviewPanel : public PanelBase {
     AmsOverviewPanel(helix::PrinterState& printer_state, helix::IMoonrakerAPI* api);
     ~AmsOverviewPanel() override;
 
-    // === PanelBase Interface ===
+    // PanelBase Interface
     void init_subjects() override;
     void setup(lv_obj_t* panel, lv_obj_t* parent_screen) override;
     void on_activate() override;
@@ -219,7 +219,7 @@ class AmsOverviewPanel : public PanelBase {
         return unit_view_active_;
     }
 
-    // === Paging (unit view) ===
+    // Paging (unit view)
 
     /// Step one page. False, and nothing changes, at the last (first) page.
     bool next_page();
@@ -239,7 +239,7 @@ class AmsOverviewPanel : public PanelBase {
     }
 
   private:
-    // === Unit Card Management ===
+    // Unit Card Management
     struct UnitCard {
         lv_obj_t* card = nullptr;             // Card container (clickable)
         lv_obj_t* logo_image = nullptr;       // AMS type logo
@@ -274,7 +274,7 @@ class AmsOverviewPanel : public PanelBase {
     helix::ui::BypassSpoolWidgets bypass_widgets_{};
     void update_bypass_widgets_position();
 
-    // === Unit view state ===
+    // Unit view state
     static constexpr int kMaxDetailSlots = kAmsDetailMaxSlots;
     bool unit_view_active_ = false;         ///< The unit view is on screen, not the overview
     helix::ui::WidgetRef detail_container_; ///< Unit view root container (takes the swipe)
@@ -294,7 +294,7 @@ class AmsOverviewPanel : public PanelBase {
     /// laid out.
     std::map<std::string, std::string> laid_out_drawings_;
 
-    // === Pages ===
+    // Pages
     std::vector<helix::ui::UnitPage> pages_;
     /// Per page, the unit's identity: how a page is recognised again after the system
     /// changes shape (a unit's position in the backend's list is not stable).
@@ -303,7 +303,7 @@ class AmsOverviewPanel : public PanelBase {
     std::string shown_unit_key_; ///< identity of the unit on screen
     int pages_refreshes_ = 0;    ///< sync_pages() runs, for tests
 
-    // === Observers ===
+    // Observers
     ObserverGuard slots_version_observer_;
     ObserverGuard current_slot_observer_;    ///< Reactive highlight update when active slot changes
     ObserverGuard external_spool_observer_;  ///< Reactive updates when external spool color changes
@@ -313,12 +313,13 @@ class AmsOverviewPanel : public PanelBase {
     ObserverGuard dryer_version_observer_; ///< The stubs' drying glyph follows other units' dryers
     ObserverGuard page_count_observer_;    ///< The dots refit when pages come or go
     ObserverGuard lane_motion_observer_;   ///< The unit view's path streams a lane the unit moves
-    bool units_rebuild_pending_ = false;   ///< Coalesces rapid slots_version observer notifications
-    bool pages_sync_pending_ = false;      ///< One deferred sync_pages for every subject that fired
+    ObserverGuard bowden_progress_observer_; ///< The unit view's tip follows a bowden move
+    bool units_rebuild_pending_ = false; ///< Coalesces rapid slots_version observer notifications
+    bool pages_sync_pending_ = false;    ///< One deferred sync_pages for every subject that fired
     bool open_ = false;       ///< Pushed and not yet closed; a closed panel's card observers wait
     int units_refreshes_ = 0; ///< refresh_units() runs, for tests
 
-    // === Setup Helpers ===
+    // Setup Helpers
     /// Each card counts its unit's positions in @p backend's word for them
     /// (helix::lane_noun_for() its first lane), so a card reads "4 lanes" on AFC and
     /// "4 gates" on Happy Hare rather than always "4 slots".
@@ -377,7 +378,7 @@ class AmsOverviewPanel : public PanelBase {
     /// overview's cards on the next tick.
     void on_state_changed(const char* tag);
 
-    // === Unit view helpers ===
+    // Unit view helpers
     /// Rebuild the pages from the backend and show the chosen one. @p reopen lays the screen
     /// out afresh; @p focus_unit (a position in AmsSystemInfo::units) picks that unit's page,
     /// otherwise the unit on screen stays on screen while it still has a page, and the page
@@ -406,13 +407,13 @@ class AmsOverviewPanel : public PanelBase {
     /// The unit view's lane row scrolled sideways: its path and bypass spool follow the lanes.
     static void on_lane_row_scrolled(lv_event_t* e);
 
-    // === Slot Interaction ===
+    // Slot Interaction
     std::unique_ptr<helix::ui::AmsContextMenu> context_menu_; ///< Slot context menu (lazy init)
 
     void handle_detail_slot_tap(int global_slot_index);
     void show_detail_context_menu(int slot_index, lv_obj_t* near_widget);
 
-    // === Bypass Spool Interaction ===
+    // Bypass Spool Interaction
     // The overview's overlay sits on the system path canvas, the unit view's on its own
     // path canvas; both follow the same AmsState subjects.
     helix::ui::BypassSpoolWidgets page_bypass_widgets_{};
@@ -425,10 +426,10 @@ class AmsOverviewPanel : public PanelBase {
     void refresh_page_bypass(bool node);
     static void on_bypass_spool_clicked(lv_event_t* e);
 
-    // === Sidebar ===
+    // Sidebar
     std::unique_ptr<helix::ui::AmsOperationSidebar> sidebar_;
 
-    // === Event Handling ===
+    // Event Handling
     static void on_detail_slot_clicked(lv_event_t* e);
 };
 

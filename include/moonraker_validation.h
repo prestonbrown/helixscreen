@@ -415,9 +415,7 @@ inline bool is_safe_position(double position, const SafetyLimits& limits) {
            position <= limits.max_absolute_position_mm;
 }
 
-// ============================================================================
 // VALIDATION + ERROR HELPERS
-// ============================================================================
 // These functions combine validation with error callback invocation, reducing
 // the ~10-line boilerplate pattern repeated in every API method.
 //
@@ -581,9 +579,7 @@ inline bool reject_non_finite(std::initializer_list<double> values, const char* 
     return false; // All finite, continue
 }
 
-// ============================================================================
 // ERROR REPORTING HELPERS
-// ============================================================================
 // These functions consolidate the common pattern of:
 // 1. Check if callback exists
 // 2. Construct MoonrakerError with appropriate type

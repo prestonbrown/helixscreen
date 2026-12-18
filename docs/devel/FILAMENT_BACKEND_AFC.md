@@ -163,7 +163,7 @@ moving there.
 Fields present in production `AFC_lane` data but not in `AFC_stepper`:
 - `buffer: null` and `buffer_status: null` (OpenAMS has no buffers)
 - `dist_hub: 60` (OpenAMS, short distance) vs `1940-2230` (Box Turtle, long bowden)
-- `td1_td`, `td1_color`, `td1_scan_time` — the TD-1 inline scanner. `td1_color` lands on `SlotInfo::scanned_color_rgb`, never on `color_rgb`, and it is the lane's `tag_reading()`: a colour only, which Reset to tag puts back over a user's pick (`src/printer/ams_backend_afc.cpp#tag_reading`)
+- `td1_td`, `td1_color`, `td1_scan_time` — the TD-1 inline scanner. `td1_color` lands on `SlotInfo::scanned_color_rgb`, never on `color_rgb` and never in `tag_reading()`: the spool editor's Measured row offers it (Use Measured Color)
 
 ### Detection
 
@@ -233,6 +233,27 @@ reader, `afc::read_lane_identity`, and apply it through one step,
 | `lanes[]` | string[] | List of lane names |
 | `quiet_mode` | bool | Quiet mode state |
 | `led_state` | bool | LED strip on/off |
+
+**Statistics** (Moonraker database namespace `afc_stats`, no push): AFC writes it as it
+works, so `refresh_statistics()` fetches the whole namespace when the backend starts, when the
+Statistics screen opens, after a blade reset and once when each print ends. `afc::read_statistics()`
+(`include/afc_statistics.h`) reads:
+
+- per extruder, `<extruder>.cut.cut_total_since_changed`: the blade counter, limit
+  `[AFC] tool_cut_threshold` (default 10000) from `configfile.settings`, approaching from
+  1000 cuts before it and over at it, as AFC warns. **Reset** sends
+  `AFC_CHANGE_BLADE EXTRUDER=<extruder>`. AFC answers before its database writer thread
+  stores the zero, so the counter reads 0 at once and stays there until a fetch reads
+  less than the count it cleared (`afc::hold_pending_resets`);
+- toolchange counts: `extruder.change_count.{total, tool_load, tool_unload}` for the first
+  extruder, `<extruder>.cut.{total, ...}` for the others (AFC_extruder.py files them there),
+  the top-level `cut` / `toolchange_count` on an AFC that has not moved them yet;
+- `error_stats.{changes_without_error, total_load_errors, total_unload_errors}`;
+- `average_time.{tool_load, tool_unload, tool_change}`: running totals averaged over their
+  counts when `new_average_calc` is 1, running averages otherwise;
+- `<lane>.load_count` per lane.
+
+eSpooler motor runtime (`<espooler>.n20_runtime_fwd/rwd`) is not read.
 
 ### Lane identity and edits
 
@@ -1107,9 +1128,9 @@ Two DEV unit types read RFID tags themselves and publish what they read on the u
 | ACE (`AFC_ACE`) | `ace_slots[]`: `index`, `rfid`, `material`, `color` (`[r,g,b]`), `sku`, `uid` | A slot whose `rfid` is `2` (identified) states its material and color, read with the ACE backend's own slot readers (`helix::ace::read_tag_state`, `read_slot_material`, `parse_slot_color`). Any other `rfid` is no reading. The lane is matched to its slot by `AFC_lane.lane`, its 1-based position in the unit (AFC_ACE.py `_build_slot_map`) |
 | CFS (`AFC_CFS`, 1e400e2) | `cfs.lanes.<lane>.tag`: `material`, `color` (bare hex), `weight` (g), `spool_id`, or null | Material, color, weight as the spool's total, and a Spoolman spool id above 1. A null tag (the last read found none) clears the lane's reading |
 
-`AmsBackendAfc::tag_reading()` returns that tag, with the TD-1's color standing in where
-the tag states none, so the spool editor's tag view and Reset to tag work as on the native
-ACE and CFS backends. AFC applies a tag itself (`SET_COLOR` / `SET_MATERIAL` /
+`AmsBackendAfc::tag_reading()` returns that tag and nothing else, so the spool editor's tag
+view and Reset to tag work as on the native ACE and CFS backends. A TD-1 scan is the slot's
+measurement (`scanned_color_rgb`), shown on the editor's own Measured row. AFC applies a tag itself (`SET_COLOR` / `SET_MATERIAL` /
 `SET_SPOOL_ID`), so nothing here writes one back.
 
 #### Unit drawings

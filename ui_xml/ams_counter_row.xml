@@ -1,0 +1,24 @@
+<?xml version="1.0"?>
+<!-- Copyright (C) 2026 356C LLC -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- One maintenance counter on the Statistics screen: its name, its count against
+     its limit in a pill colored by state, and a Reset button.
+     AmsStatisticsOverlay creates one per counter; index is its position. -->
+<component>
+  <api>
+    <prop name="label" type="string" default=""/>
+    <prop name="description" type="string" default=""/>
+    <prop name="value" type="string" default=""/>
+    <prop name="variant" type="string" default="muted"/>
+    <prop name="index" type="string" default=""/>
+    <!-- "false" for a counter the backend cannot reset: no button. -->
+    <prop name="resettable" type="string" default="true"/>
+  </api>
+  <view extends="setting_row" label="$label" description="$description">
+    <status_pill name="counter_value" text="$value" variant="$variant"/>
+    <ui_button name="btn_reset_counter"
+               height="#button_height_sm" text="Reset" variant="secondary" hidden_if_prop_eq="$resettable|false">
+      <event_cb trigger="clicked" callback="on_ams_statistics_reset_counter" user_data="$index"/>
+    </ui_button>
+  </view>
+</component>

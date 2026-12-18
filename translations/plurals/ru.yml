@@ -36,6 +36,10 @@ translations:
     one: '%lu день назад'
     few: '%lu дня назад'
     many: '%lu дней назад'
+  '%lu sensors':
+    one: '%lu датчик'
+    few: '%lu датчика'
+    many: '%lu датчиков'
   '%u layers':
     one: '%u слой'
     few: '%u слоя'
