@@ -2,6 +2,8 @@
 
 #include "ota_update_esp.h"
 
+#include "ui_notification.h"
+
 #include "app_globals.h"
 #include "esp_http_lane.h"
 #include "esp_ota_ops.h"
@@ -17,6 +19,7 @@
 #include "recovery_handoff.h"
 #include "sdkconfig.h"
 #include "system/ota_update.h"
+#include "system/request_note.h"
 #include "trusted_release_keys.h"
 
 #include <spdlog/spdlog.h>
@@ -30,6 +33,7 @@
 #include <iterator>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <string>
 
 namespace {
@@ -247,7 +251,39 @@ extern "C" void ota_update_request(int channel_index) {
         s_requested.store(channel_index);
 }
 
+namespace {
+std::mutex s_unserved_mutex;
+std::string s_unserved_message;
+std::string s_unserved_detail;
+} // namespace
+
+extern "C" void ota_update_take_unserved(void) {
+    using helix::recovery::UpdateNotice;
+    const auto request = helix::esp::handoff::read_request();
+    const helix::recovery::UnservedRequest unserved = helix::recovery::unserved_request(
+        helix::esp::handoff::read_request_note(),
+        request ? std::optional<std::string>(request->version) : std::nullopt);
+    helix::esp::handoff::clear_request_note();
+    if (unserved.notice == UpdateNotice::None)
+        return;
+    const bool no_wifi = unserved.notice == UpdateNotice::NoWifi;
+    spdlog::warn("[OTA] the update to {} did not run: {}", unserved.version,
+                 no_wifi ? "recovery could not join WiFi" : "recovery stopped");
+    std::lock_guard<std::mutex> lock(s_unserved_mutex);
+    s_unserved_message = "Update to v" + unserved.version + " didn't run";
+    s_unserved_detail = no_wifi ? "The updater couldn't join WiFi. Try again when it's back."
+                                : "The updater stopped. Try the update again.";
+}
+
 extern "C" void ota_update_poll(void) {
+    {
+        std::lock_guard<std::mutex> lock(s_unserved_mutex);
+        if (!s_unserved_message.empty()) {
+            ui_notification_warning_sticky(s_unserved_message.c_str(), s_unserved_detail.c_str());
+            s_unserved_message.clear();
+            s_unserved_detail.clear();
+        }
+    }
     if (s_installing.load()) {
         if (!s_notice)
             show_install_notice();

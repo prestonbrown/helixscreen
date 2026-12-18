@@ -23,6 +23,10 @@ void ota_update_request(int channel_index);
 /// it reads the print lifecycle.
 void ota_update_poll(void);
 
+/// Reports, once, an update the recovery app gave back without installing it
+/// (recovery::unserved_request()) and clears recovery's note. Call before the request is cleared;
+/// the notice shows at the next ota_update_poll().
+void ota_update_take_unserved(void);
 /// Set by the display glue: told true when an update screen comes up (flash is about to be
 /// written) and false when it ends, so the panel can hold steady while the cache is off.
 void ota_update_set_screen_hook(void (*hook)(bool update_screen_up));

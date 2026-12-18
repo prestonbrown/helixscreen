@@ -5,6 +5,7 @@
 #include "esp_app_desc.h"
 #include "esp_log.h"
 #include "esp_ota_ops.h"
+#include "ota_update_esp.h"
 #include "recovery_handoff_c.h"
 #include "sdkconfig.h"
 
@@ -30,10 +31,12 @@ void ota_health_confirm(void) {
     ESP_LOGI(TAG, "running slot=%s version=%s", running->label, desc->version);
 
     // Matching assets end whatever stop the recovery history caused, and a later app never
-    // inherits its count. A healthy app also drops any install request it left behind. Here rather
-    // than at the boot check: NVS starts after the boot's internal-RAM gates have passed.
+    // inherits its count. A healthy app also reports an update recovery gave back, then drops any
+    // install request it left behind. Here rather than at the boot check: NVS starts after the
+    // boot's internal-RAM gates have passed.
     if (s_assets_ready) {
         asset_recovery_forget_history();
+        ota_update_take_unserved();
         recovery_handoff_clear_request();
     }
     if (!running_image_pending()) {

@@ -21,6 +21,7 @@ constexpr char kKeySize[] = "req_size";
 constexpr char kKeyDowngrade[] = "req_down";
 constexpr char kKeyAttempts[] = "req_try";
 constexpr char kKeySavedChannel[] = "channel";
+constexpr char kKeyNote[] = "req_note";
 
 } // namespace
 
@@ -111,6 +112,34 @@ void clear_request() {
     nvs_erase_key(h, kKeyDowngrade);
     nvs_erase_key(h, kKeyAttempts);
     nvs_commit(h);
+    nvs_close(h);
+}
+
+void write_request_note(const std::string& note) {
+    nvs_handle_t h;
+    if (nvs_open(kNamespace, NVS_READWRITE, &h) != ESP_OK)
+        return;
+    if (nvs_set_str(h, kKeyNote, note.c_str()) == ESP_OK)
+        nvs_commit(h);
+    nvs_close(h);
+}
+
+std::string read_request_note() {
+    std::string note;
+    nvs_handle_t h;
+    if (nvs_open(kNamespace, NVS_READONLY, &h) == ESP_OK) {
+        nvs_read_string(h, kKeyNote, note);
+        nvs_close(h);
+    }
+    return note;
+}
+
+void clear_request_note() {
+    nvs_handle_t h;
+    if (nvs_open(kNamespace, NVS_READWRITE, &h) != ESP_OK)
+        return;
+    if (nvs_erase_key(h, kKeyNote) == ESP_OK)
+        nvs_commit(h);
     nvs_close(h);
 }
 

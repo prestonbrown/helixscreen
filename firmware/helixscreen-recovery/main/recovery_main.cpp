@@ -23,6 +23,7 @@
 #include "recovery_install.h"
 #include "recovery_wifi.h"
 #include "system/recovery_plan.h"
+#include "system/request_note.h"
 
 #include <map>
 #include <optional>
@@ -144,6 +145,11 @@ void show_progress(int percent) {
     }
     show("Starting HelixScreen", "");
     restart_after(500);
+}
+
+// Leaves the app a note on a request given up without an install, for it to report once.
+void give_back(const esp::handoff::Request& request, recovery::UpdateNotice why) {
+    esp::handoff::write_request_note(recovery::encode_request_note(why, request.version));
 }
 
 recovery::ResetCause reset_cause(esp_reset_reason_t reason) {
@@ -286,6 +292,7 @@ void install_requested(const esp::handoff::Request& request, const esp_partition
         restart_after(kRetryMs);
     }
     ESP_LOGW(kTag, "request for %s void: %s", request.version.c_str(), error.c_str());
+    give_back(request, recovery::UpdateNotice::Stopped);
     esp::handoff::clear_request();
 }
 
@@ -442,8 +449,10 @@ extern "C" void app_main(void) {
              static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_8BIT)),
              static_cast<unsigned>(heap_caps_get_largest_free_block(MALLOC_CAP_8BIT)));
 
-    if (plan.drop_request)
+    if (plan.drop_request) {
+        give_back(*request, recovery::UpdateNotice::Stopped);
         esp::handoff::clear_request();
+    }
     if (plan.action == Action::BootMain) {
         if (plan.retry_start)
             show("Recovery", "HelixScreen restarted before it finished starting. Starting it "
@@ -459,8 +468,10 @@ extern "C" void app_main(void) {
     if (plan.action == Action::InstallRequested)
         esp::handoff::note_request_attempt();
     if (!ensure_network(plan.provision_first, plan.portal_allowed)) {
-        // The app that asked is still whole: back to it, which retries the update itself.
+        // The app that asked is still whole: back to it, which tells the user the update did not
+        // run and clears the request.
         if (!plan.portal_allowed) {
+            give_back(*request, recovery::UpdateNotice::NoWifi);
             show("Recovery", "The saved WiFi network did not answer. Starting HelixScreen...",
                  RECOVERY_INK_ERROR);
             boot_app();

@@ -244,7 +244,9 @@ host tests (`[ota_update]`, `[recovery_plan]`); the board's side is `components/
   dies in counts whatever the reset reason; three of those (or brownouts) with no app to boot stop recovery on a
   dim "power supply is too weak" notice that retries after 1, 4, then 24 hours; recovery's backlight is a fixed 40%; ota_0 is written header-last, so a cut or refused install never
   leaves a bootable image; the setup portal retries the saved network every 3 minutes and gives up
-  after 20. A confirmed app clears any request left in NVS.
+  after 20. A request recovery gives up without installing (no WiFi, dropped after its attempts, or no longer
+  served) leaves a note (`req_note`, `system/request_note.h`); the app shows "Update to vX didn't run" with the
+  reason once it confirms, then clears the note and any request left in NVS.
 - Every start recovery hands to the app must confirm (about 7 s in), or the bootloader marks it aborted. A start
   cut by a power-on or brownout reset did not fail: recovery starts the same image again, with no download, up to
   twice (`recovery::kUnconfirmedRetries`). Past that a brownout waits on the "too weak to start HelixScreen"

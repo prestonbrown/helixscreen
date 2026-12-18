@@ -2,6 +2,7 @@
 
 #include "../test_helpers/minisign_test_key.h"
 #include "system/recovery_plan.h"
+#include "system/request_note.h"
 
 #include <string>
 #include <vector>
@@ -548,4 +549,36 @@ TEST_CASE("Recovery plan: a start that confirmed clears the retries", "[recovery
         CHECK(p.unconfirmed == 0);
         CHECK_FALSE(p.retry_start);
     }
+}
+
+TEST_CASE("Recovery plan: an update recovery gave back is reported once, with its reason",
+          "[recovery_plan]") {
+    const std::optional<std::string> none;
+    const std::string note = encode_request_note(UpdateNotice::NoWifi, "1.2.0-beta.2");
+
+    // Recovery could not join WiFi and started the app again with the request still stored.
+    UnservedRequest r = unserved_request(note, std::string("1.2.0-beta.2"));
+    CHECK(r.notice == UpdateNotice::NoWifi);
+    CHECK(r.version == "1.2.0-beta.2");
+    // A request it dropped is gone; the note alone still names it.
+    r = unserved_request(note, none);
+    CHECK(r.notice == UpdateNotice::NoWifi);
+    CHECK(r.version == "1.2.0-beta.2");
+    r = unserved_request(encode_request_note(UpdateNotice::Stopped, "1.2.0"), none);
+    CHECK(r.notice == UpdateNotice::Stopped);
+    CHECK(r.version == "1.2.0");
+
+    // A request still there with no note: recovery stopped without saying why.
+    r = unserved_request("", std::string("1.2.0"));
+    CHECK(r.notice == UpdateNotice::Stopped);
+    CHECK(r.version == "1.2.0");
+    r = unserved_request("garbage", std::string("1.2.0"));
+    CHECK(r.notice == UpdateNotice::Stopped);
+    CHECK(r.version == "1.2.0");
+
+    // Nothing to report.
+    CHECK(unserved_request("", none).notice == UpdateNotice::None);
+    CHECK(unserved_request("garbage", none).notice == UpdateNotice::None);
+    CHECK(unserved_request(encode_request_note(UpdateNotice::NoWifi, ""), none).notice ==
+          UpdateNotice::None);
 }

@@ -61,6 +61,12 @@ void clear_request();
 int request_attempts();
 void note_request_attempt();
 
+/// A note the recovery app leaves when it gives a request up without installing it
+/// (recovery::encode_request_note()). The app reports it once and clears it.
+void write_request_note(const std::string& note);
+std::string read_request_note();
+void clear_request_note();
+
 /// The channel the last request named, or empty.
 std::string saved_channel();
 
