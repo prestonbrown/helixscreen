@@ -367,6 +367,9 @@ void TipLine::handle_clicked() {
 
 void TipLine::clicked_cb(lv_event_t* e) {
     LVGL_SAFE_EVENT_CB_BEGIN("[TipLine] tip_text_clicked_cb");
+    // The tip sits inside tiles whose own tap navigates (Print Status), and the
+    // home grid makes every child bubble: the tip's tap is the tip's alone.
+    lv_event_stop_bubbling(e);
     auto* target = static_cast<lv_obj_t*>(lv_event_get_current_target(e));
     if (auto* self = target ? static_cast<TipLine*>(lv_obj_get_user_data(target)) : nullptr) {
         self->handle_clicked();
