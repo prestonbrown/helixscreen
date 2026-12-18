@@ -22,7 +22,9 @@ SCRIPT="scripts/dev-release.sh"
 }
 
 @test "dev-release checks the platform before it asks for any tool or credential" {
-    run env -i PATH=/usr/bin:/bin bash "$SCRIPT" --platform nope
+    # The sandbox shims stay first: env -i also drops the exported function layer.
+    run env -i PATH="$HELIX_TEST_SANDBOX_BIN:/usr/bin:/bin" \
+        HELIX_TEST_SANDBOX_LEDGER="$HELIX_TEST_SANDBOX_LEDGER" bash "$SCRIPT" --platform nope
     [ "$status" -eq 1 ]
     contains "Invalid platform" "$output"
     lacks "aws CLI not found" "$output"
