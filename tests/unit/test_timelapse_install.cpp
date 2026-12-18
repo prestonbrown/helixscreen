@@ -328,6 +328,10 @@ struct LocalInstallFixture : public LVGLTestFixture {
         saved_home_ = home ? home : "";
         std::filesystem::create_directories(home_dir_);
         setenv("HOME", home_dir_.c_str(), 1);
+        // The lookup stays inside this dir, so the case reads the same under any
+        // build layout and never reaches the repository's install.sh.
+        std::filesystem::create_directories(script_root + "/moonraker-plugin");
+        std::ofstream(script_root + "/moonraker-plugin/install.sh") << "#!/bin/sh\n";
         get_printer_state().init_subjects(false);
         get_printer_state().set_moonraker_is_remote(false);
         set_job_holds(false);
@@ -342,6 +346,7 @@ struct LocalInstallFixture : public LVGLTestFixture {
         }
         std::error_code ec;
         std::filesystem::remove_all(home_dir_, ec);
+        std::filesystem::remove_all(script_root, ec);
     }
     static void set_job_holds(bool holds) {
         lv_subject_set_int(get_printer_state().print_state().get_job_holds_machine_subject(),
@@ -371,6 +376,7 @@ struct LocalInstallFixture : public LVGLTestFixture {
     }
 
     MoonrakerClientMock client;
+    std::string script_root = helix::test::unique_temp_dir("timelapse_install_script");
 
   private:
     bool had_home_ = false;
@@ -412,6 +418,7 @@ TEST_CASE_METHOD(LocalInstallFixture,
     overlay.init_subjects();
     GatedRunner gate;
     overlay.set_process_runner(gate.runner());
+    overlay.set_plugin_script_root(script_root);
 
     overlay.on_activate();
     REQUIRE(settle_until([&] { return gate.calls.load() == 1; }));
@@ -437,6 +444,7 @@ TEST_CASE_METHOD(LocalInstallFixture, "a print started during the install holds 
     overlay.init_subjects();
     GatedRunner gate;
     overlay.set_process_runner(gate.runner());
+    overlay.set_plugin_script_root(script_root);
     overlay.on_activate();
     REQUIRE(settle_until([&] { return gate.calls.load() == 1; }));
 
@@ -471,6 +479,7 @@ TEST_CASE_METHOD(LocalInstallFixture, "no HOME to clone under takes the SSH rout
     GatedRunner gate;
     gate.released.store(true);
     overlay.set_process_runner(gate.runner());
+    overlay.set_plugin_script_root(script_root);
 
     SECTION("unset") {
         unsetenv("HOME");
