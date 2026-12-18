@@ -1442,7 +1442,28 @@ use_local_tarball() {
     local dest
     dest=$(_archive_tmp_path)
     if [ "$src" != "$dest" ]; then
-        :
+        # A symlink resolves relative to its own directory, so one made in TMP_DIR
+        # to a relative $src would dangle. Resolve first; an empty answer keeps
+        # $src as written.
+        local abs_src
+        abs_src=$(host_canonical_path "$src" 2>/dev/null) || abs_src=""
+        [ -n "$abs_src" ] || abs_src="$src"
+
+        # `|| true` on each attempt: under set -e a failed ln or cp must reach the
+        # readable check below, which is what decides.
+        rm -f "$dest"
+        ln -sf "$abs_src" "$dest" 2>/dev/null || true
+        if [ ! -r "$dest" ]; then
+            # No symlinks (FAT/exFAT), or the link dangles: copy instead.
+            rm -f "$dest"
+            cp "$abs_src" "$dest" 2>/dev/null || true
+        fi
+        if [ ! -r "$dest" ]; then
+            log_error "Failed to stage archive at $dest"
+            log_error "  Source: $abs_src"
+            log_error "  Check that the source file exists and the temp directory is writable."
+            exit 1
+        fi
     fi
 
     local size
