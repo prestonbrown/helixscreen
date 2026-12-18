@@ -426,15 +426,19 @@ class TestUploadHold:
 
     @pytest.mark.asyncio
     async def test_a_flow_mismatch_asks_the_screen_but_never_holds_a_start(self, component):
-        apis = component.klippy_apis
-        apis.extruders = {"extruder": {"nozzle_diameter": 0.4, "nozzle_volume_type": "standard"}}
         record = _record()
         record["header"]["nozzle_volume_types"] = ["High Flow"]
         await _setup(component, record=record)
+        apis = component.klippy_apis
+        apis.extruders = {"extruder": {"nozzle_diameter": 0.4, "nozzle_volume_type": "standard"}}
         result = await _upload(component)
         assert result["print_started"] is True
         apis.query_objects.assert_any_await(
             {"extruder": ["nozzle_diameter", "nozzle_volume_type"]})
+        limits, _why = await component.fit_check._limits()
+        findings = helix_fitcheck.check_fit(limits, helix_fitcheck.fit_file_from_record(record))
+        assert [(f["kind"], f["severity"]) for f in findings] == \
+            [(helix_fitcheck.KIND_NOZZLE_FLOW_MISMATCH, helix_fitcheck.SEVERITY_WARN)]
 
     @pytest.mark.asyncio
     async def test_a_printer_reporting_no_nozzle_is_judged_by_its_config(self, component):
@@ -442,12 +446,15 @@ class TestUploadHold:
         record["header"]["nozzle_volume_types"] = ["High Flow"]
         await _setup(component, record=record)
         assert (await _upload(component))["print_started"] is True
+        limits, _why = await component.fit_check._limits()
+        assert limits["nozzle_diameters"] == [0.4]
+        assert limits["nozzle_volume_types"] == []
 
     @pytest.mark.asyncio
     async def test_a_failed_extruder_query_still_enforces_the_configs_limits(self, component,
                                                                              caplog):
-        component.klippy_apis.extruder_error = RuntimeError("timeout")
         await _setup(component, record=_record(x_max=221.0))
+        component.klippy_apis.extruder_error = RuntimeError("timeout")
         with caplog.at_level(logging.INFO):
             result = await _upload(component)
         assert result["print_started"] is False
