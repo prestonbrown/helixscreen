@@ -31,3 +31,11 @@ TEST_CASE("a stray tap that closes the setup hint leaves the portal up and shows
 TEST_CASE("a hint closed after the portal ended is not shown again", "[esp32][setup_hint]") {
     CHECK(on_setup_hint_closed(SetupHintClose::Dismissed, false) == SetupHintAction::Nothing);
 }
+
+TEST_CASE("with no saved network the portal outlasts its time cap", "[esp32][setup_hint]") {
+    CHECK(helix::esp::on_portal_cap(false) == helix::esp::PortalCapAction::Extend);
+}
+
+TEST_CASE("with a saved network the portal closes at its time cap", "[esp32][setup_hint]") {
+    CHECK(helix::esp::on_portal_cap(true) == helix::esp::PortalCapAction::Close);
+}

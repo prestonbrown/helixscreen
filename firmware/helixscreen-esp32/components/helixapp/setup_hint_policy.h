@@ -3,8 +3,8 @@
 #pragma once
 
 // While the first-run WiFi portal runs, a hint on the screen names the SoftAP to join
-// and the address to open. Free of ESP-IDF so the host suite tests the decision;
-// provisioning_esp.cpp maps the modal's callbacks onto it.
+// and the address to open, and a time cap decides when an unused portal gives up. Free of ESP-IDF
+// so the host suite tests the decision; provisioning_esp.cpp maps the modal's callbacks onto it.
 
 namespace helix::esp {
 
@@ -29,6 +29,19 @@ inline SetupHintAction on_setup_hint_closed(SetupHintClose how, bool portal_runn
         return SetupHintAction::EndPortal;
     }
     return portal_running ? SetupHintAction::ShowAgain : SetupHintAction::Nothing;
+}
+
+/// What the portal does each time its time cap comes round.
+enum class PortalCapAction {
+    Close,  ///< Take the SoftAP down and let the bounded startup wait run.
+    Extend, ///< Keep the portal up for another cap.
+};
+
+/// The cap exists so a board with a saved network gets on to joining it. With no saved
+/// network the portal is the only setup screen, and closing it leaves nothing to do, so
+/// it stays up until it is used, the button is pressed, or the station joins.
+inline PortalCapAction on_portal_cap(bool saved_network) {
+    return saved_network ? PortalCapAction::Close : PortalCapAction::Extend;
 }
 
 } // namespace helix::esp

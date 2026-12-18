@@ -109,12 +109,14 @@ constexpr int kDnsRecvTimeoutMs = 250; // bounds how often the poll loop re-chec
 constexpr int kSaveJoinTimeoutMs = 40000;
 constexpr int kSavePollMs = 200;
 
-// Ceiling on how long the portal keeps the net thread parked. Nothing else
-// ends an unattended session: the dismiss flag needs a touch and s_join_succeeded
-// needs someone to submit the form, so without this the thread waits forever and
-// the bounded startup wait in app_boot.cpp never gets to run. Sized for a human
-// doing the whole flow by hand — find the SSID, switch networks, type a
-// password — not for the happy path.
+// How often an unused portal asks whether to give up (setup_hint_policy.h#on_portal_cap).
+// With a saved network (one Settings > Network stored while the portal was up, but that
+// has not associated yet), the portal closes here so the net thread exits and the
+// bounded startup wait in app_boot.cpp gets to run. With none, the portal is the only
+// setup screen and stays up until it is used, its button is pressed or the station
+// joins: the thread's stack and the SoftAP are then held for as long as the board
+// has nothing to connect to. Sized for a human doing the whole flow by hand (find
+// the SSID, switch networks, type a password), not for the happy path.
 constexpr uint64_t kPortalMaxUs = 10ULL * 60 * 1'000'000; // 10 min
 
 // ---------------------------------------------------------------------------
@@ -696,17 +698,21 @@ bool provisioning_run_portal() {
     // its kDnsRecvTimeoutMs ceiling. Counting iterations would therefore run the
     // clock fast precisely while a client is talking to the portal — the case
     // that most needs the full window.
-    const uint64_t portal_deadline_us = static_cast<uint64_t>(esp_timer_get_time()) + kPortalMaxUs;
+    uint64_t portal_deadline_us = static_cast<uint64_t>(esp_timer_get_time()) + kPortalMaxUs;
     bool portal_expired = false;
     while (!s_dismiss_requested.load() && !s_join_succeeded.load() && !wifi->is_connected()) {
         if (static_cast<uint64_t>(esp_timer_get_time()) >= portal_deadline_us) {
-            portal_expired = true;
-            break;
+            if (helix::esp::on_portal_cap(read_stored_ssid_present()) ==
+                helix::esp::PortalCapAction::Close) {
+                portal_expired = true;
+                break;
+            }
+            portal_deadline_us += kPortalMaxUs;
         }
         helix::esp::portal::dns_pump_once(dns_sock, ip_info.ip.addr);
     }
     if (portal_expired) {
-        ESP_LOGI(TAG, "portal: no one provisioned within %llu s — closing",
+        ESP_LOGI(TAG, "portal: a network is saved and the portal went unused for %llu s — closing",
                  (unsigned long long)(kPortalMaxUs / 1'000'000));
     }
 
