@@ -35,6 +35,7 @@
 #include "portal_common.h"
 #include "recovery_handoff.h"
 #include "sdkconfig.h"
+#include "setup_hint_policy.h"
 
 #if CONFIG_HELIX_MOCK_PRINTER
 
@@ -123,6 +124,9 @@ constexpr uint64_t kPortalMaxUs = 10ULL * 60 * 1'000'000; // 10 min
 // ---------------------------------------------------------------------------
 
 std::atomic<bool> s_dismiss_requested{false};
+// Set from just before the hint first shows until the portal loop exits: a hint
+// closed by anything but its button comes back while this holds.
+std::atomic<bool> s_portal_running{false};
 std::atomic<bool> s_join_succeeded{false};
 
 enum class JoinState { PENDING, CONNECTED, FAILED };
@@ -178,27 +182,53 @@ bool read_stored_ssid_present() {
 // pattern) — translated static copy, interpolated dynamic values.
 // ---------------------------------------------------------------------------
 
-// Fires on ANY close path (button press, backdrop tap, ESC) - every one of
-// them ends in the stack entry's teardown, so LV_EVENT_DELETE reliably covers
-// all of them for nulling the handle. The requested-flag half of the job runs
-// in the alert's own callback; this hook is idempotent about it.
-void on_modal_deleted(lv_event_t*) {
-    s_dismiss_requested.store(true);
-    s_alert_dialog = nullptr;
+// Fires on ANY close path. A re-shown hint's dialog replaces the handle before the
+// old one finishes its exit animation, so only the dialog the handle names clears it.
+void on_modal_deleted(lv_event_t* e) {
+    if (s_alert_dialog == static_cast<lv_obj_t*>(lv_event_get_target(e))) {
+        s_alert_dialog = nullptr;
+    }
+}
+
+void show_instructions_modal(std::string ssid, std::string ip);
+
+// The hint's callbacks, on the LVGL thread. setup_hint_policy.h decides.
+void on_hint_closed(helix::esp::SetupHintClose how, const std::string& ssid,
+                    const std::string& ip) {
+    switch (helix::esp::on_setup_hint_closed(how, s_portal_running.load())) {
+    case helix::esp::SetupHintAction::EndPortal:
+        s_dismiss_requested.store(true);
+        break;
+    case helix::esp::SetupHintAction::ShowAgain:
+        show_instructions_modal(ssid, ip);
+        break;
+    case helix::esp::SetupHintAction::Nothing:
+        break;
+    }
 }
 
 void show_instructions_modal(std::string ssid, std::string ip) {
     helix::ui::queue_update("provisioning::show_modal", [ssid, ip]() {
+        // A portal that closed after this was queued queues its hide after it
+        // too, but one that closed first must not get its hint back.
+        if (!s_portal_running.load()) {
+            return;
+        }
         std::string title = lv_tr("Set Up WiFi");
         std::string message =
             fmt::format(lv_tr("On your phone or computer, join the WiFi network \"{}\", then "
                               "open http://{} in a browser to finish setup."),
                         ssid, ip);
-        // modal_alert closes itself on the button press; the callback carries
-        // the flag, the DELETE hook below carries the handle.
+        // The button carries on_ok; every other close (backdrop tap, ESC, a stack
+        // sweep) reaches on_dismiss. The DELETE hook below only tracks the handle.
+        helix::ui::AlertOptions options;
+        options.on_dismiss = [ssid, ip]() {
+            on_hint_closed(helix::esp::SetupHintClose::Dismissed, ssid, ip);
+        };
         lv_obj_t* dialog = helix::ui::modal_alert(
             title.c_str(), message.c_str(), ModalSeverity::Info, lv_tr("Use Settings Instead"),
-            []() { s_dismiss_requested.store(true); });
+            [ssid, ip]() { on_hint_closed(helix::esp::SetupHintClose::SettingsButton, ssid, ip); },
+            options);
         if (dialog) {
             s_alert_dialog = dialog;
             lv_obj_add_event_cb(dialog, on_modal_deleted, LV_EVENT_DELETE, nullptr);
@@ -588,6 +618,7 @@ bool provisioning_needed() {
 bool provisioning_run_portal() {
     s_dismiss_requested.store(false);
     s_join_succeeded.store(false);
+    s_portal_running.store(false);
     s_ap_ssid = helix::esp::portal::ap_ssid();
 
     if (!s_ap_netif) {
@@ -629,6 +660,7 @@ bool provisioning_run_portal() {
     esp_ip4addr_ntoa(&ip_info.ip, ip_str, static_cast<int>(sizeof(ip_str)));
 
     ESP_LOGI(TAG, "portal: SoftAP '%s' up, portal at http://%s", s_ap_ssid.c_str(), ip_str);
+    s_portal_running.store(true);
     show_instructions_modal(s_ap_ssid, ip_str);
 
     auto wifi = helix::get_wifi_manager();
@@ -644,6 +676,7 @@ bool provisioning_run_portal() {
         if (dns_sock >= 0) {
             close(dns_sock);
         }
+        s_portal_running.store(false);
         hide_instructions_modal();
         esp_wifi_set_mode(WIFI_MODE_STA);
         return false;
@@ -677,6 +710,7 @@ bool provisioning_run_portal() {
                  (unsigned long long)(kPortalMaxUs / 1'000'000));
     }
 
+    s_portal_running.store(false);
     close(dns_sock);
     stop_httpd();
     // Drop back to STA-only. STA's own config/connect state (owned by
@@ -686,8 +720,8 @@ bool provisioning_run_portal() {
 
     bool joined = s_join_succeeded.load() || wifi->is_connected();
     if (joined || portal_expired) {
-        // Dismiss path already hid it via on_modal_deleted; the expiry path has
-        // nobody to hide it, and leaving it up would outlive the AP it points at.
+        // The Settings button already closed the hint; a join or the expiry has
+        // nobody else to hide it, and leaving it up would outlive the AP it points at.
         hide_instructions_modal();
     }
     ESP_LOGI(TAG, "portal: closed (%s)", joined ? "joined" : "dismissed");

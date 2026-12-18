@@ -1,0 +1,33 @@
+// Copyright (C) 2026 356C LLC
+// SPDX-License-Identifier: GPL-3.0-or-later
+//
+// TEST_MIRROR_OK: exercises the shipped ESP32 header unmodified --
+//                 firmware/helixscreen-esp32/components/helixapp/setup_hint_policy.h. That
+//                 is production firmware code; this gate only scans include/ and src/, so
+//                 a firmware/ include reads to it as no include at all.
+
+/**
+ * @file test_esp32_setup_hint_policy.cpp
+ * @brief Only the setup hint's own button ends the first-run WiFi portal.
+ */
+
+#include "firmware/helixscreen-esp32/components/helixapp/setup_hint_policy.h"
+
+#include "../catch_amalgamated.hpp"
+
+using helix::esp::on_setup_hint_closed;
+using helix::esp::SetupHintAction;
+using helix::esp::SetupHintClose;
+
+TEST_CASE("the setup hint's Settings button ends the portal", "[esp32][setup_hint]") {
+    CHECK(on_setup_hint_closed(SetupHintClose::SettingsButton, true) == SetupHintAction::EndPortal);
+}
+
+TEST_CASE("a stray tap that closes the setup hint leaves the portal up and shows the hint again",
+          "[esp32][setup_hint]") {
+    CHECK(on_setup_hint_closed(SetupHintClose::Dismissed, true) == SetupHintAction::ShowAgain);
+}
+
+TEST_CASE("a hint closed after the portal ended is not shown again", "[esp32][setup_hint]") {
+    CHECK(on_setup_hint_closed(SetupHintClose::Dismissed, false) == SetupHintAction::Nothing);
+}
