@@ -10,7 +10,7 @@ GUARD="$PWD/firmware/helixscreen-esp32/bench_guard.cmake"
 
 setup() {
     TEST_DIR="$(mktemp -d)"
-    unset HELIX_SDKCONFIG_OVERLAY HELIX_BENCH_VERSION
+    unset HELIX_SDKCONFIG_OVERLAY HELIX_BENCH_VERSION HELIX_RECOVERY_BIN
 }
 
 teardown() {
@@ -81,4 +81,11 @@ guard() {
 
     HELIX_BENCH_VERSION= run cmake -P "$TEST_DIR/run.cmake"
     [ "$status" -eq 0 ] || fail "$output"
+}
+
+@test "a recovery image named in the environment refuses" {
+    guard
+    HELIX_RECOVERY_BIN=/tmp/bench/helixscreen_recovery.bin run cmake -P "$TEST_DIR/run.cmake"
+    [ "$status" -ne 0 ] || fail "accepted a recovery image from outside the build"
+    [[ "$output" == *"HELIX_RECOVERY_BIN"* ]] || fail "$output"
 }
