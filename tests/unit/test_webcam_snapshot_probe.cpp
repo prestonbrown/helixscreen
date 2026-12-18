@@ -48,6 +48,9 @@ const std::string kJpegBody = "\xFF\xD8\xFF\xE0 fake jpeg payload \xFF\xD9";
 /// The probe fixtures, served for the life of the object.
 class ProbeServer : public test::LoopbackHttpServer {
   public:
+    ~ProbeServer() {
+        stop();
+    }
     ProbeServer() {
         service().GET("/fast.jpg", [](HttpRequest*, HttpResponse* resp) {
             resp->content_type = APPLICATION_OCTET_STREAM;

@@ -175,7 +175,8 @@ TEST_CASE_METHOD(LVGLTestFixture,
         helix::ui::UpdateQueue::instance().drain();
     };
     const auto cuts = [&] {
-        const auto* c = find(stats->get_statistics(), "blade:extruder");
+        const auto statistics = stats->get_statistics();
+        const auto* c = find(statistics, "blade:extruder");
         return c ? c->count : -1;
     };
     stats->refresh_statistics();
@@ -221,7 +222,8 @@ TEST_CASE_METHOD(LVGLTestFixture, "AFC's blade limit is the tool_cut_threshold i
         stats->refresh_statistics();
         process_lvgl(10);
         helix::ui::UpdateQueue::instance().drain();
-        const auto* c = find(stats->get_statistics(), "blade:extruder");
+        const auto statistics = stats->get_statistics();
+        const auto* c = find(statistics, "blade:extruder");
         REQUIRE(c != nullptr);
         return c->limit;
     };
