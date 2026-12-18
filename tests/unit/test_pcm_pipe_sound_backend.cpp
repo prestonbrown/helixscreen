@@ -62,7 +62,7 @@ class TempDir {
     std::string path_;
 };
 
-std::string slurp(const std::string& path) {
+std::string read_whole_file(const std::string& path) {
     std::ifstream in(path, std::ios::binary);
     return {std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
 }
@@ -200,11 +200,11 @@ TEST_CASE("a burst streams the published note to the player", "[sound][pcmpipe][
 
     REQUIRE(backend.spawn_count() == 1);
     REQUIRE_FALSE(backend.player_disabled());
-    const std::string argv = slurp(dir.file("argv"));
+    const std::string argv = read_whole_file(dir.file("argv"));
     for (const char* want : {"-t\nraw\n", "-f\nS16_LE\n", "-c\n1\n", "-r\n44100\n"})
         REQUIRE(argv.find(want) != std::string::npos);
 
-    const auto pcm = samples_of(slurp(dir.file("pcm")));
+    const auto pcm = samples_of(read_whole_file(dir.file("pcm")));
     REQUIRE(pcm.size() >= 4410);
     int peak = 0;
     for (size_t i = 0; i < std::min<size_t>(pcm.size(), 8820); ++i)
@@ -352,8 +352,8 @@ TEST_CASE("shutdown kills and reaps a player that ignores EOF", "[sound][pcmpipe
     backend.set_failure_timeouts_ms(2000, 50);
     REQUIRE(backend.initialize(stuck_player(dir)));
     backend.resume();
-    REQUIRE(wait_until([&] { return !slurp(dir.file("pid")).empty(); }));
-    const int pid = std::atoi(slurp(dir.file("pid")).c_str());
+    REQUIRE(wait_until([&] { return !read_whole_file(dir.file("pid")).empty(); }));
+    const int pid = std::atoi(read_whole_file(dir.file("pid")).c_str());
     REQUIRE(pid > 0);
 
     backend.shutdown();
@@ -370,9 +370,9 @@ TEST_CASE("destroying the backend mid-note joins cleanly", "[sound][pcmpipe][slo
         REQUIRE(backend.initialize(recording_player(dir)));
         backend.resume();
         backend.publish_note(0, square_note(440, 5000));
-        REQUIRE(wait_until([&] { return !slurp(dir.file("argv")).empty(); }));
+        REQUIRE(wait_until([&] { return !read_whole_file(dir.file("argv")).empty(); }));
     }
-    REQUIRE(slurp(dir.file("argv")).find("S16_LE") != std::string::npos);
+    REQUIRE(read_whole_file(dir.file("argv")).find("S16_LE") != std::string::npos);
 }
 
 TEST_CASE("a plain tone after a filtered note is unfiltered", "[sound][pcmpipe][slow]") {
@@ -393,7 +393,7 @@ TEST_CASE("a plain tone after a filtered note is unfiltered", "[sound][pcmpipe][
     REQUIRE(wait_until([&] { return is_parked(backend); }));
 
     int peak = 0;
-    for (int16_t s : samples_of(slurp(dir.file("pcm"))))
+    for (int16_t s : samples_of(read_whole_file(dir.file("pcm"))))
         peak = std::max(peak, std::abs(static_cast<int>(s)));
     REQUIRE(peak > 20000);
 }

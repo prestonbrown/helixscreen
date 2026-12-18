@@ -162,7 +162,7 @@ struct MeshFixture {
     }
 };
 
-bool wait_for(BedMeshRenderThread& t, std::atomic<int>& frames, int n) {
+bool wait_for_frames(BedMeshRenderThread& t, std::atomic<int>& frames, int n) {
     for (int i = 0; i < 400 && frames.load() < n; i++) {
         std::this_thread::sleep_for(std::chrono::milliseconds(5));
     }
@@ -191,7 +191,7 @@ TEST_CASE("BedMeshRenderThread acquire_frame hands over each frame once without 
     thread.start(64, 48);
 
     thread.request_render();
-    REQUIRE(wait_for(thread, frames, 1));
+    REQUIRE(wait_for_frames(thread, frames, 1));
 
     const auto* first = thread.acquire_frame();
     REQUIRE(first != nullptr);
@@ -206,7 +206,7 @@ TEST_CASE("BedMeshRenderThread acquire_frame hands over each frame once without 
 
     SECTION("a new frame is picked up once, in the other buffer") {
         thread.request_render();
-        REQUIRE(wait_for(thread, frames, 2));
+        REQUIRE(wait_for_frames(thread, frames, 2));
         const auto* second = thread.acquire_frame();
         REQUIRE(second != nullptr);
         REQUIRE(second != first);
