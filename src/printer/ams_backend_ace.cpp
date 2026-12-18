@@ -890,6 +890,16 @@ AmsError AmsBackendAce::apply_user_edit(int slot_index, const SlotInfo& info) {
                                                 highest_slot_index(system_info_));
         }
         hub_stores_edits = names_unit_in_commands();
+        if (hub_stores_edits) {
+            // The write names the slot's INSTANCE=: a slot no reported unit
+            // holds, or one on a gap in the chain, has no instance to answer.
+            const AmsUnit* unit = system_info_.get_unit_for_slot(slot_index);
+            if (unit == nullptr || !unit_addressable_locked(unit->unit_index)) {
+                return AmsError(AmsResult::WRONG_STATE, "No ACE instance for that slot",
+                                lv_tr("It has not reported its slots yet. Try again in a moment."),
+                                "", slot_index);
+            }
+        }
     }
 
     // The ACEPRO driver keeps each slot's colour, material and temperature in

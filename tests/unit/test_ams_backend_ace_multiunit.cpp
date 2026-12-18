@@ -663,6 +663,15 @@ TEST_CASE_METHOD(UnitsFixture, "ACE gap in the instance chain takes no commands"
         CHECK(helper.captured_gcodes.empty());
     }
 
+    SECTION("a filament edit on the gap is refused") {
+        SlotInfo edit = helper.get_slot_info(5);
+        edit.material = "PLA";
+        edit.color_rgb = 0xFF0000;
+        helper.captured_gcodes.clear();
+        CHECK_FALSE(helix::test::apply_edit(helper, 5, edit).success());
+        CHECK(helper.captured_gcodes.empty());
+    }
+
     SECTION("a frame for the missing instance fills the gap") {
         send_frame(helper, unit_delta(1, make_acepro_second_unit_object()));
         CHECK_FALSE(info().units[1].absent);
