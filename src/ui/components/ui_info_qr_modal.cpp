@@ -42,6 +42,18 @@ void InfoQrModal::on_ok() {
     Modal::on_ok();
 }
 
+void InfoQrModal::on_escape() {
+    if (!config_.stays_open) {
+        Modal::on_escape();
+    }
+}
+
+void InfoQrModal::on_backdrop_tap() {
+    if (!config_.stays_open) {
+        Modal::on_backdrop_tap();
+    }
+}
+
 void InfoQrModal::create_qr_code() {
     // A proportion of the dialog width, clamped to a scannable range.
     lv_obj_update_layout(dialog());

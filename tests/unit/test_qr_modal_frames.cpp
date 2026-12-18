@@ -235,3 +235,27 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     process_lvgl(400);
     CHECK(settings_picked);
 }
+
+TEST_CASE_METHOD(LVGLUITestFixture, "A backdrop tap or ESC leaves the WiFi setup hint up",
+                 "[qr_modal][setup_qr]") {
+    bool settings_picked = false;
+    lv_obj_t* dialog = helix::ui::show_wifi_setup_hint("HelixScreen-8CFD", "4.3.2.1", false,
+                                                       [&] { settings_picked = true; });
+    REQUIRE(dialog != nullptr);
+    lv_obj_t* backdrop = ModalStack::instance().backdrop_for(dialog);
+    REQUIRE(backdrop != nullptr);
+
+    lv_obj_send_event(backdrop, LV_EVENT_CLICKED, nullptr);
+    process_lvgl(400);
+    REQUIRE(ModalStack::instance().top_dialog() == dialog);
+    CHECK_FALSE(ModalStack::instance().is_exiting(backdrop));
+
+    uint32_t key = LV_KEY_ESC;
+    lv_obj_send_event(backdrop, LV_EVENT_KEY, &key);
+    process_lvgl(400);
+    CHECK(ModalStack::instance().top_dialog() == dialog);
+    CHECK_FALSE(ModalStack::instance().is_exiting(backdrop));
+    CHECK_FALSE(settings_picked);
+    Modal::hide(dialog);
+    process_lvgl(400);
+}

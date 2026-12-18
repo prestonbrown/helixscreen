@@ -11,7 +11,7 @@ namespace helix::esp {
 /// How the setup hint went away.
 enum class SetupHintClose {
     SettingsButton, ///< "Use Settings Instead": the user chose on-screen setup.
-    Dismissed,      ///< A backdrop tap, ESC, or a sweep of the modal stack.
+    Dismissed,      ///< A close the hint cannot refuse: hot reload, a sweep of the modal stack.
 };
 
 /// What provisioning does about it.

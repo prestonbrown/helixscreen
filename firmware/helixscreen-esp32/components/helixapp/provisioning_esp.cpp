@@ -208,7 +208,8 @@ void on_hint_closed(helix::esp::SetupHintClose how) {
 
 // Every close of the hint deletes its dialog. The button and provisioning's own
 // hides clear the handle first, so the delete of a dialog the handle still names
-// is a close by anything else: a backdrop tap, ESC, or a sweep of the modal stack.
+// is a close the hint cannot refuse (it ignores backdrop taps and ESC): a hot
+// reload, or a sweep of the modal stack.
 void on_modal_deleted(lv_event_t* e) {
     if (s_alert_dialog != static_cast<lv_obj_t*>(lv_event_get_target(e))) {
         return;

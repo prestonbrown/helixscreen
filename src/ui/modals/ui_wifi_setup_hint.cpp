@@ -28,6 +28,7 @@ lv_obj_t* show_wifi_setup_hint(const std::string& ap_ssid, const std::string& po
     }
     config.url = guide.qr;
     config.quiet_zone = true;
+    config.stays_open = true;
     config.ok_text = lv_tr("Use Settings Instead");
     config.on_ok = std::move(on_settings);
     if (!InfoQrModal::show_owned(std::move(config))) {
