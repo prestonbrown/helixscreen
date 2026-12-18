@@ -266,6 +266,10 @@ helix::esp::SupplyGuardChoice g_supply_session;
 helix::esp::SupplyGuardChoice apply_supply_reset_guard(helix::Config* config) {
     const int streak = config->get<int>(helix::esp::kSupplyResetStreakKey, 0);
     const auto choice = helix::esp::choose_supply_guard(boot_reset_kind(), streak);
+    // The ROM prints the reset cause before any console is reliably attached; this line
+    // keeps it on record (esp_reset_reason_t: 1 power-on, 7 RTC watchdog, 9 brownout).
+    ESP_LOGI(TAG, "app_boot: reset reason %d, supply reset streak %d -> %d",
+             static_cast<int>(esp_reset_reason()), streak, choice.streak);
     if (choice.streak != streak) {
         config->set<int>(helix::esp::kSupplyResetStreakKey, choice.streak);
         config->save();
