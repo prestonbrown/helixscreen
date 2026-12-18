@@ -826,7 +826,8 @@ void register_object_handlers(std::unordered_map<std::string, MethodHandler>& re
             if (self->impl().get_printer_type() ==
                     MoonrakerClientMock::PrinterType::CREALITY_K2_PLUS &&
                 objects.contains("extruder")) {
-                status_obj["extruder"]["nozzle_diameter"] = self->impl().nozzle_properties(0).first;
+                status_obj["extruder"]["nozzle_diameter"] =
+                    self->impl().fitted_nozzle(0).diameter_mm;
             }
 
             if (self->impl().get_printer_type() == MoonrakerClientMock::PrinterType::SNAPMAKER_U1) {
@@ -845,9 +846,9 @@ void register_object_handlers(std::unordered_map<std::string, MethodHandler>& re
                     if (objects.contains(name)) {
                         const auto o = self->impl().nozzle_offset(head);
                         status_obj[name]["extruder_offset"] = {o[0], o[1], o[2]};
-                        const auto [diameter, volume_type] = self->impl().nozzle_properties(head);
-                        status_obj[name]["nozzle_diameter"] = diameter;
-                        status_obj[name]["nozzle_volume_type"] = volume_type;
+                        const auto fitted = self->impl().fitted_nozzle(head);
+                        status_obj[name]["nozzle_diameter"] = fitted.diameter_mm;
+                        status_obj[name]["nozzle_volume_type"] = fitted.volume_type;
                     }
                 }
             }
@@ -978,7 +979,8 @@ void register_object_handlers(std::unordered_map<std::string, MethodHandler>& re
             if (self->impl().get_printer_type() ==
                     MoonrakerClientMock::PrinterType::CREALITY_K2_PLUS &&
                 objects.contains("extruder")) {
-                status_obj["extruder"]["nozzle_diameter"] = self->impl().nozzle_properties(0).first;
+                status_obj["extruder"]["nozzle_diameter"] =
+                    self->impl().fitted_nozzle(0).diameter_mm;
             }
 
             // The U1 reports each head's fitted nozzle on its extruder; the app reads
@@ -988,9 +990,9 @@ void register_object_handlers(std::unordered_map<std::string, MethodHandler>& re
                     const std::string name =
                         head == 0 ? std::string("extruder") : "extruder" + std::to_string(head);
                     if (objects.contains(name)) {
-                        const auto [diameter, volume_type] = self->impl().nozzle_properties(head);
-                        status_obj[name]["nozzle_diameter"] = diameter;
-                        status_obj[name]["nozzle_volume_type"] = volume_type;
+                        const auto fitted = self->impl().fitted_nozzle(head);
+                        status_obj[name]["nozzle_diameter"] = fitted.diameter_mm;
+                        status_obj[name]["nozzle_volume_type"] = fitted.volume_type;
                     }
                 }
             }

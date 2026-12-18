@@ -93,7 +93,7 @@ struct NozzleFixture : public LVGLTestFixture {
     /// Asks head @p head for @p wanted, from what the mock's head holds now.
     AmsError change(int head, std::optional<double> diameter,
                     std::optional<std::string> volume_type, AmsBackend::DeviceActionDone on_done) {
-        const auto [mm, type] = client.impl().nozzle_properties(head);
+        const auto [mm, type] = client.impl().fitted_nozzle(head);
         const auto params =
             change_params(head, Nozzle{mm, type}, Nozzle{diameter, std::move(volume_type)});
         REQUIRE(params.has_value());
@@ -116,10 +116,10 @@ json status_of(MoonrakerClientMock& mock, const char* method, const json& object
 TEST_CASE_METHOD(NozzleFixture, "mock: a head starts with a 0.4 mm standard nozzle",
                  "[mock][snapmaker][nozzle]") {
     for (int head = 0; head < 4; ++head) {
-        CHECK(client.impl().nozzle_properties(head) ==
-              std::make_pair(0.4, std::string("standard")));
+        CHECK(client.impl().fitted_nozzle(head) ==
+              MoonrakerClientMock::Impl::FittedNozzle{0.4, "standard"});
     }
-    CHECK(client.impl().nozzle_properties(4) == std::make_pair(0.0, std::string()));
+    CHECK(client.impl().fitted_nozzle(4) == MoonrakerClientMock::Impl::FittedNozzle{0.0, ""});
 }
 
 TEST_CASE_METHOD(NozzleFixture, "mock: a change is stored and announced on the head's own extruder",
@@ -134,8 +134,10 @@ TEST_CASE_METHOD(NozzleFixture, "mock: a change is stored and announced on the h
     const json reply = client.impl().set_nozzle_properties(
         json{{"extruder", 1}, {"diameter", 0.6}, {"volume_type", "high_flow"}});
     CHECK(reply == json{{"state", "success"}});
-    CHECK(client.impl().nozzle_properties(1) == std::make_pair(0.6, std::string("high_flow")));
-    CHECK(client.impl().nozzle_properties(0) == std::make_pair(0.4, std::string("standard")));
+    CHECK(client.impl().fitted_nozzle(1) ==
+          MoonrakerClientMock::Impl::FittedNozzle{0.6, "high_flow"});
+    CHECK(client.impl().fitted_nozzle(0) ==
+          MoonrakerClientMock::Impl::FittedNozzle{0.4, "standard"});
 
     bool found = false;
     {
@@ -166,15 +168,16 @@ TEST_CASE_METHOD(NozzleFixture,
     CHECK(refusal(json{{"diameter", 0.4}}) == "extruder must be specified!");
     CHECK(refusal(json{{"extruder", 1}, {"volume_type", "high_flow"}}) ==
           "float() argument must be a string or a real number, not 'NoneType'");
-    CHECK(client.impl().nozzle_properties(1).second == "standard");
+    CHECK(client.impl().fitted_nozzle(1).volume_type == "standard");
     CHECK(refusal(json{{"extruder", 4}, {"diameter", 0.4}}) == "extruder not found!");
     CHECK(refusal(json{{"extruder", 1}, {"diameter", 0.5}}) == "nozzle_diameter error: 0.5");
-    CHECK(client.impl().nozzle_properties(1).first == 0.4);
+    CHECK(client.impl().fitted_nozzle(1).diameter_mm == 0.4);
 
     // The diameter is applied before the flow type is checked.
     CHECK(refusal(json{{"extruder", 2}, {"diameter", 0.8}, {"volume_type", "fast"}}) ==
           "nozzle_volume_type error: fast");
-    CHECK(client.impl().nozzle_properties(2) == std::make_pair(0.8, std::string("standard")));
+    CHECK(client.impl().fitted_nozzle(2) ==
+          MoonrakerClientMock::Impl::FittedNozzle{0.8, "standard"});
 }
 
 TEST_CASE_METHOD(NozzleFixture,
@@ -187,11 +190,11 @@ TEST_CASE_METHOD(NozzleFixture,
         const json reply = client.impl().set_nozzle_properties(change);
         CHECK(reply == json{{"state", "error"},
                             {"message", "Cannot change nozzle properties during printing!"}});
-        CHECK(client.impl().nozzle_properties(0).first == 0.4);
+        CHECK(client.impl().fitted_nozzle(0).diameter_mm == 0.4);
     }
     MoonrakerClientMockTestAccess::set_print_state(client, 3);
     CHECK(client.impl().set_nozzle_properties(change) == json{{"state", "success"}});
-    CHECK(client.impl().nozzle_properties(0).first == 0.6);
+    CHECK(client.impl().fitted_nozzle(0).diameter_mm == 0.6);
 }
 
 TEST_CASE_METHOD(NozzleFixture,
@@ -234,7 +237,8 @@ TEST_CASE_METHOD(NozzleFixture, "backend: a flow pick sends the head's size and 
     REQUIRE(client.sent.size() == 1);
     CHECK(client.sent[0] == json{{"extruder", 2}, {"diameter", 0.4}, {"volume_type", "high_flow"}});
     CHECK(client.silent[0]);
-    CHECK(client.impl().nozzle_properties(2) == std::make_pair(0.4, std::string("high_flow")));
+    CHECK(client.impl().fitted_nozzle(2) ==
+          MoonrakerClientMock::Impl::FittedNozzle{0.4, "high_flow"});
     CHECK_FALSE(log.contains("[USER] Nozzle not changed"));
 }
 
@@ -265,7 +269,7 @@ TEST_CASE_METHOD(NozzleFixture, "backend: the caller hears the answer once, afte
         CHECK(heard[0].suggestion.empty());
         CHECK_FALSE(log.contains("[USER]"));
         CHECK(state_changes > before);
-        CHECK(client.impl().nozzle_properties(0).first == 0.4);
+        CHECK(client.impl().fitted_nozzle(0).diameter_mm == 0.4);
     }
     SECTION("no answer is a timeout, not a refusal") {
         client.fail_next = MoonrakerError::timeout(kMethod, kTimeoutMs);
@@ -301,7 +305,7 @@ TEST_CASE_METHOD(NozzleFixture, "backend: one change at a time on a head, other 
     client.hold_reply = false;
     CHECK(backend.change_nozzle(again, nullptr).success());
     drain();
-    CHECK(client.impl().nozzle_properties(1).first == 0.8);
+    CHECK(client.impl().fitted_nozzle(1).diameter_mm == 0.8);
 }
 
 TEST_CASE_METHOD(NozzleFixture, "backend: with no caller to tell, a failure is shown once",
@@ -312,7 +316,7 @@ TEST_CASE_METHOD(NozzleFixture, "backend: with no caller to tell, a failure is s
         CHECK(change(0, 0.6, std::nullopt, nullptr).success());
         CHECK(log.contains("[USER] Nozzle not changed: Cannot change nozzle properties during "
                            "printing!"));
-        CHECK(client.impl().nozzle_properties(0).first == 0.4);
+        CHECK(client.impl().fitted_nozzle(0).diameter_mm == 0.4);
     }
     SECTION("a reply that is not the firmware's shape") {
         helix::TextLogCapture log;

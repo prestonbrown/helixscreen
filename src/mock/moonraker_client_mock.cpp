@@ -3095,12 +3095,12 @@ std::array<double, 3> MoonrakerClientMock::Impl::nozzle_offset(int head) const {
     return nozzle_offsets_[static_cast<size_t>(head)];
 }
 
-std::pair<double, std::string> MoonrakerClientMock::Impl::nozzle_properties(int head) const {
+MoonrakerClientMock::Impl::FittedNozzle MoonrakerClientMock::Impl::fitted_nozzle(int head) const {
     std::lock_guard<std::mutex> lock(nozzle_cal_mutex_);
-    if (head < 0 || head >= static_cast<int>(nozzle_props_.size())) {
+    if (head < 0 || head >= static_cast<int>(fitted_nozzles_.size())) {
         return {0.0, ""};
     }
-    return nozzle_props_[static_cast<size_t>(head)];
+    return fitted_nozzles_[static_cast<size_t>(head)];
 }
 
 json MoonrakerClientMock::Impl::set_nozzle_properties(const json& params) {
@@ -3117,7 +3117,7 @@ json MoonrakerClientMock::Impl::set_nozzle_properties(const json& params) {
     if (diameter == nullptr || diameter->is_null()) {
         return refuse("float() argument must be a string or a real number, not 'NoneType'");
     }
-    if (*head < 0 || *head >= static_cast<int>(nozzle_props_.size())) {
+    if (*head < 0 || *head >= static_cast<int>(fitted_nozzles_.size())) {
         return refuse("extruder not found!");
     }
     if (const int state = print_state_.load(); state == 1 || state == 2) {
@@ -3127,7 +3127,7 @@ json MoonrakerClientMock::Impl::set_nozzle_properties(const json& params) {
     json changed = json::object();
     {
         std::lock_guard<std::mutex> lock(nozzle_cal_mutex_);
-        auto& props = nozzle_props_[static_cast<size_t>(*head)];
+        auto& nozzle_now = fitted_nozzles_[static_cast<size_t>(*head)];
         // The firmware compares exactly, and changes memory before it checks the
         // flow type, so a good diameter with a bad flow type stays applied.
         const bool listed =
@@ -3136,8 +3136,8 @@ json MoonrakerClientMock::Impl::set_nozzle_properties(const json& params) {
         if (!listed) {
             return refuse("nozzle_diameter error: " + diameter->dump());
         }
-        props.first = diameter->get<double>();
-        changed["nozzle_diameter"] = props.first;
+        nozzle_now.diameter_mm = diameter->get<double>();
+        changed["nozzle_diameter"] = nozzle_now.diameter_mm;
     }
     std::string refusal;
     if (const json* volume_type = helix::json_util::find_member(params, "volume_type");
@@ -3147,7 +3147,8 @@ json MoonrakerClientMock::Impl::set_nozzle_properties(const json& params) {
                                          volume_type->get<std::string>() == nozzle::kHighFlow);
         if (valid) {
             std::lock_guard<std::mutex> lock(nozzle_cal_mutex_);
-            nozzle_props_[static_cast<size_t>(*head)].second = volume_type->get<std::string>();
+            fitted_nozzles_[static_cast<size_t>(*head)].volume_type =
+                volume_type->get<std::string>();
             changed["nozzle_volume_type"] = volume_type->get<std::string>();
         } else {
             refusal =
