@@ -7,7 +7,10 @@
 // rendered, inline CSS, no external files. An SSID is text from the air: it reaches the page only
 // through html_escape(), as element text and a double-quoted data- attribute, never inside script.
 
+#include "host_identity.h"
+
 #include <algorithm>
+#include <cstdint>
 #include <string>
 #include <vector>
 
@@ -68,27 +71,14 @@ inline const char* strength_label(int signal_pct) {
     return signal_pct > 80 ? "strong" : signal_pct > 56 ? "good" : "weak";
 }
 
-/// A host that names the display itself. The K-Touch runs no Moonraker, so one is never a real
-/// printer there.
-inline bool is_loopback_host(const std::string& host) {
-    std::string h;
-    for (char c : host) {
-        h += (c >= 'A' && c <= 'Z') ? static_cast<char>(c + 32) : c;
-    }
-    return h == "localhost" || h == "::1" || h == "[::1]" || h.rfind("127.", 0) == 0;
-}
-
 /// What the host field starts with: the saved host, or nothing when none is saved or it is
 /// loopback.
 inline std::string host_prefill(const std::string& saved_host) {
-    return is_loopback_host(saved_host) ? std::string() : saved_host;
+    return helix::is_loopback_host(saved_host) ? std::string() : saved_host;
 }
 
 /// Where the join the page started stands. Idle: none started since the portal opened.
 enum class JoinPhase { Idle, Pending, Connected, Failed };
-
-/// Why a join failed, as far as the radio can tell.
-enum class JoinFailure { BadCredentials, NetworkNotFound, Other };
 
 /// A join that is still pending after this long failed: the WiFi manager's own watchdog is 45 s,
 /// so this only catches a join whose result never arrived.
@@ -98,12 +88,9 @@ inline bool join_gave_up(JoinPhase phase, int pending_ms) {
     return phase == JoinPhase::Pending && pending_ms >= kJoinGiveUpMs;
 }
 
-/// What the page says about a failed join. A timeout and a handshake failure read the same: on a
-/// network that answers, both mean the name or password is wrong.
-inline const char* failure_message(JoinFailure why) {
-    return why == JoinFailure::NetworkNotFound ? "Could not find that network. Check the name."
-                                               : "Could not connect. Check the name and password.";
-}
+/// What the page says about a failed join. On a network that answers, a timeout and a
+/// handshake failure both mean the name or password is wrong.
+inline constexpr const char* kJoinFailedText = "Could not connect. Check the name and password.";
 
 inline std::string json_string(const std::string& s) {
     std::string out = "\"";
@@ -127,6 +114,46 @@ inline std::string state_json(JoinPhase phase, const std::string& error = "") {
                        : phase == JoinPhase::Failed    ? "failed"
                                                        : "idle";
     return std::string("{\"state\":\"") + name + "\",\"error\":" + json_string(error) + "}";
+}
+
+/// The body of GET /state: a failed join carries the text the page shows.
+inline std::string join_state_json(JoinPhase phase) {
+    return state_json(phase, phase == JoinPhase::Failed ? kJoinFailedText : "");
+}
+
+/// What the portal loop does about the join, each pass.
+enum class LoopStep { Continue, Close, GiveUp };
+
+/// How long the portal stays up after the join succeeds, for the page to hear it: until it was
+/// told (plus a moment for the answer to leave), or at the cap.
+constexpr uint64_t kToldLingerUs = 1'500'000;
+constexpr uint64_t kConnectedShowCapUs = 8'000'000;
+
+/// @p station_connected: the radio holds an IP. @p joined_seen_us / @p told_us: when the loop
+/// first saw the station connected / when the page was told it worked (0 = not yet).
+/// The WiFi manager reports a success a tick after the radio has it, so a pending join on a
+/// connected station is a success on its way and lingers like one. A join the page did not start
+/// (Idle), or one already failed, closes the portal at once: the panel is on WiFi.
+inline LoopStep portal_loop_step(JoinPhase phase, bool station_connected, uint64_t now_us,
+                                 uint64_t joined_seen_us, uint64_t told_us,
+                                 uint64_t join_started_us) {
+    const bool linger = (phase == JoinPhase::Pending || phase == JoinPhase::Connected);
+    if (station_connected || phase == JoinPhase::Connected) {
+        if (!linger) {
+            return LoopStep::Close;
+        }
+        if (told_us != 0 && now_us - told_us >= kToldLingerUs) {
+            return LoopStep::Close;
+        }
+        if (joined_seen_us != 0 && now_us - joined_seen_us >= kConnectedShowCapUs) {
+            return LoopStep::Close;
+        }
+        return LoopStep::Continue;
+    }
+    if (join_gave_up(phase, static_cast<int>((now_us - join_started_us) / 1000))) {
+        return LoopStep::GiveUp;
+    }
+    return LoopStep::Continue;
 }
 
 inline std::string render_form_page(const std::string& ap_ssid, const std::vector<Network>& scanned,
@@ -228,7 +255,8 @@ inline std::string render_form_page(const std::string& ap_ssid, const std::vecto
         "network now. Reconnect your phone to your WiFi.');return}"
         "if(s.state=='failed'||s.state=='idle'){fail(s.error||'The panel did not get that. "
         "Try again.');return}setTimeout(function(){poll(n+1,0)},1000)})"
-        ".catch(function(){if(lost>=15){fail('Lost the panel. Rejoin '+"
+        ".catch(function(){if(lost>=15){fail('The panel may have joined your network: check its "
+        "screen. If it still shows setup, rejoin '+"
         "d.querySelector('main').getAttribute('data-ap')+' and reload.');return}"
         "setTimeout(function(){poll(n+1,lost+1)},2000)})}"
         "f.onsubmit=function(e){e.preventDefault();go.disabled=true;say('Connecting...');"

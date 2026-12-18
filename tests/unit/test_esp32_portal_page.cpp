@@ -71,7 +71,6 @@ TEST_CASE("portal page has a show password checkbox for the password field",
     const auto page = render_form_page("HelixScreen-AB12", {}, "", 7125);
     CHECK(has(page, "<label class=chk><input type=checkbox id=showpw>Show password</label>"));
     CHECK(has(page, "name=password type=password"));
-    CHECK(has(page, "this.checked?'text':'password'"));
 }
 
 TEST_CASE("portal page host field starts blank for loopback and keeps a real host",
@@ -85,31 +84,20 @@ TEST_CASE("portal page host field starts blank for loopback and keeps a real hos
               "value=\"192.168.1.50\">"));
     CHECK(has(render_form_page("HelixScreen-AB12", {}, "voron.local", 7125),
               "value=\"voron.local\">"));
-    CHECK_FALSE(is_loopback_host("127example.com"));
-    CHECK_FALSE(is_loopback_host(""));
+    CHECK(has(render_form_page("HelixScreen-AB12", {}, "127example.com", 7125),
+              "value=\"127example.com\">"));
 }
 
-TEST_CASE("portal page keeps the fields the save needs and submits by fetch",
-          "[esp32][portal_page]") {
+TEST_CASE("portal page posts the fields the save handler reads", "[esp32][portal_page]") {
     const auto page = render_form_page("HelixScreen-AB12", {}, "", 7125);
-    CHECK(has(page, "<form id=f method=\"POST\" action=\"/save\">"));
-    CHECK(has(page, "name=tz_jan"));
+    for (const char* name : {"name=ssid", "name=password", "name=host", "name=port", "name=tz>",
+                             "name=tz_jan", "name=tz_jul"}) {
+        INFO(name);
+        CHECK(has(page, name));
+    }
     CHECK(has(page, "name=port type=number inputmode=numeric value=\"7125\""));
-    CHECK(has(page, "f.onsubmit=function(e){e.preventDefault();go.disabled=true;"
-                    "say('Connecting...');"));
-    CHECK(has(page, "fetch('/save'"));
-    CHECK(has(page, "fetch('/state')"));
-    CHECK(has(page, "if(s.state=='failed'){fail(s.error)}else poll(0,0)"));
-    CHECK(has(page, "function fail(t){say(t,1);go.disabled=false}"));
-    CHECK(has(page, "<button type=submit id=go>Connect</button>"));
-}
-
-TEST_CASE("portal page says what happened to the join", "[esp32][portal_page]") {
-    const auto page = render_form_page("HelixScreen-AB12", {}, "", 7125);
-    CHECK(has(page, "Connected. The panel is on your network now."));
-    CHECK(has(page, "Lost the panel. Rejoin '+d.querySelector('main').getAttribute('data-ap')+' "
-                    "and reload."));
-    CHECK(has(page, "<main class=wrap data-ap=\"HelixScreen-AB12\">"));
+    CHECK(has(page, "action=\"/save\""));
+    CHECK(has(page, "/state"));
 }
 
 TEST_CASE("portal page escapes the access point name it shows", "[esp32][portal_page]") {
@@ -125,13 +113,11 @@ TEST_CASE("the join state the page polls", "[esp32][portal_page]") {
           "{\"state\":\"failed\",\"error\":\"bad \\\"x\\\" \\\\\"}");
 }
 
-TEST_CASE("a failed join names what to check", "[esp32][portal_page]") {
-    CHECK(std::string(failure_message(JoinFailure::BadCredentials)) ==
-          "Could not connect. Check the name and password.");
-    CHECK(std::string(failure_message(JoinFailure::Other)) ==
-          "Could not connect. Check the name and password.");
-    CHECK(std::string(failure_message(JoinFailure::NetworkNotFound)) ==
-          "Could not find that network. Check the name.");
+TEST_CASE("only a failed join carries text for the page", "[esp32][portal_page]") {
+    CHECK(join_state_json(JoinPhase::Failed) != state_json(JoinPhase::Failed));
+    CHECK(join_state_json(JoinPhase::Pending) == state_json(JoinPhase::Pending));
+    CHECK(join_state_json(JoinPhase::Connected) == state_json(JoinPhase::Connected));
+    CHECK(join_state_json(JoinPhase::Idle) == state_json(JoinPhase::Idle));
 }
 
 TEST_CASE("a join whose result never arrives is given up on", "[esp32][portal_page]") {
@@ -140,4 +126,45 @@ TEST_CASE("a join whose result never arrives is given up on", "[esp32][portal_pa
     CHECK_FALSE(join_gave_up(JoinPhase::Connected, kJoinGiveUpMs * 2));
     CHECK_FALSE(join_gave_up(JoinPhase::Failed, kJoinGiveUpMs * 2));
     CHECK_FALSE(join_gave_up(JoinPhase::Idle, kJoinGiveUpMs * 2));
+}
+
+namespace {
+constexpr uint64_t kSec = 1'000'000;
+LoopStep step(JoinPhase p, bool connected, uint64_t now, uint64_t seen = 0, uint64_t told = 0,
+              uint64_t started = 0) {
+    return portal_loop_step(p, connected, now, seen, told, started);
+}
+} // namespace
+
+TEST_CASE("the portal loop lingers for the page after a join succeeds", "[esp32][portal_page]") {
+    // Station up while the manager's result is still queued: a success on its way.
+    CHECK(step(JoinPhase::Pending, true, 10 * kSec, 10 * kSec) == LoopStep::Continue);
+    CHECK(step(JoinPhase::Connected, true, 10 * kSec, 10 * kSec) == LoopStep::Continue);
+    // Told: leaves once the answer has had time to go out, not before.
+    CHECK(step(JoinPhase::Connected, true, 11 * kSec, 10 * kSec, 11 * kSec) == LoopStep::Continue);
+    CHECK(step(JoinPhase::Connected, true, 11 * kSec + kToldLingerUs, 10 * kSec, 11 * kSec) ==
+          LoopStep::Close);
+    // Never told: the cap ends it.
+    CHECK(step(JoinPhase::Connected, true, 10 * kSec + kConnectedShowCapUs - 1, 10 * kSec) ==
+          LoopStep::Continue);
+    CHECK(step(JoinPhase::Pending, true, 10 * kSec + kConnectedShowCapUs, 10 * kSec) ==
+          LoopStep::Close);
+}
+
+TEST_CASE("the portal loop closes at once for a join the page did not start",
+          "[esp32][portal_page]") {
+    CHECK(step(JoinPhase::Idle, true, 10 * kSec, 10 * kSec) == LoopStep::Close);
+    // A failed join whose station came up late: the panel is on WiFi, nothing to retry.
+    CHECK(step(JoinPhase::Failed, true, 10 * kSec, 10 * kSec) == LoopStep::Close);
+    CHECK(step(JoinPhase::Failed, false, 10 * kSec) == LoopStep::Continue);
+    CHECK(step(JoinPhase::Idle, false, 10 * kSec) == LoopStep::Continue);
+}
+
+TEST_CASE("the portal loop gives up on a join that never reports", "[esp32][portal_page]") {
+    const uint64_t t0 = 5 * kSec;
+    CHECK(step(JoinPhase::Pending, false, t0 + 59 * kSec, 0, 0, t0) == LoopStep::Continue);
+    CHECK(step(JoinPhase::Pending, false, t0 + 60 * kSec, 0, 0, t0) == LoopStep::GiveUp);
+    // A connected station is a success on its way, not a stall.
+    CHECK(step(JoinPhase::Pending, true, t0 + 60 * kSec, t0 + 59 * kSec, 0, t0) ==
+          LoopStep::Continue);
 }

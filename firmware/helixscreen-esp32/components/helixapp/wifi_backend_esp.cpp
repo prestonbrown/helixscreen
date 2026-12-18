@@ -532,6 +532,7 @@ class WifiBackendEsp : public WifiBackend {
         if (retry_timer_) {
             esp_timer_stop(retry_timer_);
         }
+        apply_wifi_config_locked(); // the driver's copy of the network goes too
         esp_wifi_disconnect();
     }
 
