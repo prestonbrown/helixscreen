@@ -308,7 +308,7 @@ def header_from_config(config: Dict[str, str]) -> Dict[str, Any]:
     types = [t for t in _split_list(config.get("filament_type"), ";") if t]
     flow = config.get("nozzle_volume_type")
     return {"printer_model": model, "nozzle_diameters": nozzles,
-            "nozzle_volume_types": _split_list(flow, ",") if flow else [],
+            "nozzle_volume_types": _split_list(flow) if flow else [],
             "bed": bed, "filament_types": types}
 
 

@@ -87,6 +87,8 @@ class TestOrca:
             == ("nozzle_volume_type", "Standard,High Flow")
         header = analysis.header_from_config({"nozzle_volume_type": "Standard,High Flow"})
         assert header["nozzle_volume_types"] == ["Standard", "High Flow"]
+        semicolons = analysis.header_from_config({"nozzle_volume_type": "Standard;High Flow"})
+        assert semicolons["nozzle_volume_types"] == ["Standard", "High Flow"]
         assert analysis.header_from_config({})["nozzle_volume_types"] == []
         assert analysis.header_from_config({"nozzle_volume_type": ""})["nozzle_volume_types"] == []
 
