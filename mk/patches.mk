@@ -96,6 +96,7 @@ LVGL_PATCHED_FILES := \
 
 # Files modified by libhv patches
 LIBHV_PATCHED_FILES := \
+	Makefile \
 	Makefile.in \
 	http/client/requests.h \
 	base/hsocket.c \

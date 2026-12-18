@@ -145,6 +145,17 @@ MERGE_COMPILE_COMMANDS = if [ -d "$(BUILD_DIR)" ] && [ -f scripts/merge_compile_
 $(LIBHV_LIB): $(PATCHES_STAMP) $(LIBHV_PATCHED_SRCS) | $(PATCH_MARKER_STAMP)
 	$(Q)$(MAKE) libhv-build
 
+# A header libhv's build generates may be missing while the archive is present (a
+# fresh checkout of lib/libhv, or a clean of its include/ dir). Rebuilding libhv
+# regenerates it; the keep-mtimes wrapper there leaves unchanged headers alone.
+ifneq ($(LIBHV_JSON_HEADER),)
+$(LIBHV_JSON_HEADER): $(LIBHV_LIB)
+	$(Q)if [ ! -f "$@" ]; then \
+		echo "$(YELLOW)libhv generated headers missing; rebuilding libhv...$(RESET)"; \
+		$(MAKE) libhv-build; \
+	fi
+endif
+
 # $(call atomic-link,<command up to its -o>,<arguments after the output>): link
 # to a temp name beside $@ and rename it into place only once the linker
 # succeeds. A test shard, a running app or a second make reading the binary
@@ -157,7 +168,8 @@ atomic-link = $(build_lock_link) tmp='$(dir $@).$(notdir $@).link.'$$$$; \
 	trap 'rm -f "$$tmp"' EXIT; trap 'exit 1' INT TERM HUP; \
 	$(1) -o "$$tmp" $(2) && mv -f "$$tmp" '$@'
 
-# Link binary (SDL2_LIB is empty if using system SDL2)
+# Link binary (SDL2_LIB is empty if using system SDL2). The prerequisites include
+# headers such as hv/json.hpp, which the link command filters out of $^.
 $(TARGET): $(SDL2_LIB) $(LIBHV_LIB) $(LIBHV_JSON_HEADER) $(CONTRIBUTORS_H) $(APP_C_OBJS) $(APP_OBJS) $(APP_MODULE_OBJS) $(REMOTE_LINENOISE_OBJ) $(OBJCPP_OBJS) $(LVGL_OBJS) $(HELIX_XML_OBJS) $(THORVG_OBJS) $(SPDLOG_OBJS) $(LVGL_OPENGLES_OBJS) $(LV_MARKDOWN_OBJS) $(QUIRC_OBJS) $(MONOCYPHER_OBJS) $(VTERM_OBJS) $(LUA_OBJS) $(FONT_OBJS) $(APP_DNS_RESOLV_OBJ) $(WPA_DEPS)
 	$(call check_abi_unchanged)
 	$(Q)mkdir -p $(BIN_DIR)

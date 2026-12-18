@@ -110,6 +110,7 @@ Docker images are **automatically built** on first use - no manual setup require
 
 5. **Display Backend Selection**: Cross-compilation automatically selects the appropriate display backend:
    - **Pi / Pi32**: DRM (preferred) with fbdev fallback
+   - **AD5M / CC1**: fbdev (framebuffer)
    - **x86**: DRM with fbdev fallback (`x86-both` links both from one compile)
    - **x86-desktop**: SDL2. A separate compile, never a relink of `x86-both`:
      `HELIX_DISPLAY_SDL` selects `LV_USE_SDL` in `lv_conf.h`, so every LVGL object differs
