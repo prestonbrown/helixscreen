@@ -65,4 +65,31 @@ inline Rollback rollback_for(bool had_saved_network) {
     return had_saved_network ? Rollback::Restore : Rollback::Erase;
 }
 
+/// What closing the portal does to the "wifi" namespace. A join still pending at close would
+/// resolve later against credentials the portal no longer guards, so the namespace goes back to
+/// what the portal opened over now. No pending join leaves it as it is.
+enum class CloseAction { None, Erase, Restore };
+
+inline CloseAction close_action_for(bool join_pending, bool snapshot_taken,
+                                    bool had_saved_network) {
+    if (!join_pending) {
+        return CloseAction::None;
+    }
+    if (snapshot_taken && rollback_for(had_saved_network) == Rollback::Restore) {
+        return CloseAction::Restore;
+    }
+    return CloseAction::Erase;
+}
+
+enum class FlagWrite { Set, Erase, Leave };
+
+/// How a restore writes the "joined" flag. A flag that could not be read stays unwritten: storing
+/// a guess would turn "unknown" into a stored answer.
+inline FlagWrite flag_write_for(bool confirmed, bool flag_readable) {
+    if (!flag_readable) {
+        return FlagWrite::Leave;
+    }
+    return confirmed ? FlagWrite::Set : FlagWrite::Erase;
+}
+
 } // namespace helix::esp::join_confirm

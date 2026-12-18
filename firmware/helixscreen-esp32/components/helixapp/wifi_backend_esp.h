@@ -51,7 +51,13 @@ void wifi_backend_esp_abandon_join();
 // end(), connect_network() takes only that pair, and abandon_join() disarms the pair, so a
 // connect request queued behind a rolled-back attempt cannot rewrite the erased credentials.
 void wifi_backend_esp_portal_join_begin(const std::string& ssid, const std::string& psk);
-void wifi_backend_esp_portal_join_end();
+// With @p join_pending the portal is closing under a join that has not resolved: the namespace goes
+// back to what the portal opened over before the window closes. Call from a non-LVGL thread.
+void wifi_backend_esp_portal_join_end(bool join_pending = false);
+
+// Stops the station retrying the portal's attempt. LVGL thread only, after the manager's pending
+// connect is dropped.
+void wifi_backend_esp_stop_join_retries();
 
 // Reads the persisted "wifi" NVS creds without bringing anything up, for the asset recovery
 // screen, which joins the network before the app (and its WiFiManager) can start. False when
@@ -60,7 +66,8 @@ bool wifi_backend_esp_read_stored_credentials(std::string& ssid, std::string& ps
 
 // Whether a join with the stored credentials has worked, and how many boots since then ended
 // without one (join_confirm_policy.h). Both are cleared whenever credentials are written or erased.
-void wifi_backend_esp_read_join_state(bool& confirmed, uint32_t& boots_without_join);
+void wifi_backend_esp_read_join_state(bool& confirmed, uint32_t& boots_without_join,
+                                      bool* flag_readable = nullptr);
 void wifi_backend_esp_store_boots_without_join(uint32_t boots);
 // Called once the station has an address: the stored network works.
 void wifi_backend_esp_mark_join_confirmed();

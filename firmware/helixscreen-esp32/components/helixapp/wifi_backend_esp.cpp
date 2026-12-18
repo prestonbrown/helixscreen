@@ -210,8 +210,12 @@ void wifi_backend_esp_clear_stored_credentials() {
     spdlog::info("[WifiBackend] esp32: cleared stored WiFi credentials (provisioning rollback)");
 }
 
-void wifi_backend_esp_read_join_state(bool& confirmed, uint32_t& boots_without_join) {
+void wifi_backend_esp_read_join_state(bool& confirmed, uint32_t& boots_without_join,
+                                      bool* flag_readable) {
     confirmed = false;
+    if (flag_readable) {
+        *flag_readable = false;
+    }
     boots_without_join = 0;
     nvs_handle_t h;
     if (nvs_open(kNvsNamespace, NVS_READONLY, &h) != ESP_OK) {
@@ -228,6 +232,9 @@ void wifi_backend_esp_read_join_state(bool& confirmed, uint32_t& boots_without_j
         frc == ESP_OK ? FlagRead::Value
                       : (frc == ESP_ERR_NVS_NOT_FOUND ? FlagRead::NotFound : FlagRead::Error),
         flag);
+    if (flag_readable) {
+        *flag_readable = frc == ESP_OK || frc == ESP_ERR_NVS_NOT_FOUND;
+    }
     nvs_get_u32(h, kNvsKeyBootsWithoutJoin, &boots_without_join);
     nvs_close(h);
 }
@@ -325,6 +332,7 @@ struct SavedNetwork {
     std::string ssid;
     std::string psk;
     bool confirmed = false;
+    bool flag_readable = false;
     uint32_t boots_without_join = 0;
 };
 SavedNetwork s_portal_saved;
@@ -337,17 +345,29 @@ void restore_saved_network(const SavedNetwork& saved) {
                      esp_err_to_name(rc));
         return;
     }
-    nvs_set_str(h, kNvsKeySsid, saved.ssid.c_str());
-    nvs_set_str(h, kNvsKeyPsk, saved.psk.c_str());
-    if (saved.confirmed) {
-        nvs_set_u8(h, kNvsKeyConfirmed, 1);
-    } else {
+    using helix::esp::join_confirm::FlagWrite;
+    bool ok = nvs_set_str(h, kNvsKeySsid, saved.ssid.c_str()) == ESP_OK &&
+              nvs_set_str(h, kNvsKeyPsk, saved.psk.c_str()) == ESP_OK;
+    switch (helix::esp::join_confirm::flag_write_for(saved.confirmed, saved.flag_readable)) {
+    case FlagWrite::Set:
+        ok = ok && nvs_set_u8(h, kNvsKeyConfirmed, 1) == ESP_OK;
+        break;
+    case FlagWrite::Erase:
         nvs_erase_key(h, kNvsKeyConfirmed);
+        break;
+    case FlagWrite::Leave:
+        break;
     }
     if (saved.boots_without_join != 0) {
-        nvs_set_u32(h, kNvsKeyBootsWithoutJoin, saved.boots_without_join);
+        ok = ok && nvs_set_u32(h, kNvsKeyBootsWithoutJoin, saved.boots_without_join) == ESP_OK;
     } else {
         nvs_erase_key(h, kNvsKeyBootsWithoutJoin);
+    }
+    if (!ok) {
+        spdlog::warn("[WifiBackend] esp32: writing the saved WiFi network back failed; not "
+                     "committing");
+        nvs_close(h);
+        return;
     }
     esp_err_t crc = nvs_commit(h);
     if (crc != ESP_OK) {
@@ -1393,7 +1413,8 @@ void wifi_backend_esp_portal_join_begin(const std::string& ssid, const std::stri
         s_portal_saved.had_network =
             wifi_backend_esp_read_stored_credentials(s_portal_saved.ssid, s_portal_saved.psk);
         wifi_backend_esp_read_join_state(s_portal_saved.confirmed,
-                                         s_portal_saved.boots_without_join);
+                                         s_portal_saved.boots_without_join,
+                                         &s_portal_saved.flag_readable);
     }
     s_portal_join_armed = true;
     s_portal_join_has_credentials = true;
@@ -1401,13 +1422,35 @@ void wifi_backend_esp_portal_join_begin(const std::string& ssid, const std::stri
     s_portal_join_psk = psk;
 }
 
-void wifi_backend_esp_portal_join_end() {
-    std::lock_guard<std::mutex> lock(s_portal_join_mutex);
-    s_portal_join_armed = false;
-    s_portal_join_has_credentials = false;
-    s_portal_join_ssid.clear();
-    s_portal_join_psk.clear();
-    s_portal_saved = SavedNetwork{};
+void wifi_backend_esp_portal_join_end(bool join_pending) {
+    SavedNetwork saved;
+    {
+        std::lock_guard<std::mutex> lock(s_portal_join_mutex);
+        s_portal_join_armed = false;
+        s_portal_join_has_credentials = false;
+        s_portal_join_ssid.clear();
+        s_portal_join_psk.clear();
+        saved = s_portal_saved;
+        s_portal_saved = SavedNetwork{};
+    }
+    using helix::esp::join_confirm::CloseAction;
+    switch (
+        helix::esp::join_confirm::close_action_for(join_pending, saved.taken, saved.had_network)) {
+    case CloseAction::Restore:
+        restore_saved_network(saved);
+        break;
+    case CloseAction::Erase:
+        wifi_backend_esp_clear_stored_credentials();
+        break;
+    case CloseAction::None:
+        break;
+    }
+}
+
+void wifi_backend_esp_stop_join_retries() {
+    if (WifiBackendEsp* backend = s_steering_backend.load()) {
+        backend->abandon_join();
+    }
 }
 
 void wifi_backend_esp_abandon_join() {
@@ -1417,14 +1460,13 @@ void wifi_backend_esp_abandon_join() {
         s_portal_join_has_credentials = false;
         saved = s_portal_saved;
     }
+    // The station stops first: a got-IP in the gap would confirm the restored network.
+    wifi_backend_esp_stop_join_retries();
     if (saved.taken && helix::esp::join_confirm::rollback_for(saved.had_network) ==
                            helix::esp::join_confirm::Rollback::Restore) {
         restore_saved_network(saved);
     } else {
         wifi_backend_esp_clear_stored_credentials();
-    }
-    if (WifiBackendEsp* backend = s_steering_backend.load()) {
-        backend->abandon_join();
     }
 }
 
