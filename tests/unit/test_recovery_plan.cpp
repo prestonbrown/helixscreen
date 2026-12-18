@@ -214,12 +214,12 @@ TEST_CASE("Recovery plan: an app's git-describe version is the manifest's releas
 
 TEST_CASE("Recovery plan: a request that keeps failing is dropped", "[recovery_plan]") {
     BootFacts f = facts(true, true, SlotState::NoEntry, true);
-    f.request_failures = kRequestAttempts - 1;
+    f.request_attempts = kRequestAttempts - 1;
     CHECK(plan(f).action == Action::InstallRequested);
     CHECK_FALSE(plan(f).drop_request);
 
     // Nothing was written over the app: boot it again.
-    f.request_failures = kRequestAttempts;
+    f.request_attempts = kRequestAttempts;
     CHECK(plan(f).action == Action::BootMain);
     CHECK(plan(f).drop_request);
 
@@ -231,7 +231,7 @@ TEST_CASE("Recovery plan: a request that keeps failing is dropped", "[recovery_p
 
     // A failed start is no app to go back to either.
     BootFacts aborted = facts(true, true, SlotState::Aborted, true);
-    aborted.request_failures = kRequestAttempts;
+    aborted.request_attempts = kRequestAttempts;
     CHECK(plan(aborted).action == Action::Reinstall);
 }
 
@@ -391,12 +391,47 @@ TEST_CASE("Recovery plan: an intact app that asked for an install never waits on
 
 TEST_CASE("Recovery plan: only bad bytes count against a good record", "[recovery_plan]") {
     using helix::ota::ApplyResult;
-    for (ApplyResult r : {ApplyResult::HashMismatch, ApplyResult::LengthMismatch,
-                          ApplyResult::TooLong, ApplyResult::Truncated})
+    for (ApplyResult r :
+         {ApplyResult::HashMismatch, ApplyResult::LengthMismatch, ApplyResult::TooLong})
         CHECK(is_content_failure(r));
     for (ApplyResult r :
-         {ApplyResult::OpenFailed, ApplyResult::ReadFailed, ApplyResult::BeginFailed,
-          ApplyResult::WriteFailed, ApplyResult::FinishFailed, ApplyResult::ActivateFailed,
-          ApplyResult::Cancelled, ApplyResult::Activated})
+         {ApplyResult::Truncated, ApplyResult::OpenFailed, ApplyResult::ReadFailed,
+          ApplyResult::BeginFailed, ApplyResult::WriteFailed, ApplyResult::FinishFailed,
+          ApplyResult::ActivateFailed, ApplyResult::Cancelled, ApplyResult::Activated})
         CHECK_FALSE(is_content_failure(r));
+}
+
+TEST_CASE("Recovery plan: a supply that browns out with no app to boot stops the installs",
+          "[recovery_plan]") {
+    for (bool request : {false, true}) {
+        BootFacts f = facts(request, false, SlotState::NoEntry, true);
+        f.brownouts = kBrownoutLimit - 1;
+        CHECK(plan(f).action != Action::PowerTooWeak);
+        f.brownouts = kBrownoutLimit;
+        const Plan stop = plan(f);
+        CHECK(stop.action == Action::PowerTooWeak);
+        CHECK_FALSE(stop.provision_first);
+        CHECK_FALSE(stop.portal_allowed);
+    }
+    // A failed start is no app to boot either.
+    BootFacts aborted = facts(false, true, SlotState::Aborted, true);
+    aborted.brownouts = kBrownoutLimit;
+    CHECK(plan(aborted).action == Action::PowerTooWeak);
+
+    // An intact app boots whatever the supply did; a request on it drops after its attempts.
+    BootFacts intact = facts(false, true, SlotState::NoEntry, true);
+    intact.brownouts = kBrownoutLimit;
+    CHECK(plan(intact).action == Action::BootMain);
+    intact.request_present = true;
+    intact.request_attempts = kRequestAttempts;
+    CHECK(plan(intact).action == Action::BootMain);
+    CHECK(plan(intact).drop_request);
+}
+
+TEST_CASE("Recovery plan: brownouts count up until the board is switched on again",
+          "[recovery_plan]") {
+    CHECK(next_brownouts(0, ResetCause::Brownout) == 1);
+    CHECK(next_brownouts(2, ResetCause::Brownout) == 3);
+    CHECK(next_brownouts(2, ResetCause::Other) == 2);
+    CHECK(next_brownouts(kBrownoutLimit, ResetCause::PowerOn) == 0);
 }

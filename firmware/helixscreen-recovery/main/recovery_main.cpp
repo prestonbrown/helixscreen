@@ -44,6 +44,8 @@ constexpr int kGiveUpRetryMs = 60 * 60 * 1000;
 // recovery restarts and decides again.
 constexpr int kPortalTimeoutMs = 20 * 60 * 1000;
 constexpr int kSavedRetryMs = 3 * 60 * 1000;
+// The power-supply notice stays up until a power cycle; dim keeps the draw down meanwhile.
+constexpr uint8_t kPowerNoticeBacklight = 15;
 
 // Recovery's own crash restarts in a row. RTC memory outlives a panic or watchdog reset but not a
 // power cut, so the magic word tells a count from the garbage a cold start leaves.
@@ -128,8 +130,20 @@ void show_progress(int percent) {
     esp_restart();
 }
 
+recovery::ResetCause reset_cause() {
+    switch (esp_reset_reason()) {
+    case ESP_RST_POWERON:
+        return recovery::ResetCause::PowerOn;
+    case ESP_RST_BROWNOUT:
+        return recovery::ResetCause::Brownout;
+    default:
+        return recovery::ResetCause::Other;
+    }
+}
+
 [[noreturn]] void boot_app() {
     s_crash_count = 0;
+    recovery_install::store_brownouts(0);
     if (!recovery_install::select_app()) {
         show("Recovery", "Could not select the HelixScreen app. Retrying in a minute.",
              RECOVERY_INK_ERROR);
@@ -180,10 +194,9 @@ void show_portal(const recovery_wifi::PortalStatus& status) {
     show("WiFi setup", body);
 }
 
-// True once the board is on a network. A saved network that will not answer is retried, then
-// the setup portal opens, so a changed password can be fixed from the screen's side; the portal
-// keeps trying the saved network and gives up after kPortalTimeoutMs.
-// The saved network first, then the setup portal when @p portal_allowed.
+// True once the board is on a network. A saved network that will not answer is retried, then,
+// when @p portal_allowed, the setup portal opens, so a changed password can be fixed from the
+// screen's side; the portal keeps trying the saved network and gives up after kPortalTimeoutMs.
 bool ensure_network(bool provision_first, bool portal_allowed) {
     recovery_wifi::init();
     if (!provision_first) {
@@ -217,8 +230,9 @@ ota::ApplyResult install_release(const ota::Release& release) {
 // The release the HelixScreen app asked for, and only that image: the channel must still serve the
 // version, sha256 and size the request pins. The app already weighed the version against its own
 // and the user's downgrade choice, so it is not ranked again here. Returns when the request is void
-// (the channel serves something else, or no update), so the caller decides what ota_0 needs. A
-// failed attempt is counted, and recovery::plan() drops the request after kRequestAttempts.
+// (the channel serves something else, or no update), so the caller decides what ota_0 needs. The
+// caller counted this attempt before it began; recovery::plan() drops the request after
+// kRequestAttempts.
 void install_requested(const esp::handoff::Request& request, const esp_partition_t* app,
                        const recovery::BootFacts& facts) {
     const std::string running = facts.image_verifies ? app_version(app) : std::string("0.0.0");
@@ -242,7 +256,6 @@ void install_requested(const esp::handoff::Request& request, const esp_partition
     const std::optional<recovery::RequestSelection> sel =
         recovery_install::select_requested(request.channel, pin, error);
     if (!sel) {
-        esp::handoff::note_request_failure();
         show("Updating HelixScreen", error + "\n\nRetrying in a minute.", RECOVERY_INK_ERROR);
         restart_after(kRetryMs);
     }
@@ -256,7 +269,6 @@ void install_requested(const esp::handoff::Request& request, const esp_partition
             esp::handoff::clear_request();
             boot_app();
         }
-        esp::handoff::note_request_failure();
         restart_after(kRetryMs);
     }
     ESP_LOGW(kTag, "request for %s void: %s", request.version.c_str(), error.c_str());
@@ -358,18 +370,21 @@ extern "C" void app_main(void) {
     const std::optional<esp::handoff::Request> request = esp::handoff::read_request();
     recovery::BootFacts facts;
     facts.request_present = request.has_value();
-    facts.request_failures = request ? esp::handoff::request_failures() : 0;
+    facts.request_attempts = request ? esp::handoff::request_attempts() : 0;
     facts.image_verifies = image_verifies(app);
     facts.state = slot_state(app);
     facts.wifi_saved = recovery_wifi::saved();
     facts.crashes = crashes;
+    facts.brownouts = recovery::next_brownouts(recovery_install::brownouts(), reset_cause());
+    recovery_install::store_brownouts(facts.brownouts);
     const recovery::Plan plan = recovery::plan(facts);
     ESP_LOGI(kTag,
-             "request %d (failures %d), image %s, state %d, wifi %d, crashes %d: action %d%s%s; "
+             "request %d (attempts %d), image %s, state %d, wifi %d, crashes %d, brownouts %d: "
+             "action %d%s%s; "
              "heap %u free, %u largest",
-             facts.request_present, facts.request_failures,
+             facts.request_present, facts.request_attempts,
              facts.image_verifies ? "verifies" : "does not verify", static_cast<int>(facts.state),
-             facts.wifi_saved, facts.crashes, static_cast<int>(plan.action),
+             facts.wifi_saved, facts.crashes, facts.brownouts, static_cast<int>(plan.action),
              plan.provision_first ? ", WiFi setup first" : "",
              plan.drop_request ? ", request dropped" : "",
              static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_8BIT)),
@@ -379,9 +394,22 @@ extern "C" void app_main(void) {
         esp::handoff::clear_request();
     if (plan.action == Action::BootMain)
         boot_app();
+    if (plan.action == Action::PowerTooWeak) {
+        // Every try is another erase and another sag: no WiFi, a dim screen, and nothing more
+        // until the board is switched off and on.
+        recovery_display_backlight(kPowerNoticeBacklight);
+        show("Recovery",
+             "The power supply is too weak to install an update. Use a stronger supply, or "
+             "reinstall over USB.",
+             RECOVERY_INK_ERROR);
+        while (true)
+            vTaskDelay(portMAX_DELAY);
+    }
+    // Counted before WiFi and the download, the two biggest loads: an attempt the board dies in
+    // counts as well. clear_request() ends the count once the install activates.
+    if (plan.action == Action::InstallRequested)
+        esp::handoff::note_request_attempt();
     if (!ensure_network(plan.provision_first, plan.portal_allowed)) {
-        if (plan.action == Action::InstallRequested)
-            esp::handoff::note_request_failure();
         // The app that asked is still whole: back to it, which retries the update itself.
         if (!plan.portal_allowed) {
             show("Recovery", "The saved WiFi network did not answer. Starting HelixScreen...",

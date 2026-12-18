@@ -64,6 +64,11 @@ void recovery_display_init(void) {
     esp_lcd_panel_handle_t panel = board_display_init();
     const esp_lcd_rgb_panel_event_callbacks_t cbs = {.on_bounce_empty = on_bounce_empty};
     esp_lcd_rgb_panel_register_event_callbacks(panel, &cbs, NULL);
+    board_display_backlight(RECOVERY_BACKLIGHT_PERCENT);
+}
+
+void recovery_display_backlight(uint8_t percent) {
+    board_display_backlight(percent);
 }
 
 void recovery_display_clear_rows(int y, int h) {

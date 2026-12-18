@@ -30,6 +30,10 @@ select_requested(const std::string& channel, const recovery::RequestPin& pin, st
 ota::ApplyResult install(const ota::Release& release, const std::function<void(int)>& progress,
                          std::string& error);
 
+/// Brownout resets counted in NVS (recovery::next_brownouts()); RTC memory may not survive a sag.
+int brownouts();
+void store_brownouts(int n);
+
 /// Selects ota_0 as the only boot entry, so a start that fails lands back in recovery.
 bool select_app();
 

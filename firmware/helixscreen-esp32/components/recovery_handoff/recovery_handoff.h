@@ -50,14 +50,16 @@ const esp_partition_t* app_partition();
 bool single_slot_layout();
 
 /// Stores @p request and the channel it names (the one a later reinstall asks first).
-/// A new request starts with no failures counted.
+/// A new request starts with no attempts counted.
 bool write_request(const Request& request);
 std::optional<Request> read_request();
 void clear_request();
 
-/// Failed attempts at the current request (recovery::kRequestAttempts drops it).
-int request_failures();
-void note_request_failure();
+/// Attempts started at the current request (recovery::kRequestAttempts drops it). Recovery counts
+/// one before it joins WiFi, so an attempt the board dies in still counts; clear_request() ends
+/// the count with the request.
+int request_attempts();
+void note_request_attempt();
 
 /// The channel the last request named, or empty.
 std::string saved_channel();

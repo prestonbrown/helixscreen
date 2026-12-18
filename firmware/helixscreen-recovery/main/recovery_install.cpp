@@ -39,6 +39,7 @@ constexpr char kKeyGood[] = "good";
 constexpr char kKeyRetryVersion[] = "retry_ver";
 constexpr char kKeyRetries[] = "retries";
 constexpr char kKeyGoodFailures[] = "good_fail";
+constexpr char kKeyBrownouts[] = "brownout";
 
 bool fetch_small(const std::string& url, std::size_t cap, std::string& body, std::string& error) {
     esp::EspHttpSource source;
@@ -318,6 +319,14 @@ bool record_running(const std::string& running_version) {
     write_string(kKeyGood, recovery::encode_record(*record));
     write_u8(kKeyGoodFailures, 0);
     return true;
+}
+
+int brownouts() {
+    return read_u8(kKeyBrownouts);
+}
+
+void store_brownouts(int n) {
+    write_u8(kKeyBrownouts, n);
 }
 
 int good_failures() {

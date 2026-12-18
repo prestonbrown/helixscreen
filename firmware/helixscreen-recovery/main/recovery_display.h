@@ -18,8 +18,15 @@ extern "C" {
 #define RECOVERY_INK_ACCENT 0x2d7fu
 #define RECOVERY_INK_ERROR 0xf9a6u
 
-/// Brings up the panel and the backlight, with a blank screen.
+/// Recovery's backlight level: a status screen needs no more, and it keeps the board's draw low on
+/// a supply that sags (#2356).
+#define RECOVERY_BACKLIGHT_PERCENT 40
+
+/// Brings up the panel, with a blank screen, and the backlight at RECOVERY_BACKLIGHT_PERCENT.
 void recovery_display_init(void);
+
+/// Sets the backlight, 0-100.
+void recovery_display_backlight(uint8_t percent);
 
 /// Blanks rows [y, y + h).
 void recovery_display_clear_rows(int y, int h);

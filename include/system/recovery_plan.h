@@ -27,22 +27,37 @@ enum class SlotState {
     Aborted, ///< a start that never confirmed
 };
 
-/// Failed attempts at one install request before recovery drops it: an intact app is booted
-/// again, a damaged one reinstalled.
+/// Attempts at one install request before recovery drops it: an intact app is booted again, a
+/// damaged one reinstalled. An attempt is counted as it starts, so one the board dies in (a
+/// brownout at WiFi association or mid-download) counts too.
 inline constexpr int kRequestAttempts = 3;
 /// Recovery's own crash restarts in a row before it boots an intact app without doing anything.
 inline constexpr int kCrashLimit = 3;
 /// Failed installs of the last good release before a reinstall stops offering it.
 inline constexpr int kGoodRecordAttempts = 2;
+/// Brownout resets in a row, with no app to boot, before recovery stops trying to install: each
+/// try is another erase and another sag on a supply that cannot carry the board.
+inline constexpr int kBrownoutLimit = 3;
 
 struct BootFacts {
     bool request_present = false; ///< the main app asked for an install
-    int request_failures = 0;     ///< failed attempts at the current request
+    int request_attempts = 0;     ///< attempts started at the current request and not finished
     bool image_verifies = false;  ///< ota_0 holds an app image that passes esp_image_verify
     SlotState state = SlotState::NoEntry;
     bool wifi_saved = false; ///< NVS holds a network to join
     int crashes = 0;         ///< recovery's own crash restarts in a row
+    int brownouts = 0;       ///< brownout resets since the app last ran or the board was powered on
 };
+
+enum class ResetCause {
+    PowerOn,  ///< the board was switched on: the supply may have been changed
+    Brownout, ///< the supply sagged below the brownout threshold
+    Other,    ///< a restart, a panic, a watchdog
+};
+
+/// The stored brownout count after a start for @p cause: one more for a brownout, none after a
+/// power-on, unchanged otherwise. Recovery clears it whenever it hands off to the app.
+int next_brownouts(int stored, ResetCause cause);
 
 /// ota_0 holds a whole app that has not failed to start. Recovery writes ota_0 header-last
 /// (ota::HeaderLastWriter): the first sector is erased before anything else and written only
@@ -54,6 +69,8 @@ enum class Action {
     InstallRequested, ///< install the release the main app asked for
     Reinstall,        ///< ota_0 is missing, broken or failed to start: put a working release back
     BootMain,         ///< ota_0 is fine: select it and restart into it
+    PowerTooWeak,     ///< no app to boot and the supply browns out: stop, dim, and wait for a power
+                      ///< cycle
 };
 
 struct Plan {
@@ -189,7 +206,8 @@ RequestSelection select_requested(std::string_view manifest, std::string_view mi
                                   std::string_view image_key, const RequestPin& pin);
 
 /// Whether a failed install says something about the image itself (the mirror served bytes that
-/// are not the release) rather than about the network. Only these count against a good record.
+/// are not the release) rather than about the network. Only these count against a good record;
+/// a body that ends early (Truncated) is a dropped connection as often as anything.
 bool is_content_failure(ota::ApplyResult result);
 
 /// The channels a reinstall asks, in order: @p saved first, then stable, then beta, each once.

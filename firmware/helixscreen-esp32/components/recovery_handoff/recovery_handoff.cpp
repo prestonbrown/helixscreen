@@ -19,7 +19,7 @@ constexpr char kKeyVersion[] = "req_ver";
 constexpr char kKeySha256[] = "req_sha";
 constexpr char kKeySize[] = "req_size";
 constexpr char kKeyDowngrade[] = "req_down";
-constexpr char kKeyFailures[] = "req_fail";
+constexpr char kKeyAttempts[] = "req_try";
 constexpr char kKeySavedChannel[] = "channel";
 
 } // namespace
@@ -71,7 +71,7 @@ bool write_request(const Request& request) {
     if (err == ESP_OK)
         err = nvs_set_str(h, kKeySavedChannel, request.channel.c_str());
     if (err == ESP_OK) {
-        const esp_err_t erased = nvs_erase_key(h, kKeyFailures);
+        const esp_err_t erased = nvs_erase_key(h, kKeyAttempts);
         err = erased == ESP_ERR_NVS_NOT_FOUND ? ESP_OK : erased;
     }
     if (err == ESP_OK)
@@ -109,27 +109,27 @@ void clear_request() {
     nvs_erase_key(h, kKeySha256);
     nvs_erase_key(h, kKeySize);
     nvs_erase_key(h, kKeyDowngrade);
-    nvs_erase_key(h, kKeyFailures);
+    nvs_erase_key(h, kKeyAttempts);
     nvs_commit(h);
     nvs_close(h);
 }
 
-int request_failures() {
+int request_attempts() {
     nvs_handle_t h;
     uint8_t n = 0;
     if (nvs_open(kNamespace, NVS_READONLY, &h) == ESP_OK) {
-        nvs_get_u8(h, kKeyFailures, &n);
+        nvs_get_u8(h, kKeyAttempts, &n);
         nvs_close(h);
     }
     return n;
 }
 
-void note_request_failure() {
-    const int n = request_failures() + 1;
+void note_request_attempt() {
+    const int n = request_attempts() + 1;
     nvs_handle_t h;
     if (nvs_open(kNamespace, NVS_READWRITE, &h) != ESP_OK)
         return;
-    nvs_set_u8(h, kKeyFailures, static_cast<uint8_t>(n > 255 ? 255 : n));
+    nvs_set_u8(h, kKeyAttempts, static_cast<uint8_t>(n > 255 ? 255 : n));
     nvs_commit(h);
     nvs_close(h);
 }

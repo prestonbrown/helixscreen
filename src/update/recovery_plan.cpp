@@ -49,6 +49,18 @@ bool slot_intact(const BootFacts& facts) {
     return facts.image_verifies && !failed_start(facts.state);
 }
 
+int next_brownouts(int stored, ResetCause cause) {
+    switch (cause) {
+    case ResetCause::PowerOn:
+        return 0;
+    case ResetCause::Brownout:
+        return stored + 1;
+    case ResetCause::Other:
+        break;
+    }
+    return stored;
+}
+
 Plan plan(const BootFacts& facts) {
     Plan out;
     const bool intact = slot_intact(facts);
@@ -56,8 +68,13 @@ Plan plan(const BootFacts& facts) {
         out.action = Action::BootMain;
         return out;
     }
+    if (facts.brownouts >= kBrownoutLimit && !intact) {
+        out.action = Action::PowerTooWeak;
+        out.portal_allowed = false;
+        return out;
+    }
     out.portal_allowed = !(facts.request_present && intact);
-    if (facts.request_present && facts.request_failures < kRequestAttempts) {
+    if (facts.request_present && facts.request_attempts < kRequestAttempts) {
         out.action = Action::InstallRequested;
     } else {
         out.drop_request = facts.request_present;
@@ -230,7 +247,6 @@ bool is_content_failure(ota::ApplyResult result) {
     switch (result) {
     case ota::ApplyResult::LengthMismatch:
     case ota::ApplyResult::TooLong:
-    case ota::ApplyResult::Truncated:
     case ota::ApplyResult::HashMismatch:
         return true;
     default:

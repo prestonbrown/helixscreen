@@ -66,11 +66,14 @@ over USB since.
 | no | verifies | no entry (blank otadata) | First boot after USB: boot ota_0, whose own setup asks for WiFi and the printer |
 | no | verifies | NEW, PENDING_VERIFY or VALID | Boot ota_0 (recovery was started by hand) |
 
-Four rules sit above the table, so recovery never holds an intact app hostage:
+Five rules sit above the table, so recovery never holds an intact app hostage or loops on a weak
+supply:
 
-- **A request that keeps failing is dropped.** Every failed attempt (no manifest, a failed
-  download, no network) counts in NVS `recovery`/`req_fail`. After 3 the request is cleared: an
-  intact ota_0 boots again, one an install began writing is reinstalled.
+- **A request that keeps failing is dropped.** Every attempt counts in NVS `recovery`/`req_try`
+  as it starts, before WiFi and the download, so one the board dies in (a brownout at WiFi
+  association or mid-download) counts too; the count ends with the request once the install
+  activates. After 3 the request is cleared: an intact ota_0 boots again, one an install began
+  writing is reinstalled.
 - **An intact app that asked never waits on the portal.** When the saved network does not answer
   (3 joins of 30 s), recovery counts the attempt and boots the app back; it opens the portal only
   when there is no intact app to return to.
@@ -81,6 +84,12 @@ Four rules sit above the table, so recovery never holds an intact app hostage:
 - **The setup portal has a deadline.** While it is up it tries the saved network every 3
   minutes (a router slower to start than the screen comes back on its own); after 20 minutes
   recovery restarts and decides again, the miss counted against any request.
+- **A supply that browns out stops the installs.** Brownout resets count in NVS
+  `recovery`/`brownout` (RTC memory may not survive a sag), cleared by every hand-off to the app
+  and by a power-on reset. At 3 with no intact app, recovery stops: WiFi stays off, the screen
+  dims and says "The power supply is too weak to install an update. Use a stronger supply, or
+  reinstall over USB.", and it waits for a power cycle. Each further try would be another erase
+  and another sag. With an intact app, the request's attempt count drops it and the app boots.
 
 A confirmed app clears any install request it finds (`ota_health_confirm()`), so a request that
 outlived its install (a cut between writing it and restarting) never runs later over a release
@@ -89,9 +98,9 @@ flashed since.
 WiFi comes before any download: with no saved network, recovery runs its WiFi-only setup portal first. It never runs it just to boot the app: a fresh install starts the app, whose combined setup asks for the WiFi network and the printer address (D4).
 
 **Reinstall** picks, in order: the last good release (kept in NVS), unless that is the version
-that just failed or the mirror served wrong bytes for it twice (a hash, length or size failure;
-an unreachable mirror does not count); else the newest release on the saved channel, unless
-it is the version that failed; else the newest on `stable`. A channel's release is taken only at or
+that just failed or the mirror served wrong bytes for it twice (a hash, length or too-long failure;
+a body cut short or an unreachable mirror is a network failure and does not count); else the
+newest release on the saved channel, unless it is the version that failed; else the newest on `stable`. A channel's release is taken only at or
 above the floor, the newest of the last good, the failed and recovery's own version (see Threats).
 Versions compare through `version::parse_version`, the updater's parser
 (`recovery::same_version`): the app reports `git describe` ("v1.2.0-beta.2"), a manifest the bare
@@ -166,6 +175,8 @@ table, board header and display driver:
   `esp_ota_set_boot_partition`.
 - **Status screen**: title, one status line (joining WiFi, downloading 42%, verifying, restarting,
   failed: reason), the installed and target versions, and the portal instructions when needed.
+  The backlight runs at a fixed 40% (`RECOVERY_BACKLIGHT_PERCENT`): a status screen needs no
+  more, and recovery cannot read the app's supply-sag settings (#2356) from the unmounted `cfg`.
 
 ## Shared code, no second copy of the update logic
 
