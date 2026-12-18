@@ -399,6 +399,7 @@
   <translation tag="Adjust the dock position again and rerun the check." zh="请重新调整停靠位置，然后再次检查。"/>
   <translation tag="Adjust the other belt" zh="调整另一条"/>
   <translation tag="Adjust the tensioners until both belts match." zh="调节张紧器，直到两条皮带一致。"/>
+  <translation tag="Adjusting bed screws" zh="正在调整热床螺丝"/>
   <translation tag="Adjustments stay active until restart. Save after print completes." zh="调整在重启前保持有效。打印完成后保存。"/>
   <translation tag="Adjusts individual characteristics of your heaters for optimal control" zh="调整加热器的各项参数以实现最佳控制"/>
   <translation tag="Advanced" zh="高级"/>
@@ -817,6 +818,7 @@
   <translation tag="Calibrate X" zh="校准 X 轴"/>
   <translation tag="Calibrate Y" zh="校准 Y 轴"/>
   <translation tag="Calibrate a motor the firmware reports as uncalibrated" zh="校准固件报告未校准的电机"/>
+  <translation tag="Calibrate again" zh="重新校准"/>
   <translation tag="Calibrate at" zh="校准温度"/>
   <translation tag="Calibrate bed" zh="校准热床"/>
   <translation tag="Calibrate heater" zh="校准加热器"/>
@@ -842,10 +844,16 @@
   <translation tag="Calibrating" zh="正在校准"/>
   <translation tag="Calibrating Probe..." zh="正在校准探针..."/>
   <translation tag="Calibrating bed mesh..." zh="正在校准热床网格..."/>
+  <translation tag="Calibrating extrusion flow" zh="正在校准挤出流量"/>
+  <translation tag="Calibrating homing" zh="正在校准归零"/>
+  <translation tag="Calibrating input shaper" zh="正在校准输入整形"/>
+  <translation tag="Calibrating motor vibration compensation" zh="正在校准电机振动补偿"/>
   <translation tag="Calibrating the extruder encoder" zh="正在校准挤出机编码器"/>
   <translation tag="Calibrating the extruder offset" zh="正在校准挤出机偏移"/>
   <translation tag="Calibrating the motor" zh="正在校准电机"/>
   <translation tag="Calibrating the probe" zh="正在校准探针"/>
+  <translation tag="Calibrating toolhead offsets" zh="正在校准工具头偏移"/>
+  <translation tag="Calibrating toolhead park positions" zh="正在校准工具头停放位置"/>
   <translation tag="Calibrating {} axis..." zh="正在校准 {} 轴..."/>
   <translation tag="Calibrating..." zh="正在校准..."/>
   <translation tag="Calibrating... (about 1 minute)" zh="校准中...（约1分钟）"/>
@@ -1203,6 +1211,9 @@
   <translation tag="Compare belts" zh="比较皮带"/>
   <translation tag="Compare your belt paths" zh="比较皮带路径"/>
   <translation tag="Compares the two belt paths of a CoreXY printer with the accelerometer, so you can even out their tension. Run it on the Belt Tension screen." zh="用加速度计比较 CoreXY 打印机两条皮带的路径,帮助你调平它们的张力。在皮带张力界面运行。"/>
+  <translation tag="Compensation" zh="补偿"/>
+  <translation tag="Compensation off" zh="补偿已关闭"/>
+  <translation tag="Compensation on" zh="补偿已开启"/>
   <translation tag="Complete" zh="完成"/>
   <translation tag="Complete!" zh="完成！"/>
   <translation tag="Completed" zh="已完成"/>
@@ -1971,6 +1982,7 @@
   <translation tag="Failed to set temperature: {}" zh="设置温度失败: {}"/>
   <translation tag="Failed to set {} temp: {}" zh="设置 {} 温度失败: {}"/>
   <translation tag="Failed to show confirmation dialog" zh="显示确认对话框失败"/>
+  <translation tag="Failed to show dialog" zh="无法显示对话框"/>
   <translation tag="Failed to start Z offset calibration" zh="无法开始 Z 偏移校准"/>
   <translation tag="Failed to start bed heating" zh="无法开始加热热床"/>
   <translation tag="Failed to start installer: " zh="启动安装程序失败: "/>
@@ -2919,6 +2931,7 @@
   <translation tag="Level the bed with the manual leveling procedure." zh="请按手动调平流程调平热床。"/>
   <translation tag="Leveling Gantry..." zh="正在调平龙门..."/>
   <translation tag="Leveling made things worse" zh="调平后情况更糟"/>
+  <translation tag="Leveling the bed" zh="正在调平热床"/>
   <translation tag="Library" zh="库"/>
   <translation tag="Lifting the nozzle clear of the print" zh="正在将喷嘴抬离打印件"/>
   <translation tag="Light" zh="浅色"/>
@@ -3931,6 +3944,7 @@
   <translation tag="Power off the printer." zh="关闭打印机。"/>
   <translation tag="Power off, let the printer cool, check that nothing blocks the axis, then restart." zh="请断电，待打印机冷却，检查轴没有被阻挡，然后重启。"/>
   <translation tag="Power off, seat the toolhead again and check its connector. If it happens again, the hotend sensor needs replacing." zh="请断电，重新安装工具头并检查其接口。如再次出现，需要更换热端传感器。"/>
+  <translation tag="Power supply too weak for full brightness" zh="电源太弱，无法使用最高亮度"/>
   <translation tag="Power the printer off and on and reseat the IFS cable. IFS_F15 resets the driver." zh="请将打印机断电重启并重新插好 IFS 线缆。IFS_F15 可重置驱动。"/>
   <translation tag="Power the printer off and on, and check the toolhead cables and their connectors." zh="请重新为打印机上电，并检查工具头线缆及接口。"/>
   <translation tag="Power the printer off and on. Check that every toolhead is seated and its cable is connected." zh="请重新为打印机上电。检查每个工具头都已安装到位且线缆已连接。"/>
@@ -5735,6 +5749,7 @@
   <translation tag="The printer&apos;s firmware chooses where to switch on runout" zh="耗材用尽时切换到哪里由打印机固件自行选择"/>
   <translation tag="The printer&apos;s firmware sets this nozzle size" zh="此喷嘴尺寸由打印机固件设定"/>
   <translation tag="The printer&apos;s map changed" zh="打印机的映射已更改"/>
+  <translation tag="The printer&apos;s motors are calibrated. The switch is saved on the printer." zh="打印机的电机已校准。开关保存在打印机上。"/>
   <translation tag="The printer&apos;s state could no longer be read, so the remaining steps did not run." zh="无法再读取打印机状态，因此其余步骤没有运行。"/>
   <translation tag="The printer&apos;s status isn&apos;t known yet, so a print may be running." zh="打印机状态尚未确定，可能正在打印。"/>
   <translation tag="The printer&apos;s tools changed. Reopen the Tool Map." zh="打印机的工具已更改。请重新打开工具映射。"/>
@@ -6318,6 +6333,7 @@
   <translation tag="Updates" zh="更新"/>
   <translation tag="Updates &amp; Data" zh="更新与数据"/>
   <translation tag="Updating Configuration..." zh="正在更新配置..."/>
+  <translation tag="Updating firmware" zh="正在更新固件"/>
   <translation tag="Updating the main board" zh="正在更新主板"/>
   <translation tag="Updating the system" zh="正在更新系统"/>
   <translation tag="Updating toolhead {}" zh="正在更新工具头 {}"/>
@@ -6763,6 +6779,7 @@
   <translation tag="just now" zh="刚刚"/>
   <translation tag="knock" zh="轻敲"/>
   <translation tag="last 60 s · LOOSE up, TIGHT down" zh="最近 60 秒 · 上松下紧"/>
+  <translation tag="last 60 s · TENSION up, COMPRESSION down" zh="最近 60 秒 · 上为张力，下为压缩"/>
   <translation tag="last 60 s · pressure, target dashed" zh="最近 60 秒 · 压力，目标为虚线"/>
   <translation tag="last K {}" zh="上次 K {}"/>
   <translation tag="last measured {}" zh="上次测量 {}"/>

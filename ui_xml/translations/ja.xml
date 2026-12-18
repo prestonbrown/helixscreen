@@ -399,6 +399,7 @@
   <translation tag="Adjust the dock position again and rerun the check." ja="ドック位置を再調整し、もう一度確認してください。"/>
   <translation tag="Adjust the other belt" ja="もう一方を調整"/>
   <translation tag="Adjust the tensioners until both belts match." ja="両方のベルトがそろうようテンショナーを調整します。"/>
+  <translation tag="Adjusting bed screws" ja="ベッドネジを調整中"/>
   <translation tag="Adjustments stay active until restart. Save after print completes." ja="調整は再起動まで有効です。印刷完了後に保存してください。"/>
   <translation tag="Adjusts individual characteristics of your heaters for optimal control" ja="ヒーターの個別特性を調整して最適な制御を実現します"/>
   <translation tag="Advanced" ja="詳細設定"/>
@@ -817,6 +818,7 @@
   <translation tag="Calibrate X" ja="X軸をキャリブレート"/>
   <translation tag="Calibrate Y" ja="Y軸をキャリブレート"/>
   <translation tag="Calibrate a motor the firmware reports as uncalibrated" ja="ファームウェアが未キャリブレーションと報告したモーターをキャリブレート"/>
+  <translation tag="Calibrate again" ja="再キャリブレーション"/>
   <translation tag="Calibrate at" ja="キャリブレーション温度"/>
   <translation tag="Calibrate bed" ja="ベッドをキャリブレート"/>
   <translation tag="Calibrate heater" ja="ヒーターを校正"/>
@@ -842,10 +844,16 @@
   <translation tag="Calibrating" ja="キャリブレーション中"/>
   <translation tag="Calibrating Probe..." ja="プローブをキャリブレーション中..."/>
   <translation tag="Calibrating bed mesh..." ja="ベッドメッシュをキャリブレーション中..."/>
+  <translation tag="Calibrating extrusion flow" ja="押出フローをキャリブレーション中"/>
+  <translation tag="Calibrating homing" ja="ホーミングをキャリブレーション中"/>
+  <translation tag="Calibrating input shaper" ja="インプットシェーパーをキャリブレーション中"/>
+  <translation tag="Calibrating motor vibration compensation" ja="モーター振動補正をキャリブレーション中"/>
   <translation tag="Calibrating the extruder encoder" ja="エクストルーダーのエンコーダーをキャリブレート中"/>
   <translation tag="Calibrating the extruder offset" ja="エクストルーダーのオフセットをキャリブレート中"/>
   <translation tag="Calibrating the motor" ja="モーターをキャリブレート中"/>
   <translation tag="Calibrating the probe" ja="プローブをキャリブレート中"/>
+  <translation tag="Calibrating toolhead offsets" ja="ツールヘッドオフセットをキャリブレーション中"/>
+  <translation tag="Calibrating toolhead park positions" ja="ツールヘッドの駐機位置をキャリブレーション中"/>
   <translation tag="Calibrating {} axis..." ja="{} 軸をキャリブレーション中..."/>
   <translation tag="Calibrating..." ja="キャリブレーション中..."/>
   <translation tag="Calibrating... (about 1 minute)" ja="キャリブレーション中...（約1分）"/>
@@ -1203,6 +1211,9 @@
   <translation tag="Compare belts" ja="ベルトを比較"/>
   <translation tag="Compare your belt paths" ja="ベルト経路を比較"/>
   <translation tag="Compares the two belt paths of a CoreXY printer with the accelerometer, so you can even out their tension. Run it on the Belt Tension screen." ja="CoreXYプリンターの2本のベルト経路を加速度センサーで比較し、張力を揃えられるようにします。ベルトテンション画面で実行できます。"/>
+  <translation tag="Compensation" ja="補正"/>
+  <translation tag="Compensation off" ja="補正オフ"/>
+  <translation tag="Compensation on" ja="補正オン"/>
   <translation tag="Complete" ja="完了"/>
   <translation tag="Complete!" ja="完了！"/>
   <translation tag="Completed" ja="完了"/>
@@ -1971,6 +1982,7 @@
   <translation tag="Failed to set temperature: {}" ja="温度の設定に失敗しました: {}"/>
   <translation tag="Failed to set {} temp: {}" ja="{} 温度の設定に失敗しました: {}"/>
   <translation tag="Failed to show confirmation dialog" ja="確認ダイアログの表示に失敗しました"/>
+  <translation tag="Failed to show dialog" ja="ダイアログを表示できませんでした"/>
   <translation tag="Failed to start Z offset calibration" ja="Zオフセットのキャリブレーションを開始できませんでした"/>
   <translation tag="Failed to start bed heating" ja="ベッドの加熱を開始できませんでした"/>
   <translation tag="Failed to start installer: " ja="インストーラーの起動に失敗しました: "/>
@@ -2919,6 +2931,7 @@
   <translation tag="Level the bed with the manual leveling procedure." ja="手動レベリングの手順でベッドを水平にしてください。"/>
   <translation tag="Leveling Gantry..." ja="ガントリーレベリング中..."/>
   <translation tag="Leveling made things worse" ja="レベリングで状態が悪化しました"/>
+  <translation tag="Leveling the bed" ja="ベッドをレベリング中"/>
   <translation tag="Library" ja="ライブラリ"/>
   <translation tag="Lifting the nozzle clear of the print" ja="ノズルを印刷物から持ち上げています"/>
   <translation tag="Light" ja="ライト"/>
@@ -3931,6 +3944,7 @@
   <translation tag="Power off the printer." ja="プリンターの電源を切ります。"/>
   <translation tag="Power off, let the printer cool, check that nothing blocks the axis, then restart." ja="電源を切ってプリンターを冷まし、軸を妨げるものがないか確認してから再起動してください。"/>
   <translation tag="Power off, seat the toolhead again and check its connector. If it happens again, the hotend sensor needs replacing." ja="電源を切り、ツールヘッドを装着し直してコネクターを確認してください。再発する場合はホットエンドのセンサーの交換が必要です。"/>
+  <translation tag="Power supply too weak for full brightness" ja="電源が弱すぎるため、最大の明るさにできません"/>
   <translation tag="Power the printer off and on and reseat the IFS cable. IFS_F15 resets the driver." ja="プリンターの電源を入れ直し、IFS ケーブルを差し直してください。IFS_F15 でドライバーをリセットできます。"/>
   <translation tag="Power the printer off and on, and check the toolhead cables and their connectors." ja="プリンターの電源を入れ直し、ツールヘッドのケーブルとコネクターを確認してください。"/>
   <translation tag="Power the printer off and on. Check that every toolhead is seated and its cable is connected." ja="プリンターの電源を入れ直してください。すべてのツールヘッドが装着され、ケーブルが接続されているか確認してください。"/>
@@ -5735,6 +5749,7 @@
   <translation tag="The printer&apos;s firmware chooses where to switch on runout" ja="フィラメント切れ時の切り替え先はプリンターのファームウェアが選びます"/>
   <translation tag="The printer&apos;s firmware sets this nozzle size" ja="このノズルサイズはプリンターのファームウェアが設定します"/>
   <translation tag="The printer&apos;s map changed" ja="プリンターのマップが変わりました"/>
+  <translation tag="The printer&apos;s motors are calibrated. The switch is saved on the printer." ja="プリンターのモーターはキャリブレーション済みです。スイッチはプリンターに保存されます。"/>
   <translation tag="The printer&apos;s state could no longer be read, so the remaining steps did not run." ja="プリンターの状態を読み取れなくなったため、残りのステップは実行されませんでした。"/>
   <translation tag="The printer&apos;s status isn&apos;t known yet, so a print may be running." ja="プリンターの状態がまだわかりません。印刷中の可能性があります。"/>
   <translation tag="The printer&apos;s tools changed. Reopen the Tool Map." ja="プリンターのツールが変わりました。ツールマップを開き直してください。"/>
@@ -6318,6 +6333,7 @@
   <translation tag="Updates" ja="更新"/>
   <translation tag="Updates &amp; Data" ja="更新とデータ"/>
   <translation tag="Updating Configuration..." ja="設定を更新中..."/>
+  <translation tag="Updating firmware" ja="ファームウェアを更新中"/>
   <translation tag="Updating the main board" ja="メインボードを更新しています"/>
   <translation tag="Updating the system" ja="システムを更新しています"/>
   <translation tag="Updating toolhead {}" ja="ツールヘッド {} を更新しています"/>
@@ -6763,6 +6779,7 @@
   <translation tag="just now" ja="たった今"/>
   <translation tag="knock" ja="ノック"/>
   <translation tag="last 60 s · LOOSE up, TIGHT down" ja="直近60秒 · 上が緩み、下が張り"/>
+  <translation tag="last 60 s · TENSION up, COMPRESSION down" ja="直近60秒 · 上が張力、下が圧縮"/>
   <translation tag="last 60 s · pressure, target dashed" ja="直近60秒 · 圧力、目標は破線"/>
   <translation tag="last K {}" ja="前回のK {}"/>
   <translation tag="last measured {}" ja="前回の測定 {}"/>

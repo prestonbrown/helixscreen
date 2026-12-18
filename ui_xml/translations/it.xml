@@ -399,6 +399,7 @@
   <translation tag="Adjust the dock position again and rerun the check." it="Regola di nuovo la posizione del dock e ripeti la verifica."/>
   <translation tag="Adjust the other belt" it="Regola l&apos;altra"/>
   <translation tag="Adjust the tensioners until both belts match." it="Regola i tenditori finché le cinghie non coincidono."/>
+  <translation tag="Adjusting bed screws" it="Regolazione delle viti del piano"/>
   <translation tag="Adjustments stay active until restart. Save after print completes." it="Le regolazioni restano attive fino al riavvio. Salvare dopo il completamento della stampa."/>
   <translation tag="Adjusts individual characteristics of your heaters for optimal control" it="Regola le caratteristiche individuali dei riscaldatori per un controllo ottimale"/>
   <translation tag="Advanced" it="Avanzate"/>
@@ -817,6 +818,7 @@
   <translation tag="Calibrate X" it="Calibra X"/>
   <translation tag="Calibrate Y" it="Calibra Y"/>
   <translation tag="Calibrate a motor the firmware reports as uncalibrated" it="Calibra un motore che il firmware segnala come non calibrato"/>
+  <translation tag="Calibrate again" it="Ricalibra"/>
   <translation tag="Calibrate at" it="Calibra a"/>
   <translation tag="Calibrate bed" it="Calibra piano"/>
   <translation tag="Calibrate heater" it="Calibra riscaldatore"/>
@@ -842,10 +844,16 @@
   <translation tag="Calibrating" it="Calibrazione in corso"/>
   <translation tag="Calibrating Probe..." it="Calibrazione sonda..."/>
   <translation tag="Calibrating bed mesh..." it="Calibrazione mesh piano..."/>
+  <translation tag="Calibrating extrusion flow" it="Calibrazione del flusso di estrusione"/>
+  <translation tag="Calibrating homing" it="Calibrazione dell&apos;homing"/>
+  <translation tag="Calibrating input shaper" it="Calibrazione dell&apos;input shaper"/>
+  <translation tag="Calibrating motor vibration compensation" it="Calibrazione della compensazione delle vibrazioni dei motori"/>
   <translation tag="Calibrating the extruder encoder" it="Calibrazione dell&apos;encoder dell&apos;estrusore"/>
   <translation tag="Calibrating the extruder offset" it="Calibrazione dell&apos;offset dell&apos;estrusore"/>
   <translation tag="Calibrating the motor" it="Calibrazione del motore"/>
   <translation tag="Calibrating the probe" it="Calibrazione della sonda"/>
+  <translation tag="Calibrating toolhead offsets" it="Calibrazione degli offset delle testine"/>
+  <translation tag="Calibrating toolhead park positions" it="Calibrazione delle posizioni di parcheggio delle testine"/>
   <translation tag="Calibrating {} axis..." it="Calibrazione dell&apos;asse {}..."/>
   <translation tag="Calibrating..." it="Calibrazione in corso..."/>
   <translation tag="Calibrating... (about 1 minute)" it="Calibrazione... (circa 1 minuto)"/>
@@ -1203,6 +1211,9 @@
   <translation tag="Compare belts" it="Confronta cinghie"/>
   <translation tag="Compare your belt paths" it="Confronta i percorsi delle cinghie"/>
   <translation tag="Compares the two belt paths of a CoreXY printer with the accelerometer, so you can even out their tension. Run it on the Belt Tension screen." it="Confronta i due percorsi della cinghia di una stampante CoreXY con l&apos;accelerometro, per uniformarne la tensione. Eseguilo nella schermata Tensione cinghia."/>
+  <translation tag="Compensation" it="Compensazione"/>
+  <translation tag="Compensation off" it="Compensazione disattivata"/>
+  <translation tag="Compensation on" it="Compensazione attivata"/>
   <translation tag="Complete" it="Completato"/>
   <translation tag="Complete!" it="Completato!"/>
   <translation tag="Completed" it="Completato"/>
@@ -1971,6 +1982,7 @@
   <translation tag="Failed to set temperature: {}" it="Impossibile impostare temperatura: {}"/>
   <translation tag="Failed to set {} temp: {}" it="Impossibile impostare temp. {}: {}"/>
   <translation tag="Failed to show confirmation dialog" it="Impossibile mostrare dialogo di conferma"/>
+  <translation tag="Failed to show dialog" it="Impossibile mostrare la finestra"/>
   <translation tag="Failed to start Z offset calibration" it="Impossibile avviare la calibrazione dell&apos;offset Z"/>
   <translation tag="Failed to start bed heating" it="Impossibile avviare il riscaldamento del piatto"/>
   <translation tag="Failed to start installer: " it="Impossibile avviare l&apos;installer: "/>
@@ -2919,6 +2931,7 @@
   <translation tag="Level the bed with the manual leveling procedure." it="Livella il piano con la procedura di livellamento manuale."/>
   <translation tag="Leveling Gantry..." it="Livellamento gantry..."/>
   <translation tag="Leveling made things worse" it="Il livellamento ha peggiorato le cose"/>
+  <translation tag="Leveling the bed" it="Livellamento del piano"/>
   <translation tag="Library" it="Libreria"/>
   <translation tag="Lifting the nozzle clear of the print" it="Sollevamento dell&apos;ugello dalla stampa"/>
   <translation tag="Light" it="Chiaro"/>
@@ -3931,6 +3944,7 @@
   <translation tag="Power off the printer." it="Spegni la stampante."/>
   <translation tag="Power off, let the printer cool, check that nothing blocks the axis, then restart." it="Spegni, lascia raffreddare la stampante, verifica che nulla blocchi l&apos;asse, poi riavvia."/>
   <translation tag="Power off, seat the toolhead again and check its connector. If it happens again, the hotend sensor needs replacing." it="Spegni, riposiziona la testina e controllane il connettore. Se si ripete, il sensore dell&apos;hotend va sostituito."/>
+  <translation tag="Power supply too weak for full brightness" it="Alimentatore troppo debole per la luminosità massima"/>
   <translation tag="Power the printer off and on and reseat the IFS cable. IFS_F15 resets the driver." it="Spegni e riaccendi la stampante e reinserisci il cavo dell&apos;IFS. IFS_F15 reimposta il driver."/>
   <translation tag="Power the printer off and on, and check the toolhead cables and their connectors." it="Spegni e riaccendi la stampante, e controlla i cavi delle testine e i loro connettori."/>
   <translation tag="Power the printer off and on. Check that every toolhead is seated and its cable is connected." it="Spegni e riaccendi la stampante. Verifica che ogni testina sia in posizione e che il suo cavo sia collegato."/>
@@ -5735,6 +5749,7 @@
   <translation tag="The printer&apos;s firmware chooses where to switch on runout" it="Il firmware della stampante sceglie dove passare a filamento esaurito"/>
   <translation tag="The printer&apos;s firmware sets this nozzle size" it="Il firmware della stampante imposta questa dimensione dell&apos;ugello"/>
   <translation tag="The printer&apos;s map changed" it="La mappa della stampante è cambiata"/>
+  <translation tag="The printer&apos;s motors are calibrated. The switch is saved on the printer." it="I motori della stampante sono calibrati. L&apos;interruttore è salvato sulla stampante."/>
   <translation tag="The printer&apos;s state could no longer be read, so the remaining steps did not run." it="Lo stato della stampante non era più leggibile, quindi i passaggi rimanenti non sono stati eseguiti."/>
   <translation tag="The printer&apos;s status isn&apos;t known yet, so a print may be running." it="Lo stato della stampante non è ancora noto, quindi potrebbe essere in corso una stampa."/>
   <translation tag="The printer&apos;s tools changed. Reopen the Tool Map." it="Gli strumenti della stampante sono cambiati. Riapri la mappa strumenti."/>
@@ -6318,6 +6333,7 @@
   <translation tag="Updates" it="Aggiornamenti"/>
   <translation tag="Updates &amp; Data" it="Aggiornamenti e dati"/>
   <translation tag="Updating Configuration..." it="Aggiornamento configurazione..."/>
+  <translation tag="Updating firmware" it="Aggiornamento del firmware"/>
   <translation tag="Updating the main board" it="Aggiornamento della scheda madre"/>
   <translation tag="Updating the system" it="Aggiornamento del sistema"/>
   <translation tag="Updating toolhead {}" it="Aggiornamento della testina {}"/>
@@ -6763,6 +6779,7 @@
   <translation tag="just now" it="proprio ora"/>
   <translation tag="knock" it="colpo"/>
   <translation tag="last 60 s · LOOSE up, TIGHT down" it="ultimi 60 s · ALLENTATO in alto, TESO in basso"/>
+  <translation tag="last 60 s · TENSION up, COMPRESSION down" it="ultimi 60 s · TENSIONE in alto, COMPRESSIONE in basso"/>
   <translation tag="last 60 s · pressure, target dashed" it="ultimi 60 s · pressione, target tratteggiato"/>
   <translation tag="last K {}" it="ultimo K {}"/>
   <translation tag="last measured {}" it="ultima misura {}"/>

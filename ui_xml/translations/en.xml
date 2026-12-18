@@ -399,6 +399,7 @@
   <translation tag="Adjust the dock position again and rerun the check." en="Adjust the dock position again and rerun the check."/>
   <translation tag="Adjust the other belt" en="Adjust the other belt"/>
   <translation tag="Adjust the tensioners until both belts match." en="Adjust the tensioners until both belts match."/>
+  <translation tag="Adjusting bed screws" en="Adjusting bed screws"/>
   <translation tag="Adjustments stay active until restart. Save after print completes." en="Adjustments stay active until restart. Save after print completes."/>
   <translation tag="Adjusts individual characteristics of your heaters for optimal control" en="Adjusts individual characteristics of your heaters for optimal control"/>
   <translation tag="Advanced" en="Advanced"/>
@@ -817,6 +818,7 @@
   <translation tag="Calibrate X" en="Calibrate X"/>
   <translation tag="Calibrate Y" en="Calibrate Y"/>
   <translation tag="Calibrate a motor the firmware reports as uncalibrated" en="Calibrate a motor the firmware reports as uncalibrated"/>
+  <translation tag="Calibrate again" en="Calibrate again"/>
   <translation tag="Calibrate at" en="Calibrate at"/>
   <translation tag="Calibrate bed" en="Calibrate bed"/>
   <translation tag="Calibrate heater" en="Calibrate heater"/>
@@ -842,10 +844,16 @@
   <translation tag="Calibrating" en="Calibrating"/>
   <translation tag="Calibrating Probe..." en="Calibrating Probe..."/>
   <translation tag="Calibrating bed mesh..." en="Calibrating bed mesh..."/>
+  <translation tag="Calibrating extrusion flow" en="Calibrating extrusion flow"/>
+  <translation tag="Calibrating homing" en="Calibrating homing"/>
+  <translation tag="Calibrating input shaper" en="Calibrating input shaper"/>
+  <translation tag="Calibrating motor vibration compensation" en="Calibrating motor vibration compensation"/>
   <translation tag="Calibrating the extruder encoder" en="Calibrating the extruder encoder"/>
   <translation tag="Calibrating the extruder offset" en="Calibrating the extruder offset"/>
   <translation tag="Calibrating the motor" en="Calibrating the motor"/>
   <translation tag="Calibrating the probe" en="Calibrating the probe"/>
+  <translation tag="Calibrating toolhead offsets" en="Calibrating toolhead offsets"/>
+  <translation tag="Calibrating toolhead park positions" en="Calibrating toolhead park positions"/>
   <translation tag="Calibrating {} axis..." en="Calibrating {} axis..."/>
   <translation tag="Calibrating..." en="Calibrating..."/>
   <translation tag="Calibrating... (about 1 minute)" en="Calibrating... (about 1 minute)"/>
@@ -1203,6 +1211,9 @@
   <translation tag="Compare belts" en="Compare belts"/>
   <translation tag="Compare your belt paths" en="Compare your belt paths"/>
   <translation tag="Compares the two belt paths of a CoreXY printer with the accelerometer, so you can even out their tension. Run it on the Belt Tension screen." en="Compares the two belt paths of a CoreXY printer with the accelerometer, so you can even out their tension. Run it on the Belt Tension screen."/>
+  <translation tag="Compensation" en="Compensation"/>
+  <translation tag="Compensation off" en="Compensation off"/>
+  <translation tag="Compensation on" en="Compensation on"/>
   <translation tag="Complete" en="Complete"/>
   <translation tag="Complete!" en="Complete!"/>
   <translation tag="Completed" en="Completed"/>
@@ -1971,6 +1982,7 @@
   <translation tag="Failed to set temperature: {}" en="Failed to set temperature: {}"/>
   <translation tag="Failed to set {} temp: {}" en="Failed to set {} temp: {}"/>
   <translation tag="Failed to show confirmation dialog" en="Failed to show confirmation dialog"/>
+  <translation tag="Failed to show dialog" en="Failed to show dialog"/>
   <translation tag="Failed to start Z offset calibration" en="Failed to start Z offset calibration"/>
   <translation tag="Failed to start bed heating" en="Failed to start bed heating"/>
   <translation tag="Failed to start installer: " en="Failed to start installer: "/>
@@ -2919,6 +2931,7 @@
   <translation tag="Level the bed with the manual leveling procedure." en="Level the bed with the manual leveling procedure."/>
   <translation tag="Leveling Gantry..." en="Leveling Gantry..."/>
   <translation tag="Leveling made things worse" en="Leveling made things worse"/>
+  <translation tag="Leveling the bed" en="Leveling the bed"/>
   <translation tag="Library" en="Library"/>
   <translation tag="Lifting the nozzle clear of the print" en="Lifting the nozzle clear of the print"/>
   <translation tag="Light" en="Light"/>
@@ -3931,6 +3944,7 @@
   <translation tag="Power off the printer." en="Power off the printer."/>
   <translation tag="Power off, let the printer cool, check that nothing blocks the axis, then restart." en="Power off, let the printer cool, check that nothing blocks the axis, then restart."/>
   <translation tag="Power off, seat the toolhead again and check its connector. If it happens again, the hotend sensor needs replacing." en="Power off, seat the toolhead again and check its connector. If it happens again, the hotend sensor needs replacing."/>
+  <translation tag="Power supply too weak for full brightness" en="Power supply too weak for full brightness"/>
   <translation tag="Power the printer off and on and reseat the IFS cable. IFS_F15 resets the driver." en="Power the printer off and on and reseat the IFS cable. IFS_F15 resets the driver."/>
   <translation tag="Power the printer off and on, and check the toolhead cables and their connectors." en="Power the printer off and on, and check the toolhead cables and their connectors."/>
   <translation tag="Power the printer off and on. Check that every toolhead is seated and its cable is connected." en="Power the printer off and on. Check that every toolhead is seated and its cable is connected."/>
@@ -5735,6 +5749,7 @@
   <translation tag="The printer&apos;s firmware chooses where to switch on runout" en="The printer&apos;s firmware chooses where to switch on runout"/>
   <translation tag="The printer&apos;s firmware sets this nozzle size" en="The printer&apos;s firmware sets this nozzle size"/>
   <translation tag="The printer&apos;s map changed" en="The printer&apos;s map changed"/>
+  <translation tag="The printer&apos;s motors are calibrated. The switch is saved on the printer." en="The printer&apos;s motors are calibrated. The switch is saved on the printer."/>
   <translation tag="The printer&apos;s state could no longer be read, so the remaining steps did not run." en="The printer&apos;s state could no longer be read, so the remaining steps did not run."/>
   <translation tag="The printer&apos;s status isn&apos;t known yet, so a print may be running." en="The printer&apos;s status isn&apos;t known yet, so a print may be running."/>
   <translation tag="The printer&apos;s tools changed. Reopen the Tool Map." en="The printer&apos;s tools changed. Reopen the Tool Map."/>
@@ -6318,6 +6333,7 @@
   <translation tag="Updates" en="Updates"/>
   <translation tag="Updates &amp; Data" en="Updates &amp; Data"/>
   <translation tag="Updating Configuration..." en="Updating Configuration..."/>
+  <translation tag="Updating firmware" en="Updating firmware"/>
   <translation tag="Updating the main board" en="Updating the main board"/>
   <translation tag="Updating the system" en="Updating the system"/>
   <translation tag="Updating toolhead {}" en="Updating toolhead {}"/>
@@ -6763,6 +6779,7 @@
   <translation tag="just now" en="just now"/>
   <translation tag="knock" en="knock"/>
   <translation tag="last 60 s · LOOSE up, TIGHT down" en="last 60 s · LOOSE up, TIGHT down"/>
+  <translation tag="last 60 s · TENSION up, COMPRESSION down" en="last 60 s · TENSION up, COMPRESSION down"/>
   <translation tag="last 60 s · pressure, target dashed" en="last 60 s · pressure, target dashed"/>
   <translation tag="last K {}" en="last K {}"/>
   <translation tag="last measured {}" en="last measured {}"/>
