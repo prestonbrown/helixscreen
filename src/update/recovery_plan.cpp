@@ -78,7 +78,9 @@ Plan plan(const BootFacts& facts) {
     if (start_cut) {
         const bool power_cut =
             facts.reset == ResetCause::PowerOn || facts.reset == ResetCause::Brownout;
-        const bool waited = facts.retry_granted && facts.unconfirmed >= kUnconfirmedRetries;
+        // The wait ran out, or the power was cycled during it (the notice asks for a stronger
+        // supply): the remedy gets one more start, not a reinstall.
+        const bool waited = facts.start_wait && (facts.retry_granted || power_cut);
         if ((power_cut && facts.unconfirmed < kUnconfirmedRetries) || waited) {
             out.action = Action::BootMain;
             out.retry_start = true;

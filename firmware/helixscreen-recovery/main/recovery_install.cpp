@@ -44,6 +44,7 @@ constexpr char kKeyInterrupted[] = "interrupted";
 constexpr char kKeyRunning[] = "running";
 constexpr char kKeyRetryGrant[] = "retry_ok";
 constexpr char kKeyUnconfirmed[] = "unconfirmed";
+constexpr char kKeyStartWait[] = "start_wait";
 
 bool fetch_small(const std::string& url, std::size_t cap, std::string& body, std::string& error) {
     esp::EspHttpSource source;
@@ -101,6 +102,14 @@ void write_u8(const char* key, int n) {
     nvs_set_u8(h, key, static_cast<uint8_t>(n > 255 ? 255 : n));
     nvs_commit(h);
     nvs_close(h);
+}
+
+// Reads a one-shot flag and clears it.
+bool take_flag(const char* key) {
+    const bool set = read_u8(key) != 0;
+    if (set)
+        write_u8(key, 0);
+    return set;
 }
 
 // ota_0, written header-last: begin() erases its first sector, which holds the image header, and
@@ -372,10 +381,15 @@ void grant_retry() {
 }
 
 bool take_retry_grant() {
-    const bool granted = read_u8(kKeyRetryGrant) != 0;
-    if (granted)
-        write_u8(kKeyRetryGrant, 0);
-    return granted;
+    return take_flag(kKeyRetryGrant);
+}
+
+void set_start_wait() {
+    write_u8(kKeyStartWait, 1);
+}
+
+bool take_start_wait() {
+    return take_flag(kKeyStartWait);
 }
 
 int good_tries() {

@@ -522,6 +522,7 @@ TEST_CASE("Recovery plan: a start that keeps browning out waits, then starts aga
 
     // The wait ran out (the restart after it is a software reset): start the app once more.
     BootFacts granted = aborted_start(ResetCause::Other, kUnconfirmedRetries + 1);
+    granted.start_wait = true;
     granted.retry_granted = true;
     const Plan again = plan(granted);
     CHECK(again.action == Action::BootMain);
@@ -538,6 +539,21 @@ TEST_CASE("Recovery plan: a start that keeps browning out waits, then starts aga
     BootFacts installs = facts(false, false, SlotState::NoEntry, true);
     installs.interrupted = kInterruptedLimit + 1;
     CHECK(plan(installs).power_wait_s == 4 * 60 * 60);
+}
+
+TEST_CASE("Recovery plan: a power cycle during the weak-supply wait starts the app once more",
+          "[recovery_plan]") {
+    // The notice asks for a stronger supply; plugging one in is a power-on mid-wait.
+    BootFacts f = aborted_start(ResetCause::PowerOn, kUnconfirmedRetries + 1);
+    f.start_wait = true;
+    const Plan p = plan(f);
+    CHECK(p.action == Action::BootMain);
+    CHECK(p.retry_start);
+    CHECK(p.unconfirmed == kUnconfirmedRetries + 2);
+
+    // Past the retries, a power-on with no wait running is a start that failed.
+    f.start_wait = false;
+    CHECK(plan(f).action == Action::Reinstall);
 }
 
 TEST_CASE("Recovery plan: a start that confirmed clears the retries", "[recovery_plan]") {

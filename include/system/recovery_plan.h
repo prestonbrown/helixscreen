@@ -65,6 +65,9 @@ struct BootFacts {
     int crashes = 0;            ///< recovery's own crash restarts in a row
     int interrupted = 0;        ///< attempts cut short and brownouts since the app last ran
     bool retry_granted = false; ///< a PowerTooWeak wait ran out: one more attempt is allowed
+    /// Recovery was waiting out a weak supply before starting the app again (PowerTooWeak with
+    /// retry_start) when this start began: the wait ran out, or the power was cycled during it.
+    bool start_wait = false;
     ResetCause reset = ResetCause::Other;
     int unconfirmed = 0; ///< starts cut by the power and tried again since the app last confirmed
 };

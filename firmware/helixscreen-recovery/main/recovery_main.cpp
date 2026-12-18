@@ -379,8 +379,11 @@ void install_requested(const esp::handoff::Request& request, const esp_partition
 
 // Every try is another sag, and an install another erase: no WiFi and a dim screen until the wait
 // runs out, then one more attempt. There is no wall clock (no RTC battery, no network time), so
-// the notice counts down, and a power cycle starts the wait again.
+// the notice counts down. A power cycle during an install's wait starts the wait again; one
+// during a start's wait starts the app once more (recovery::BootFacts::start_wait).
 [[noreturn]] void wait_for_power_retry(int wait_s, bool starting) {
+    if (starting)
+        recovery_install::set_start_wait();
     recovery_display_backlight(kPowerNoticeBacklight);
     const int64_t until_us = esp_timer_get_time() + static_cast<int64_t>(wait_s) * 1000000;
     while (true) {
@@ -432,6 +435,7 @@ extern "C" void app_main(void) {
     recovery_install::store_interrupted(facts.interrupted);
     recovery_install::set_attempt_running(false);
     facts.retry_granted = recovery_install::take_retry_grant();
+    facts.start_wait = recovery_install::take_start_wait();
     facts.reset = reset_cause(esp_reset_reason());
     facts.unconfirmed = recovery_install::unconfirmed();
     const recovery::Plan plan = recovery::plan(facts);
