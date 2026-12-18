@@ -218,34 +218,4 @@ inline json make_kobra_objects_query_response(int current_index) {
     return json{{"result", {{"eventtime", 33117.349534149}, {"status", status}}}};
 }
 
-inline json make_kobra_second_unit_object() {
-    json unit1 = make_kobra_instance_object();
-    unit1["instance"] = 1;
-    unit1["protocol"] = "ace2_proto";
-    // An ACE 2 states no model of its own.
-    unit1.erase("model");
-    unit1["firmware"] = "V2.0.7";
-    unit1["temp"] = 51;
-    unit1["humidity"] = 61;
-    for (int i = 0; i < 4; ++i) {
-        unit1["slots"][i]["tool"] = 4 + i;
-        unit1["slots"][i]["material"] = "ABS";
-        unit1["slots"][i]["color"] = json::array({63, 81, 181});
-    }
-    return unit1;
-}
-
-// The bootstrap query of a two-unit rig: the manager and both instances.
-inline void start_two_unit_backend(AmsBackendAceTestHelper& helper,
-                                   helix::test::FakeMoonrakerClient& client, int current_index) {
-    helper.test_on_started();
-    REQUIRE_FALSE(client.rpc_calls.empty());
-    REQUIRE(client.rpc_calls.back().success_cb);
-    json response = make_kobra_objects_query_response(current_index);
-    response["result"]["status"]["ace"]["ace_instances"] = 2;
-    response["result"]["status"]["ace_instance_1"] = make_kobra_second_unit_object();
-    client.rpc_calls.back().success_cb(response);
-    helix::ui::UpdateQueue::instance().drain();
-}
-
 } // namespace ace_fixtures

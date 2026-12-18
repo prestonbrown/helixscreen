@@ -110,7 +110,6 @@ is the only seat signal.
 |-------|---------|
 | `current_index` | **The loaded-tool signal.** The driver's tool number across every unit (`tool = instance*4 + local_slot`; each slot also publishes its own `tool`); `-1` = nothing loaded. This is the fourth and last explicit seat signal `src/printer/ams_backend_ace.cpp#parse_ace_object` arbitrates, via `seat_from_tool_locked`, which finds the slot by the `tool` each slot publishes |
 | `target_index` | Tool number being changed *toward* mid-swap (`-1` when idle). While it names an unseated tool it is `pending_target_slot` and an idle hub reads as a driver-raised action: LOADING from an empty head; swapping out a seated tool, UNLOADING (path on the outgoing lane) until `rdm_sensor` clears, then LOADING on the target lane. The sensor is made again by the incoming strand, so a per-swap latch, not the sensor alone, holds the phase (`src/printer/ams_backend_ace.cpp#apply_target_index_locked`). |
-| `ace_instances` | Unit count |
 | `endless_spool_enabled`, `endless_spool_match_mode` | Endless-spool config (`false` / `"exact"` captured) |
 | `ace_pro_enabled` | Master switch; presence is the capability |
 | `toolhead_sensor`, `rdm_sensor` | Path sensors (toolhead, hub). With nothing seated, or during a driver-started swap, they place the strand: toolhead made = `TOOLHEAD`, hub only = `OUTPUT` (`#get_filament_segment`). A seated tool outside a swap answers `NOZZLE` once `target_index` is `-1` or the toolhead sensor is made; while the driver still targets it short of the toolhead (a retried feed keeps `target_index` on the current tool) the sensors place the strand. The driver persists `target_index` and can leave it latched on a loaded tool, which is why the toolhead sensor alone ends the retry. A seated tool with both sensors clear is a feed the driver paused on: `current_tool`/`current_slot` keep naming it, but it is published as not loaded and its slot is not stamped LOADED (`#path_empty_under_seat_locked`) |
@@ -132,18 +131,6 @@ is the only seat signal.
 | `connection_state` | `connected`, or `initializing` / `connecting` / `reconnecting` / `disabled`; read as the unit's link |
 | `feed_assist_slot` | The unit-local slot the driver is feed-assisting, `-1` for none. The driver turns it on at the end of a load and keeps it on through a print. The Feed Assist toggle shows it for the loaded slot (`src/printer/ams_backend_ace.cpp#feed_assist_action_locked`), carries no value until the unit has stated it, and is disabled with nothing loaded, where `ACE_ENABLE/DISABLE_FEED_ASSIST` would have no slot to mean |
 
-**How the backend reads it** (`src/printer/ams_backend_ace.cpp#on_started`,
-`#handle_status`): the bootstrap queries every `ace_instance_N` discovery found
-(`ace_instance_0`-`3` when discovery lists none) and commits to the object path when one
-carries slots (`select_ace_object`). Every `ace_instance_N` is then unit N, parsed in
-ascending N, and a manager-shaped `ace` riding the same query response or notify frame
-is parsed after them — slots land first, the seat stamps onto them. Any
-non-empty `ace` without slots counts as the manager, since its deltas name `current_index`
-only when the seat moved (`#manager_ace_object`). A
-manager-only notify frame (e.g. `current_index` flipping to `-1` on a TR) is parsed on its
-own and clears the seat. Notify frames carry per-object deltas, so a frame holds only
-the units that changed, each applied to its own unit; on the other drivers a frame with
-no slots array at all falls back to the first non-empty object rather than being dropped.
 
 **Units** (`ace_instances` of them; observed with an ACE Pro and an ACE 2). The driver
 numbers its instances in USB daisy-chain order, ACE Pro units first and ACE 2 units on the

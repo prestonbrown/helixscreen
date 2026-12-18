@@ -112,15 +112,6 @@ bool object_carries_slots(const json& obj) {
     return slots && !slots->empty();
 }
 
-/// The name shown for an ACEPRO unit: the product its `protocol` drives.
-/// Product names, so not translated.
-std::string ace_unit_short_name(const std::string& protocol) {
-    if (protocol == "ace2_proto") {
-        return "ACE Pro 2";
-    }
-    return "ACE Pro";
-}
-
 } // namespace
 
 // Construction / Destruction
@@ -206,30 +197,9 @@ void AmsBackendAce::on_started() {
     // Query all known Klipper object names directly (works if driver has
     // get_status()). Native Anycubic GoKlipper registers the object as
     // `filament_hub`; community ValgACE/BunnyACE/DuckACE register it as `ace`;
-    // the ACEPRO driver registers each unit as
-    // `ace_instance_N` (#1107), as many as discovery found: a unit left out
-    // of this query has no slots until its spools next change.
-    // printer.objects.query tolerates unknown objects (absent from the
-    // result) and select_ace_object handles absent keys, so over-querying is
-    // safe.
     json objects_to_query = json::object();
     objects_to_query["filament_hub"] = nullptr;
     objects_to_query["ace"] = nullptr;
-    std::vector<std::string> instances;
-    {
-        std::lock_guard<std::mutex> lock(mutex_);
-        instances = discovered_instances_;
-    }
-    if (instances.empty()) {
-        // No discovery to go by: the first four, as the subscription falls
-        // back to `ace` without one.
-        for (int i = 0; i < 4; ++i) {
-            instances.push_back(ace_instance_key(i));
-        }
-    }
-    for (const auto& name : instances) {
-        objects_to_query[name] = nullptr;
-    }
 
     json params = {{"objects", objects_to_query}};
 
@@ -251,12 +221,6 @@ void AmsBackendAce::on_started() {
                 const json* status = json_util::find_path(response, "result", "status");
                 if (status) {
                     ace_data = select_ace_object(*status, &matched_key);
-                    if (lowest_ace_instance(*status)) {
-                        // The ACEPRO driver, whether its instances carry the slots or
-                        // the REST bridge serves them.
-                        std::lock_guard<std::mutex> lock(mutex_);
-                        instance_commands_ = true;
-                    }
                 }
 
                 if (ace_data) {
@@ -264,22 +228,7 @@ void AmsBackendAce::on_started() {
                     spdlog::info("[ACE] Klipper '{}' object has status data — "
                                  "using native WebSocket subscription",
                                  matched_key);
-                    if (matched_key.rfind(helix::ace::kInstanceObjectPrefix, 0) == 0) {
-                        // The ACEPRO driver: every instance is a unit of its own.
-                        {
-                            std::lock_guard<std::mutex> lock(mutex_);
-                            instance_objects_ = true;
-                        }
-                        int unit_count = 0;
-                        for (const auto& [unit, instance] : ace_instance_objects(*status)) {
-                            parse_ace_object(*instance, unit);
-                            unit_count = unit + 1;
-                        }
-                        keep_units(static_cast<size_t>(unit_count));
-                    } else {
-                        parse_ace_object(*ace_data);
-                        keep_units(1);
-                    }
+                    parse_ace_object(*ace_data);
                     // A manager-shaped `ace` can ride the same response and
                     // states the seat (current_index); parse it AFTER the
                     // slot-bearing object so the seat stamps onto populated
@@ -294,10 +243,6 @@ void AmsBackendAce::on_started() {
                     // BunnyACE/DuckACE path: no get_status(), try REST fallback
                     spdlog::info("[ACE] Klipper filament_hub/ace object has no status data — "
                                  "trying REST bridge fallback (/server/ace/*)");
-                    {
-                        std::lock_guard<std::mutex> lock(mutex_);
-                        instance_objects_ = false;
-                    }
                     keep_units(1);
                     start_rest_fallback();
                 }
@@ -308,7 +253,6 @@ void AmsBackendAce::on_started() {
                 spdlog::warn("[ACE] Initial filament_hub/ace query failed: {} — "
                              "trying REST fallback",
                              err.message);
-                keep_units(1);
                 start_rest_fallback();
             });
         });
@@ -334,61 +278,6 @@ void AmsBackendAce::handle_status(const json& status_obj) {
     }
 
     const json* status = &status_obj;
-
-    // Native Anycubic GoKlipper publishes under `filament_hub`; community
-    // ValgACE under `ace`; the ACEPRO driver under
-    // `ace_instance_N` with a manager-shaped `ace` beside it (#1069, #1107).
-    //
-    // A frame carrying `ace_instance_N` keys comes from the ACEPRO driver: each instance is
-    // unit N, and a notify frame carries only the objects that changed, so it
-    // holds whichever units changed. The manager is parsed after them, so the
-    // seat (current_index) lands on slots that are already populated.
-    //
-    // Otherwise a slot-bearing object is parsed first; notify frames carry
-    // only CHANGED fields, so a delta with no slots array at all falls back to
-    // the first non-empty object (the manager is excluded there via `skip`).
-    const json* manager = manager_ace_object(*status);
-    const auto instances = ace_instance_objects(*status);
-    const json* ace_data = nullptr;
-    if (instances.empty()) {
-        ace_data = select_ace_object(*status, nullptr, /*require_slots=*/true);
-        if (!ace_data) {
-            ace_data = select_ace_object(*status, nullptr, /*require_slots=*/false, manager);
-        }
-    }
-
-    if (instances.empty() && !ace_data && !manager)
-        return;
-
-    if (!instances.empty()) {
-        // Only an instance that carries slots (or the bootstrap's pick) puts
-        // the backend on the object path. A slotless delta on a rig the REST
-        // bridge serves says nothing about slots, and parsing it would write
-        // the unit the bridge owns.
-        const bool carries_slots =
-            std::any_of(instances.begin(), instances.end(), [](const auto& instance) {
-                return object_carries_slots(*instance.second);
-            });
-        bool object_path = false;
-        {
-            std::lock_guard<std::mutex> lock(mutex_);
-            instance_commands_ = true;
-            instance_objects_ = instance_objects_ || carries_slots;
-            object_path = instance_objects_;
-        }
-        if (object_path) {
-            for (const auto& [unit, instance] : instances) {
-                parse_ace_object(*instance, unit);
-            }
-        }
-    }
-    if (ace_data) {
-        parse_ace_object(*ace_data);
-    }
-    if (manager) {
-        parse_ace_object(*manager);
-    }
-    emit_event(EVENT_STATE_CHANGED);
 }
 
 // State Queries
@@ -445,12 +334,6 @@ PathSegment AmsBackendAce::get_filament_segment() const {
 
 PathSegment AmsBackendAce::get_slot_filament_segment(int slot_index) const {
     std::lock_guard<std::mutex> lock(mutex_);
-
-    const SlotInfo* found = slot_info_locked(slot_index);
-    if (found == nullptr) {
-        return PathSegment::NONE;
-    }
-    const auto& slot = *found;
 
     if (system_info_.current_slot == slot_index && seat_at_nozzle_locked()) {
         return PathSegment::NOZZLE;
@@ -510,27 +393,12 @@ AmsError AmsBackendAce::do_load_filament(int slot_index) {
 
     spdlog::info("[ACE] Loading filament from slot {}", slot_index);
 
-    // Set action optimistically so sidebar detects the LOADING → IDLE transition.
-    // The ACE Klipper module may not report "status": "loading" during gcode execution,
-    // leaving the sidebar stuck waiting for a transition that never starts. With
-    // another tool seated the driver retracts it first, so the op starts as that.
-    int tool = -1;
     {
         std::lock_guard<std::mutex> lock(mutex_);
-        tool = tool_for_slot_locked(slot_index);
-        if (tool < 0) {
-            return AmsErrorHelper::invalid_parameter("ACE slot " + std::to_string(slot_index) +
-                                                     " has no tool from the driver yet");
-        }
-        const int seated = system_info_.current_slot;
-        system_info_.action = (seat_loaded_ && seated >= 0 && seated != slot_index)
-                                  ? AmsAction::UNLOADING
-                                  : AmsAction::LOADING;
         own_op_ = AmsAction::LOADING;
     }
     emit_event(EVENT_STATE_CHANGED);
 
-    std::string gcode = "ACE_CHANGE_TOOL TOOL=" + std::to_string(tool);
     auto token = op_lifetime_.token();
 
     return execute_gcode(
@@ -634,15 +502,6 @@ AmsError AmsBackendAce::do_unload_filament(int /*slot_index*/) {
 
 AmsError AmsBackendAce::do_select_slot(int slot_index) {
     return do_load_filament(slot_index);
-}
-
-AmsError AmsBackendAce::do_change_tool(int tool_number) {
-    int slot = tool_number;
-    {
-        std::lock_guard<std::mutex> lock(mutex_);
-        slot = slot_for_tool_locked(tool_number);
-    }
-    return do_load_filament(slot);
 }
 
 // Recovery Operations
@@ -967,12 +826,8 @@ void AmsBackendAce::set_discovery(const helix::PrinterDiscovery& discovery) {
     }
     set_bypass_macros(resolve_with_stored_bypass_choices(detected));
     std::lock_guard<std::mutex> lock(mutex_);
-    discovered_instances_.clear();
     native_hub_ = false;
     for (const auto& name : discovery.ace_object_names()) {
-        if (name.rfind(helix::ace::kInstanceObjectPrefix, 0) == 0) {
-            discovered_instances_.push_back(name);
-        }
         if (name == "filament_hub") {
             native_hub_ = true;
         }
@@ -1055,73 +910,6 @@ bool AmsBackendAce::is_bypass_active() const {
 
 // Dryer Control
 
-DryerInfo AmsBackendAce::get_dryer_info(int unit) const {
-    std::lock_guard<std::mutex> lock(mutex_);
-    if (unit >= 0 && static_cast<size_t>(unit) < dryers_.size()) {
-        return dryers_[static_cast<size_t>(unit)];
-    }
-    return helix::ace::ace_pro_dryer_info();
-}
-
-DryerInfo& AmsBackendAce::dryer_locked(int unit) {
-    const auto index = static_cast<size_t>(std::max(unit, 0));
-    if (dryers_.size() <= index) {
-        dryers_.resize(index + 1, helix::ace::ace_pro_dryer_info());
-    }
-    return dryers_[index];
-}
-
-AmsError AmsBackendAce::start_drying(float temp_c, int duration_min, int fan_pct, int unit) {
-    auto err = check_preconditions();
-    if (!err.success()) {
-        return err;
-    }
-
-    const auto instance = dryer_instance_argument(unit);
-    if (!instance) {
-        return AmsErrorHelper::invalid_parameter("no ACE unit " + std::to_string(unit));
-    }
-    const DryerInfo dryer = get_dryer_info(unit);
-    const auto limits = DryerLimits::of(dryer);
-    const auto verdict = classify_dryer_request(limits, temp_c, duration_min);
-    if (!verdict.accepted()) {
-        return dryer_refusal_error(verdict, limits);
-    }
-
-    spdlog::info("[ACE] Starting drying on unit {}: {}°C for {} minutes", unit, temp_c,
-                 duration_min);
-
-    (void)fan_pct;
-
-    std::string gcode = "ACE_START_DRYING" + *instance;
-    gcode += " TEMP=" + std::to_string(static_cast<int>(temp_c)) +
-             " DURATION=" + std::to_string(duration_min);
-    return execute_gcode(gcode);
-}
-
-AmsError AmsBackendAce::stop_drying(int unit) {
-    const auto instance = dryer_instance_argument(unit);
-    if (!instance) {
-        return AmsErrorHelper::invalid_parameter("no ACE unit " + std::to_string(unit));
-    }
-    spdlog::info("[ACE] Stopping drying on unit {}", unit);
-    return execute_gcode("ACE_STOP_DRYING" + *instance);
-}
-
-std::optional<std::string> AmsBackendAce::dryer_instance_argument(int unit) const {
-    std::lock_guard<std::mutex> lock(mutex_);
-    // Without INSTANCE= the ACEPRO driver dries every unit it has; other
-    // drivers have one.
-    if (!instance_commands_) {
-        return std::string();
-    }
-    if (unit < 0 || static_cast<size_t>(unit) >= system_info_.units.size() ||
-        system_info_.units[static_cast<size_t>(unit)].absent) {
-        return std::nullopt;
-    }
-    return " INSTANCE=" + std::to_string(ace_instance_for_unit_locked(unit));
-}
-
 int AmsBackendAce::ace_instance_for_unit_locked(int unit) const {
     // Caller holds mutex_.
     return instance_objects_ ? unit : rest_instance_;
@@ -1136,59 +924,6 @@ std::vector<DryingPreset> AmsBackendAce::get_drying_presets() const {
 }
 
 // Combined ACE Object Parsing (WebSocket subscription path)
-
-SlotInfo* AmsBackendAce::mutable_slot_locked(int slot_index) {
-    // Caller holds mutex_.
-    if (slot_index < 0) {
-        return nullptr;
-    }
-    for (auto& unit : system_info_.units) {
-        const int local = slot_index - unit.first_slot_global_index;
-        if (local >= 0 && local < static_cast<int>(unit.slots.size())) {
-            return &unit.slots[static_cast<size_t>(local)];
-        }
-    }
-    return nullptr;
-}
-
-AmsUnit& AmsBackendAce::unit_locked(int unit) {
-    // Caller holds mutex_. A unit below this one that has not reported yet holds
-    // its four slots, disconnected, so the units after it keep their numbers.
-    const auto index = static_cast<size_t>(std::max(unit, 0));
-    while (system_info_.units.size() <= index) {
-        AmsUnit& added = system_info_.units.emplace_back();
-        added.unit_index = static_cast<int>(system_info_.units.size()) - 1;
-        added.name = "ACE Pro";
-        if (system_info_.units.size() <= index) {
-            added.connected = false;
-            added.slots.resize(kSlotsPerUnit);
-        } else {
-            added.connected = true;
-        }
-        if (path_sensors_seen_) {
-            // The manager's sensors watch the one hub every unit feeds, and
-            // its frames restate them only when they change.
-            added.has_hub_sensor = true;
-            added.hub_sensor_triggered = rdm_sensor_;
-            added.has_toolhead_sensor = true;
-        }
-    }
-    return system_info_.units[index];
-}
-
-void AmsBackendAce::publish_tool_map_locked() {
-    // Caller holds mutex_.
-    const bool tools_named =
-        std::any_of(system_info_.units.begin(), system_info_.units.end(), [](const AmsUnit& unit) {
-            return std::any_of(unit.slots.begin(), unit.slots.end(),
-                               [](const SlotInfo& slot) { return slot.mapped_tool >= 0; });
-        });
-    if (tools_named) {
-        helix::printer::sync_tool_map_from_slots(system_info_);
-    } else {
-        system_info_.tool_to_slot_map.clear();
-    }
-}
 
 void AmsBackendAce::keep_units(size_t count) {
     std::lock_guard<std::mutex> lock(mutex_);
@@ -1212,59 +947,6 @@ void AmsBackendAce::keep_units(size_t count) {
     apply_seated_slot_stamp_locked();
 }
 
-bool AmsBackendAce::index_units_locked() {
-    // Caller holds mutex_.
-    bool renumbered = false;
-    int next = 0;
-    for (auto& unit : system_info_.units) {
-        renumbered |= unit.first_slot_global_index != next && unit.slot_count > 0;
-        unit.first_slot_global_index = next;
-        unit.slot_count = static_cast<int>(unit.slots.size());
-        for (size_t i = 0; i < unit.slots.size(); ++i) {
-            unit.slots[i].slot_index = static_cast<int>(i);
-            unit.slots[i].global_index = next + static_cast<int>(i);
-        }
-        next += unit.slot_count;
-    }
-    system_info_.total_slots = next;
-    return renumbered;
-}
-
-void AmsBackendAce::apply_unit_identities_locked() {
-    // Caller holds mutex_.
-    std::map<std::string, int> seen;
-    bool tools_cleared = false;
-    for (size_t i = 0; i < system_info_.units.size(); ++i) {
-        auto& unit = system_info_.units[i];
-        const UnitIdentity identity =
-            i < unit_identities_.size() ? unit_identities_[i] : UnitIdentity{};
-        if (!identity.model.empty()) {
-            unit.name = identity.model;
-        }
-        unit.firmware_version = identity.firmware;
-        // A unit no instance has reported is a gap in the chain: nothing may
-        // be sent to it.
-        unit.absent = instance_objects_ && !identity.reported;
-        if (unit.absent) {
-            // A gap names no tool and takes no display number.
-            for (auto& slot : unit.slots) {
-                tools_cleared |= slot.mapped_tool >= 0;
-                slot.mapped_tool = -1;
-            }
-        }
-        if (!instance_objects_ || unit.absent) {
-            unit.display_name.clear();
-            continue;
-        }
-        const std::string base = ace_unit_short_name(identity.protocol);
-        const int count = ++seen[base];
-        unit.display_name = count == 1 ? base : base + " #" + std::to_string(count);
-    }
-    if (tools_cleared) {
-        publish_tool_map_locked();
-    }
-}
-
 void AmsBackendAce::end_own_op_locked() {
     // Caller holds mutex_. Only the motion this backend set ends with its
     // command: an ERROR a unit reported meanwhile stands.
@@ -1272,27 +954,6 @@ void AmsBackendAce::end_own_op_locked() {
         system_info_.action = AmsAction::IDLE;
     }
     own_op_ = AmsAction::IDLE;
-}
-
-void AmsBackendAce::set_unit_action_locked(int unit, AmsAction action) {
-    // Caller holds mutex_.
-    const auto index = static_cast<size_t>(std::max(unit, 0));
-    if (unit_actions_.size() <= index) {
-        unit_actions_.resize(index + 1, AmsAction::IDLE);
-    }
-    unit_actions_[index] = action;
-    const auto busy = std::find_if(unit_actions_.begin(), unit_actions_.end(),
-                                   [](AmsAction a) { return a != AmsAction::IDLE; });
-    const AmsAction resolved = busy == unit_actions_.end() ? AmsAction::IDLE : *busy;
-    // A load or unload sent from here ends with its own ack: the unit reads
-    // "busy" or "ready" while the driver moves the strand, and both resolve
-    // to IDLE.
-    const bool moving =
-        system_info_.action == AmsAction::LOADING || system_info_.action == AmsAction::UNLOADING;
-    if (own_op_ != AmsAction::IDLE && moving && resolved == AmsAction::IDLE) {
-        return;
-    }
-    system_info_.action = resolved;
 }
 
 void AmsBackendAce::clear_seated_slot_stamp_locked() {
@@ -1347,49 +1008,6 @@ void AmsBackendAce::apply_path_sensors_locked(const helix::ace::PathSensors& sen
         toolhead_sensor_ = *sensors.toolhead;
     }
     path_sensors_seen_ = true;
-
-    // Publish them on the units so the path canvas knows the hardware is
-    // there and can draw the sensor nodes. Every unit feeds the one hub.
-    for (auto& unit : system_info_.units) {
-        unit.has_hub_sensor = true;
-        unit.hub_sensor_triggered = rdm_sensor_;
-        unit.has_toolhead_sensor = true;
-    }
-}
-
-int AmsBackendAce::slot_for_tool_locked(int tool) const {
-    // Caller holds mutex_.
-    if (tool < 0) {
-        return -1;
-    }
-    bool any_named = false;
-    for (const auto& unit : system_info_.units) {
-        if (unit.absent) {
-            continue;
-        }
-        for (const auto& slot : unit.slots) {
-            any_named |= slot.mapped_tool >= 0;
-            if (slot.mapped_tool == tool) {
-                return slot.global_index;
-            }
-        }
-    }
-    if (any_named) {
-        return -1;
-    }
-    return tool < system_info_.total_slots ? tool : -1;
-}
-
-int AmsBackendAce::tool_for_slot_locked(int slot_index) const {
-    // Caller holds mutex_.
-    // The ACEPRO driver names every slot's tool; a slot it has not named yet
-    // has none, since slot order need not be tool order. Other drivers number
-    // them alike.
-    const SlotInfo* slot = slot_info_locked(slot_index);
-    if (slot != nullptr && slot->mapped_tool >= 0) {
-        return slot->mapped_tool;
-    }
-    return instance_objects_ ? -1 : slot_index;
 }
 
 bool AmsBackendAce::apply_target_index_locked(std::optional<int> target_index) {
@@ -1403,20 +1021,12 @@ bool AmsBackendAce::apply_target_index_locked(std::optional<int> target_index) {
     const AmsAction prev_action = system_info_.action;
 
     if (target_index_ >= 0 && target_index_ != system_info_.current_tool) {
-        system_info_.pending_target_slot = slot_for_tool_locked(target_index_);
         if (path_sensors_seen_ && !rdm_sensor_) {
             swap_hub_cleared_ = true;
         }
         const bool retracting =
             seat_loaded_ && path_sensors_seen_ && rdm_sensor_ && !swap_hub_cleared_;
-        // Only an idle hub, or one this target already moved, is driven: an
-        // error already says more than the target does. A load sent from here
-        // is driven too: its LOADING was set before the driver said anything,
-        // and on a swap the seated tool still has to retract first; left
-        // standing, it would draw the target loaded through the sensors the
-        // outgoing strand still makes.
         const AmsAction action = system_info_.action;
-        const bool moving = action == AmsAction::LOADING || action == AmsAction::UNLOADING;
         if (action == AmsAction::IDLE ||
             ((driver_action_ || own_op_ != AmsAction::IDLE) && moving)) {
             system_info_.action = retracting ? AmsAction::UNLOADING : AmsAction::LOADING;
@@ -1434,23 +1044,6 @@ bool AmsBackendAce::apply_target_index_locked(std::optional<int> target_index) {
     }
 
     return system_info_.pending_target_slot != prev_pending || system_info_.action != prev_action;
-}
-
-bool AmsBackendAce::seat_from_tool_locked(int tool) {
-    // Caller holds mutex_.
-    if (tool < 0) {
-        return seat_from_local_index_locked(-1);
-    }
-    // A tool no known slot feeds (its unit has not reported yet) is stated
-    // with no slot marked. Idempotent — the REST poll restates the index
-    // every cycle.
-    const int slot = slot_for_tool_locked(tool);
-    const bool changed =
-        system_info_.current_tool != tool || !seat_loaded_ || system_info_.current_slot != slot;
-    seat_loaded_ = true;
-    system_info_.current_tool = tool;
-    system_info_.current_slot = slot;
-    return changed;
 }
 
 bool AmsBackendAce::seat_from_local_index_locked(int slot_index) {
@@ -1515,8 +1108,6 @@ void AmsBackendAce::apply_ace_object_locked(const helix::ace::ObjectDelta& d, in
 
     // Parse status string -> AmsAction. The shared vocabulary table is the
     // one AFC and Happy Hare read; ACE's own words (loading/unloading/error,
-    // "ready", "drying") resolve to the same actions through it. Each unit
-    // states its own, so one unit's "ready" does not end another's load.
     if (d.action) {
         set_unit_action_locked(unit_index, *d.action);
     }
@@ -1527,29 +1118,6 @@ void AmsBackendAce::apply_ace_object_locked(const helix::ace::ObjectDelta& d, in
     }
     if (d.slots.entries) {
         const auto& slots_arr = *d.slots.entries;
-        const bool new_unit = static_cast<size_t>(unit_index) >= system_info_.units.size();
-        auto& unit = unit_locked(unit_index);
-        if (new_unit) {
-            apply_unit_identities_locked();
-        }
-        if (instance_objects_) {
-            // Every ACEPRO unit feeds the printer's one extruder through the
-            // one hub its rdm_sensor watches.
-            unit.hub_id = "ace";
-        }
-
-        if (unit.slots.size() != slots_arr.size()) {
-            unit.slots.resize(slots_arr.size());
-        }
-        const auto link = unit_links_.find(unit_index);
-        unit.connected = link == unit_links_.end() || link->second;
-        if (index_units_locked()) {
-            // Slots moved: the insert edge compares a bay with itself only,
-            // so it re-baselines as after a restart.
-            prev_slot_status_.clear();
-            pending_insert_reads_.clear();
-            last_spool_evidence_.clear();
-        }
 
         bool tools_changed = false;
         for (size_t i = 0; i < slots_arr.size(); ++i) {
@@ -1558,16 +1126,12 @@ void AmsBackendAce::apply_ace_object_locked(const helix::ace::ObjectDelta& d, in
             const helix::ace::SlotDelta& entry = *slots_arr[i];
 
             auto& slot = unit.slots[i];
-            const int idx = slot.global_index;
             note_park_state_locked(idx, entry.park_state);
             // Published as the slot's tool so a Load with a tool seated is
             // planned as the toolchange the driver performs, and the step
             // bar shows its cut and retract. A frame naming none clears it.
             tools_changed |= slot.mapped_tool != entry.tool;
             slot.mapped_tool = entry.tool;
-            if (instance_objects_) {
-                slot.extruder_name = "extruder";
-            }
 
             // Parse status via the shared vocabulary map so the object path
             // and the REST fallback path can't drift.
@@ -1680,48 +1244,13 @@ void AmsBackendAce::apply_ace_object_locked(const helix::ace::ObjectDelta& d, in
             apply_resolved_lane(slot, idx);
         }
         if (tools_changed) {
-            // The driver names each slot's tool: publish the map in both
-            // directions, so the T badges show only where tool and spool
-            // numbers part.
             publish_tool_map_locked();
-        }
-    }
-
-    // The ACEPRO driver states each unit's link; a frame that does not restate it
-    // leaves it as it was.
-    if (instance_objects_ && d.linked) {
-        unit_links_[unit_index] = *d.linked;
-        if (static_cast<size_t>(unit_index) < system_info_.units.size()) {
-            system_info_.units[static_cast<size_t>(unit_index)].connected = *d.linked;
         }
     }
 
     // Either outer-key spelling, either nested key set, plus the top-level
     // ambient `temp`. See helix::ace::read_dryer_state.
-    DryerInfo& dryer = dryer_locked(unit_index);
     d.dryer.apply(dryer);
-
-    AmsUnit* env_unit = static_cast<size_t>(unit_index) < system_info_.units.size()
-                            ? &system_info_.units[static_cast<size_t>(unit_index)]
-                            : nullptr;
-
-    // Populate per-unit environment data for the environment overlay: the
-    // ambient temperature, and humidity where the unit has a sensor (an ACE 2
-    // reports it, an ACE Pro reports null). Updated in place: a notify frame
-    // carries only the fields that changed, so one without `humidity` keeps it.
-    if (env_unit != nullptr && dryer.current_temp_c > 0) {
-        if (!env_unit->environment.has_value()) {
-            env_unit->environment = EnvironmentData{};
-        }
-        env_unit->environment->temperature_c = dryer.current_temp_c;
-    }
-    if (env_unit != nullptr && d.humidity) {
-        if (!env_unit->environment.has_value()) {
-            env_unit->environment = EnvironmentData{};
-        }
-        env_unit->environment->humidity_pct = *d.humidity;
-        env_unit->environment->has_humidity = true;
-    }
 
     // ValgACE has no top-level "loaded_slot": the slot whose status reads
     // "loaded" is the seated one.
@@ -1838,29 +1367,6 @@ AmsBackendAce::lowest_ace_instance(const json& status,
         }
     }
     return std::nullopt;
-}
-
-std::vector<std::pair<int, const json*>> AmsBackendAce::ace_instance_objects(const json& status) {
-    std::vector<std::pair<int, const json*>> found;
-    if (!status.is_object()) {
-        return found;
-    }
-    for (auto it = status.begin(); it != status.end(); ++it) {
-        if (it.key().rfind(helix::ace::kInstanceObjectPrefix, 0) != 0 || !it.value().is_object() ||
-            it.value().empty()) {
-            continue;
-        }
-        const auto number = helix::text_io::parse_leading<int>(
-            it.key().substr(helix::ace::kInstanceObjectPrefix.size()));
-        if (!number || *number < 0 || *number >= kMaxUnits) {
-            spdlog::debug("[ACE] Ignoring '{}': not an ACE instance this backend shows", it.key());
-            continue;
-        }
-        found.emplace_back(*number, &it.value());
-    }
-    std::sort(found.begin(), found.end(),
-              [](const auto& a, const auto& b) { return a.first < b.first; });
-    return found;
 }
 
 const json* AmsBackendAce::manager_ace_object(const json& status) {
@@ -2456,9 +1962,6 @@ helix::printer::DeviceAction AmsBackendAce::feed_assist_action_locked() const {
 
 std::string AmsBackendAce::slot_command(const std::string& verb, int slot) const {
     std::lock_guard<std::mutex> lock(mutex_);
-    if (!instance_commands_) {
-        return fmt::format("{} INDEX={}", verb, slot);
-    }
     int instance = ace_instance_for_unit_locked(0);
     int local = slot;
     if (const AmsUnit* unit = system_info_.get_unit_for_slot(slot)) {
@@ -2474,8 +1977,6 @@ std::string AmsBackendAce::ace_instance_key(int n) {
 
 AmsError AmsBackendAce::do_execute_device_action(const std::string& action_id,
                                                  const std::any& value) {
-    const bool slot_action = action_id == "ace_manual_feed" || action_id == "ace_manual_retract" ||
-                             action_id == "ace_feed_assist_toggle";
     const int current_slot = get_current_slot();
     int slot = std::max(current_slot, 0);
     if (slot_action) {
@@ -2487,14 +1988,6 @@ AmsError AmsBackendAce::do_execute_device_action(const std::string& action_id,
             // first unit present is addressed, as slot 0 is on every driver.
             return AmsError(AmsResult::WRONG_STATE, "Seated tool has no known slot",
                             lv_tr("It has not reported its slots yet. Try again in a moment."), "");
-        }
-        if (current_slot < 0) {
-            for (const auto& unit : system_info_.units) {
-                if (!unit.absent && unit.slot_count > 0) {
-                    slot = unit.first_slot_global_index;
-                    break;
-                }
-            }
         }
         const AmsUnit* unit = system_info_.get_unit_for_slot(slot);
         if (unit != nullptr && unit->absent) {
@@ -2612,7 +2105,6 @@ helix::printer::EndlessSpoolConfig AmsBackendAce::endless_spool_config_locked() 
     // Mirrors the driver's find_exact_match: only slots the driver calls
     // "ready" are swap targets, materials compare case- and edge-space-
     // insensitively, and an unknown material never matches in exact or
-    // material mode, across every unit's slots.
     if (!endless_spool_seen_ || !endless_spool_on_ || system_info_.units.empty()) {
         return {};
     }
