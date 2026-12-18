@@ -34,12 +34,6 @@ enum class ReadingPoint {
     Probe,  ///< Automatic probe at the probe's XY, then the nozzle moves over it
 };
 
-/// The command a strategy and probe run, and where it reads.
-struct CalibrationCommand {
-    std::string gcode; ///< Empty for FIRMWARE_MANAGED, which runs no calibrate command
-    ReadingPoint point;
-};
-
 /// Whether @p probe_type is a scanning probe whose calibrate command builds its
 /// own height model (Cartographer, Beacon, Klipper's probe_eddy_current).
 bool is_scanning_probe(sensors::ProbeSensorType probe_type);
@@ -57,8 +51,20 @@ bool is_scanning_probe(sensors::ProbeSensorType probe_type);
 ZOffsetCalibrationStrategy run_strategy(ZOffsetCalibrationStrategy strategy,
                                         sensors::ProbeSensorType probe_type);
 
-/// @param chip the probe's sensor name (ProbeSensorConfig::sensor_name), which
-///             names the chip for a probe whose calibrate command takes one
+/// The gcode that opens a calibration's manual probe session, and where it reads.
+struct CalibrationCommand {
+    std::string gcode; ///< Empty when the run sends no calibrate command
+    ReadingPoint point = ReadingPoint::Nozzle;
+};
+
+/**
+ * @brief The calibrate command for @p strategy with the active probe
+ *
+ * Scanning probes and endstops start with a paper test at the nozzle
+ * (ReadingPoint::Nozzle); a contact probe probes at its own XY first. FIRMWARE_MANAGED
+ * sends nothing. @p chip is the probe_eddy_current section suffix, used only for
+ * an Eddy probe.
+ */
 CalibrationCommand calibration_command(ZOffsetCalibrationStrategy strategy,
                                        sensors::ProbeSensorType probe_type,
                                        std::string_view chip = {});

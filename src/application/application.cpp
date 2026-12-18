@@ -690,8 +690,8 @@ int Application::run(int argc, char** argv) {
         return 1;
     }
 
-    // init_display() forces the backlight to 100% so the panel is visible before
-    // any setting is loaded; the saved brightness exists only from here on.
+    // The panel has been at full backlight since init_display(), so it shows
+    // before settings load. Settings exist now, so the user's level applies.
     m_display->ensure_display_on();
 
     get_printer_state().set_active_printer_name(m_config->get_active_printer_name());

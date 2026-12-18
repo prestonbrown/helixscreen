@@ -470,7 +470,7 @@ translations:
   Allow: 'Разрешить'
   Allow Home Screen Editing: 'Разрешить редактирование главного экрана'
   Allow Remote Control: 'Разрешить удалённое управление'
-  Allow cold load/unload: Разрешить загрузку/выгрузку без нагрева
+  Allow cold load/unload: Разрешить холодную загрузку/выгрузку
   Allow display to sleep during active prints: Разрешить спящий режим дисплея во время печати
   Allwinner: Allwinner
   Already connecting — wait a moment and try again: Подключение уже выполняется — подождите и попробуйте снова
@@ -482,7 +482,7 @@ translations:
   Always show Android navigation bar instead of using gestures: Всегда показывать панель навигации Android вместо жестов
   'Amber: the reading disagrees with where the filament should be.': 'Янтарный: показание не совпадает с ожидаемым положением филамента.'
   Ambient Transfer: Теплообмен с окружающей средой
-  AmsIdentify: Определить AMS
+  AmsIdentify: Определение AMS
   An earlier install is still finishing...: 'Предыдущая установка ещё завершается...'
   An API key is 32 characters, each 0-9 or a-f.: 'API-ключ состоит из 32 символов, каждый 0-9 или a-f.'
   An M112 emergency stop from the console, a macro or the slicer shut the printer down.: Аварийная остановка M112 из консоли, макроса или слайсера выключила принтер.
@@ -766,7 +766,7 @@ translations:
   Brand and material come from Spoolman: Бренд и материал берутся из Spoolman
   Brightness: Яркость
   Brightness level when LEDs turn on at startup: Уровень яркости при включении LED при запуске
-  BrightnessCLI: Командная строка яркости
+  BrightnessCLI: Яркость (CLI)
   Brother PT (Bluetooth): Brother PT (Bluetooth)
   Brother QL: Brother QL
   Brother QL (Bluetooth): Brother QL (Bluetooth)
@@ -1040,7 +1040,7 @@ translations:
   Check every dock: Проверить каждый док
   Check extruder temperature and try again. Manual removal may be required.: Проверьте температуру экструдера и повторите попытку. Может потребоваться удалить филамент вручную.
   Check failed: Ошибка проверки
-  Check filament: Проверьте филамент
+  Check filament: Проверить филамент
   Check for Updates: Проверить обновления
   Check Slot: Проверить слот
   Check its cable and power. Lane actions return once it answers.: "Проверьте кабель и питание. Действия с каналами вернутся, когда она ответит."
@@ -1797,9 +1797,9 @@ translations:
   Effect: Эффект
   Effects: Эффекты
   Eject: Извлечь
-  Eject Distance: Расстояние извлечения
+  Eject Distance: Дистанция выброса
   Eject Speed: "Скорость извлечения"
-  Eject Velocity: Скорость извлечения
+  Eject Velocity: Скорость выброса
   Eject failed: Ошибка извлечения
   Eject needs [force_move] enabled in printer config: Для извлечения нужно включить [force_move] в конфигурации принтера
   Eject the strand back out of the unit: 'Извлечь пруток из блока'
@@ -2130,7 +2130,7 @@ translations:
   Fan points: Точки вентилятора
   Fan {} is not spinning: Вентилятор {} не вращается
   Fan {} stopped: Вентилятор {} остановился
-  FanSelect: Выбрать вентилятор
+  FanSelect: Выбор вентилятора
   Fans: Вентиляторы
   Fans besides the part cooling fan. Control them on the Fans screen.: 'Вентиляторы, кроме обдува модели. Управляются на экране «Вентиляторы».'
   Farther: Дальше
@@ -2445,7 +2445,7 @@ translations:
   HEPA filter: 'HEPA-фильтр'
   HEPA filter interval: 'Интервал HEPA-фильтра'
   HISTORY: ИСТОРИЯ
-  HOST: Хост
+  HOST: HOST
   HOST ACCESS: 'ДОСТУП К ХОСТУ'
   HOT: 'ГОРЯЧО'
   HTTP Code: Код HTTP
@@ -2517,7 +2517,7 @@ translations:
   Heater power needed: Нужна мощность нагревателя
   Heater sensor fault: Неисправность датчика нагревателя
   Heater {1} is not heating as expected: Нагреватель {1} греет не так, как ожидалось
-  HeaterSelect: Выбрать нагреватель
+  HeaterSelect: Выбор нагревателя
   Heaters: 'Нагреватели'
   Heaters off: Нагреватели выключены
   Heating: Нагрев
@@ -3038,7 +3038,7 @@ translations:
   Leave it: 'Оставить'
   Leave it off: 'Оставить выключенным'
   Leave this off for a clogged nozzle.: "Если сопло забито, оставьте это выключенным."
-  LedSelect: Выбрать LED
+  LedSelect: Выбор LED
   Left: 'Слева'
   Left Best Higher: "Слева выше"
   Left Best Lower: "Слева ниже"
@@ -3779,14 +3779,12 @@ translations:
   Nozzle changed: "Сопло изменено"
   Nozzle clean complete: Очистка сопла завершена
   Nozzle clog detected: Обнаружено засорение сопла
-  Nozzle diameter: "Диаметр сопла"
   Nozzle did not reach {} — {} canceled: Сопло не нагрелось до {} — «{}» отменено
-  Nozzle flow: "Поток сопла"
   "Nozzle heater tuned": "Нагреватель сопла настроен"
   Nozzle interval: 'Интервал сопла'
   Nozzle min cannot exceed max: Минимум сопла не может превышать максимум
-  'Nozzle not changed: the printer did not confirm it': "Сопло не изменено: принтер не подтвердил"
-  'Nozzle not changed: {}': "Сопло не изменено: {}"
+  'Nozzle not changed: the printer did not confirm it': 'Сопло не изменено: принтер не подтвердил замену'
+  'Nozzle not changed: {}': 'Сопло не изменено: {}'
   Nozzle not reported: 'Сопло не сообщено'
   Nozzle offset calibration: Калибровка смещения сопла
   Nozzle offset calibration complete: Калибровка смещения сопла завершена
@@ -3795,7 +3793,6 @@ translations:
   Nozzle offset calibration started...: Калибровка смещения сопла запущена...
   Nozzle offset calibration timed out: Калибровка смещения сопла — время ожидания истекло
   Nozzle size: "Размер сопла"
-  Nozzle size and flow type per head: "Размер сопла и тип потока для каждой печатающей головки"
   Nozzle target set to {}: Целевая температура сопла {}
   Nozzle temp must be %d-%s: Температура сопла должна быть %d-%s
   Nozzle tip to block top: 'От кончика сопла до верха блока'
@@ -4286,7 +4283,7 @@ translations:
   Printer type mismatch: Несоответствие типа принтера
   'Printer:': 'Принтер:'
   'Printer: ': 'Принтер: '
-  PrinterIdentify: Определить принтер
+  PrinterIdentify: Определение принтера
   Printers: Принтеры
   Printing: Печать
   Printing label...: Печать этикетки...
@@ -4496,7 +4493,7 @@ translations:
   Reducing the fan speed may affect filtration performance. Do you want to continue?: 'Снижение скорости вентилятора может ухудшить фильтрацию. Продолжить?'
   Reducing the fan speed may affect print quality. Do you want to continue?: 'Снижение скорости вентилятора может ухудшить качество печати. Продолжить?'
   Refeeding filament — this may take a minute: Повторная подача филамента — это может занять минуту
-  Refill the spool, then Resume.: Пополните катушку, затем нажмите «Продолжить».
+  Refill the spool, then Resume.: Заправьте катушку и нажмите «Продолжить».
   Refresh: Обновить
   Refresh Interval: Интервал обновления
   Refresh RFID: 'Обновить RFID'
@@ -5152,8 +5149,8 @@ translations:
   Slice the file in millimeters.: 'Нарежьте файл в миллиметрах.'
   Sliced colors: Цвета из слайсера
   Sliced for a Different Setup: 'Нарезано для другой конфигурации'
-  Sliced for a High Flow nozzle on T{}; the printer has a standard one.: 'Нарезано для сопла High Flow на T{}; у принтера стандартное сопло.'
-  Sliced for a standard nozzle on T{}; the printer has High Flow.: 'Нарезано для стандартного сопла на T{}; у принтера сопло High Flow.'
+  Sliced for a High Flow nozzle on T{}; the printer has a standard one.: 'Нарезано для сопла High Flow на T{}; в принтере стандартное сопло.'
+  Sliced for a standard nozzle on T{}; the printer has High Flow.: 'Нарезано для стандартного сопла на T{}; в принтере сопло High Flow.'
   Sliced for a {:g} mm nozzle on T{}; the printer has {:g} mm.: 'Нарезано для сопла {:g} мм на T{}; у принтера {:g} мм.'
   Sliced for {}, not {}.: 'Нарезано для {}, а не для {}.'
   Slicer: Слайсер
@@ -5343,7 +5340,7 @@ translations:
   Still reading the printer's lane records: 'Данные каналов принтера ещё считываются'
   Still running; no reply after {} min: 'Ещё выполняется; нет ответа уже {} мин'
   Still saving this spool…: 'Эта катушка ещё сохраняется…'
-  Still working... taking longer than usual: Всё ещё выполняется... дольше обычного
+  Still working... taking longer than usual: Всё ещё работаю... дольше обычного
   'Still {:.1f} mm apart after {} towers: the middle, {:.1f} mm, is taken.': "Всё ещё {:.1f} mm разницы после {} башен: берётся середина, {:.1f} mm."
   Stop: Стоп
   Stop Drying: Остановить сушку
@@ -6390,7 +6387,7 @@ translations:
   Touch input did not track the new calibration. Your previous settings were kept.: Сенсорный ввод не соответствовал новой калибровке. Прежние настройки сохранены.
   Touch screen to wake from sleep: Коснитесь экрана для выхода из сна
   Touch the target (point %1$d of 3) — touch %2$d of %3$d: Коснитесь цели (точка %1$d из 3) — касание %2$d из %3$d
-  TouchCalibration: Калибровка касания
+  TouchCalibration: Калибровка сенсора
   Towers print at max_accel, {:.0f} mm/s². Set it to the highest you print with.: Башни печатаются с max_accel, {:.0f} мм/с². Задайте максимум, с которым вы печатаете.
   Towers print at max_accel. Set it to the highest you print with.: Башни печатаются с max_accel. Задайте максимум, с которым вы печатаете.
   Trace: Трассировка

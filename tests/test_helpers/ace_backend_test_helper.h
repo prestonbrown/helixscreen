@@ -138,7 +138,7 @@ namespace ace_fixtures {
 // loaded-tool signal (-1 = nothing loaded); `ace_instance_0` carries the four
 // slots with `material` (no `type`) and the dryer nested under `dryer_status`.
 
-inline json make_kobra_manager_object(int current_index) {
+inline json make_acepro_manager_object(int current_index) {
     return json{
         {"ace_instances", 1},
         {"current_index", current_index},
@@ -151,7 +151,7 @@ inline json make_kobra_manager_object(int current_index) {
     };
 }
 
-inline json make_kobra_slots_array() {
+inline json make_acepro_slots_array() {
     return json::array({
         json{{"index", 0},
              {"tool", 0},
@@ -184,7 +184,7 @@ inline json make_kobra_slots_array() {
     });
 }
 
-inline json make_kobra_instance_object() {
+inline json make_acepro_instance_object() {
     return json{
         {"status", "ready"},
         {"dryer_status",
@@ -194,7 +194,7 @@ inline json make_kobra_instance_object() {
         {"fan_speed", 7000},
         {"feed_assist_count", 0},
         {"cont_assist_time", 0.0},
-        {"slots", make_kobra_slots_array()},
+        {"slots", make_acepro_slots_array()},
         {"instance", 0},
         {"protocol", "ace1_json"},
         {"rfid_sync_enabled", true},
@@ -211,39 +211,49 @@ inline json make_kobra_instance_object() {
 
 // printer.objects.query answer carrying both the manager and the slot-bearing
 // instance, as the ACEPRO driver's initial query does.
-inline json make_kobra_objects_query_response(int current_index) {
+inline json make_acepro_objects_query_response(int current_index) {
     json status = json::object();
-    status["ace"] = make_kobra_manager_object(current_index);
-    status["ace_instance_0"] = make_kobra_instance_object();
+    status["ace"] = make_acepro_manager_object(current_index);
+    status["ace_instance_0"] = make_acepro_instance_object();
     return json{{"result", {{"eventtime", 33117.349534149}, {"status", status}}}};
 }
 
-inline json make_kobra_second_unit_object() {
-    json unit1 = make_kobra_instance_object();
-    unit1["instance"] = 1;
-    unit1["protocol"] = "ace2_proto";
-    // An ACE 2 states no model of its own.
-    unit1.erase("model");
-    unit1["firmware"] = "V2.0.7";
-    unit1["temp"] = 51;
-    unit1["humidity"] = 61;
+// The chain's second unit, an ACE 2 on the shared bus: the instance object of
+// `ace_instance_1`, carrying its own slots (tools 4..7), dryer temperature and
+// humidity, and no `model`.
+inline json make_acepro_second_unit_object() {
+    json unit = make_acepro_instance_object();
+    unit["instance"] = 1;
+    unit["protocol"] = "ace2_proto";
+    unit.erase("model");
+    unit["firmware"] = "V2.0.7";
+    unit["temp"] = 51;
+    unit["humidity"] = 61;
+    json slots = json::array();
     for (int i = 0; i < 4; ++i) {
-        unit1["slots"][i]["tool"] = 4 + i;
-        unit1["slots"][i]["material"] = "ABS";
-        unit1["slots"][i]["color"] = json::array({63, 81, 181});
+        slots.push_back(json{{"index", i},
+                             {"tool", 4 + i},
+                             {"status", "ready"},
+                             {"color", json::array({63, 81, 181})},
+                             {"material", "ABS"},
+                             {"temp", 245},
+                             {"rfid", false}});
     }
-    return unit1;
+    unit["slots"] = slots;
+    return unit;
 }
 
-// The bootstrap query of a two-unit rig: the manager and both instances.
+// Bootstrap a backend onto two units (`ace_instances` 2, `ace_instance_1` the
+// ACE 2 above) the way Moonraker answers the initial query.
 inline void start_two_unit_backend(AmsBackendAceTestHelper& helper,
                                    helix::test::FakeMoonrakerClient& client, int current_index) {
     helper.test_on_started();
     REQUIRE_FALSE(client.rpc_calls.empty());
     REQUIRE(client.rpc_calls.back().success_cb);
-    json response = make_kobra_objects_query_response(current_index);
-    response["result"]["status"]["ace"]["ace_instances"] = 2;
-    response["result"]["status"]["ace_instance_1"] = make_kobra_second_unit_object();
+    json response = make_acepro_objects_query_response(current_index);
+    json& status = response["result"]["status"];
+    status["ace"]["ace_instances"] = 2;
+    status["ace_instance_1"] = make_acepro_second_unit_object();
     client.rpc_calls.back().success_cb(response);
     helix::ui::UpdateQueue::instance().drain();
 }

@@ -3640,9 +3640,7 @@
   <translation tag="Nozzle changed" en="Nozzle changed"/>
   <translation tag="Nozzle clean complete" en="Nozzle clean complete"/>
   <translation tag="Nozzle clog detected" en="Nozzle clog detected"/>
-  <translation tag="Nozzle diameter" en="Nozzle diameter"/>
   <translation tag="Nozzle did not reach {} — {} canceled" en="Nozzle did not reach {} — {} canceled"/>
-  <translation tag="Nozzle flow" en="Nozzle flow"/>
   <translation tag="Nozzle heater tuned" en="Nozzle heater tuned"/>
   <translation tag="Nozzle interval" en="Nozzle interval"/>
   <translation tag="Nozzle min cannot exceed max" en="Nozzle min cannot exceed max"/>
@@ -3656,7 +3654,6 @@
   <translation tag="Nozzle offset calibration started..." en="Nozzle offset calibration started..."/>
   <translation tag="Nozzle offset calibration timed out" en="Nozzle offset calibration timed out"/>
   <translation tag="Nozzle size" en="Nozzle size"/>
-  <translation tag="Nozzle size and flow type per head" en="Nozzle size and flow type per head"/>
   <translation tag="Nozzle target set to {}" en="Nozzle target set to {}"/>
   <translation tag="Nozzle temp must be %d-%s" en="Nozzle temp must be %d-%s"/>
   <translation tag="Nozzle tip to block top" en="Nozzle tip to block top"/>

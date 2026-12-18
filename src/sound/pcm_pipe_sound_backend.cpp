@@ -10,55 +10,101 @@
 
 #include <algorithm>
 #include <cerrno>
-#include <chrono>
+#include <csignal>
 #include <cstdlib>
 #include <cstring>
 #include <dirent.h>
 #include <fcntl.h>
 #include <poll.h>
-#include <pthread.h>
-#include <signal.h>
 #include <spawn.h>
 #include <sys/wait.h>
 #include <unistd.h>
 
 namespace {
 
-constexpr const char* kSndDir = "/dev/snd";
-constexpr int kWritePollMs = 200;
-/// A run that streamed this much without error clears the failure count. More
-/// than a default 64 KiB pipe holds: frames still sitting in the pipe prove
-/// nothing about the player.
-constexpr uint64_t kHealthyFrames = PcmPipeSoundBackend::kSampleRate;
-constexpr int kResumeHandoffMs = 200;
-/// Audio queued in the pipe is heard late however the render clock paces, so
-/// keep it short: 4 KiB is about 46 ms.
-constexpr int kPipeCapacityBytes = 4096;
+using helix::audio::BurstEnd;
+using std::chrono::milliseconds;
 
-bool env_disables(const char* v) {
-    return std::strcmp(v, "0") == 0 || std::strcmp(v, "off") == 0 || std::strcmp(v, "no") == 0;
+constexpr milliseconds kHandoffTimeoutMs{200}; // resume() waits this long for the first chunk
+constexpr int kWritePollSliceMs = 200;         // longest single wait for a full pipe to drain
+constexpr milliseconds kReapPollMs{10};        // waitpid polling interval while reaping
+constexpr int kPipeCapacityBytes = 4096;       // about 46 ms of audio
+constexpr int kBytesPerFrame = 2;              // mono S16
+constexpr char kDevNull[] = "/dev/null";
+
+bool is_executable(const std::string& path) {
+    return !path.empty() && ::access(path.c_str(), X_OK) == 0;
 }
 
-/// Reap @p pid within @p timeout_ms. A pid already gone (ECHILD) reads as a clean exit.
-bool reap_within(pid_t pid, int timeout_ms, int& status) {
-    const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(timeout_ms);
-    for (;;) {
-        const pid_t r = waitpid(pid, &status, WNOHANG);
-        if (r == pid)
-            return true;
-        if (r < 0 && errno != EINTR) {
-            status = 0;
-            return true;
-        }
-        if (std::chrono::steady_clock::now() >= deadline)
-            return false;
-        std::this_thread::sleep_for(std::chrono::milliseconds(10));
+bool is_disabling_value(const char* value) {
+    return std::strcmp(value, "0") == 0 || std::strcmp(value, "off") == 0 ||
+           std::strcmp(value, "no") == 0;
+}
+
+/// Little-endian S16 is what the player is told to expect; swap on a big-endian host.
+void to_little_endian(int16_t* samples, size_t count) {
+#if defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__
+    for (size_t i = 0; i < count; ++i) {
+        const auto u = static_cast<uint16_t>(samples[i]);
+        samples[i] = static_cast<int16_t>(static_cast<uint16_t>((u << 8) | (u >> 8)));
     }
+#else
+    (void)samples;
+    (void)count;
+#endif
 }
+
+/// Dispositions and the signal mask survive exec; a player started with SIGPIPE
+/// ignored or blocked never exits when the pipe closes.
+class SpawnAttributes {
+  public:
+    SpawnAttributes(int stdin_fd) {
+        posix_spawn_file_actions_init(&actions_);
+        posix_spawn_file_actions_adddup2(&actions_, stdin_fd, STDIN_FILENO);
+        posix_spawn_file_actions_addopen(&actions_, STDOUT_FILENO, kDevNull, O_WRONLY, 0);
+        posix_spawn_file_actions_addopen(&actions_, STDERR_FILENO, kDevNull, O_WRONLY, 0);
+
+        sigset_t empty;
+        sigemptyset(&empty);
+        sigset_t defaults;
+        sigemptyset(&defaults);
+        for (int sig : {SIGPIPE, SIGTERM, SIGINT, SIGALRM})
+            sigaddset(&defaults, sig);
+        posix_spawnattr_init(&attr_);
+        posix_spawnattr_setsigmask(&attr_, &empty);
+        posix_spawnattr_setsigdefault(&attr_, &defaults);
+        posix_spawnattr_setflags(&attr_, POSIX_SPAWN_SETSIGMASK | POSIX_SPAWN_SETSIGDEF);
+    }
+    ~SpawnAttributes() {
+        posix_spawn_file_actions_destroy(&actions_);
+        posix_spawnattr_destroy(&attr_);
+    }
+    SpawnAttributes(const SpawnAttributes&) = delete;
+    SpawnAttributes& operator=(const SpawnAttributes&) = delete;
+
+    const posix_spawn_file_actions_t* actions() const {
+        return &actions_;
+    }
+    const posix_spawnattr_t* attr() const {
+        return &attr_;
+    }
+
+  private:
+    posix_spawn_file_actions_t actions_;
+    posix_spawnattr_t attr_;
+};
 
 } // namespace
 
-// Probes (pure, for tests)
+PcmPipeSoundBackend::PcmPipeSoundBackend() = default;
+
+PcmPipeSoundBackend::~PcmPipeSoundBackend() {
+    shutdown();
+}
+
+// ---------------------------------------------------------------------------
+// Probing
+// ---------------------------------------------------------------------------
 
 std::vector<std::string> PcmPipeSoundBackend::default_players() {
     return {"/usr/bin/aplay", "/usr/local/bin/aplay", "/bin/aplay", "/usr/sbin/aplay"};
@@ -66,33 +112,32 @@ std::vector<std::string> PcmPipeSoundBackend::default_players() {
 
 std::string PcmPipeSoundBackend::find_player(const char* env_override,
                                              const std::vector<std::string>& candidates) {
-    if (env_override && env_override[0] != '\0') {
-        if (env_disables(env_override))
-            return "";
-        return access(env_override, X_OK) == 0 ? std::string(env_override) : std::string();
+    if (env_override != nullptr && env_override[0] != '\0') {
+        if (is_disabling_value(env_override))
+            return {};
+        return is_executable(env_override) ? std::string(env_override) : std::string();
     }
-    for (const auto& c : candidates) {
-        if (access(c.c_str(), X_OK) == 0)
-            return c;
+    for (const auto& candidate : candidates) {
+        if (is_executable(candidate))
+            return candidate;
     }
-    return "";
+    return {};
 }
 
 bool PcmPipeSoundBackend::has_playback_device(const std::string& snd_dir) {
-    DIR* d = opendir(snd_dir.c_str());
-    if (!d)
+    DIR* dir = ::opendir(snd_dir.c_str());
+    if (dir == nullptr)
         return false;
     bool found = false;
-    while (dirent* e = readdir(d)) {
-        const char* n = e->d_name;
-        size_t len = std::strlen(n);
-        // pcmC<card>D<dev>p is a playback stream; the 'c' twin is capture.
-        if (len > 4 && std::strncmp(n, "pcmC", 4) == 0 && n[len - 1] == 'p') {
+    while (const dirent* entry = ::readdir(dir)) {
+        const std::string name = entry->d_name;
+        // pcmC<card>D<dev>p is a playback stream; ...c is its capture twin.
+        if (name.size() > 4 && name.compare(0, 4, "pcmC") == 0 && name.back() == 'p') {
             found = true;
             break;
         }
     }
-    closedir(d);
+    ::closedir(dir);
     return found;
 }
 
@@ -108,365 +153,58 @@ std::vector<std::string> PcmPipeSoundBackend::player_args(const std::string& pla
 
 bool PcmPipeSoundBackend::available() {
     const char* env = std::getenv(kPlayerEnv);
-    std::string player = find_player(env);
-    if (player.empty()) {
-        if (env && env[0] != '\0' && !env_disables(env))
+    const bool has_override = env != nullptr && env[0] != '\0';
+    if (find_player(env).empty()) {
+        if (has_override && !is_disabling_value(env))
             spdlog::warn("[PcmPipeSound] {}='{}' is not executable", kPlayerEnv, env);
         return false;
     }
-    // An explicit override is the operator's word that the player can play;
-    // the default probe also wants a card the player could open.
-    if (env && env[0] != '\0')
-        return true;
-    return has_playback_device(kSndDir);
+    // An explicit override is the operator's word that it plays.
+    return has_override || has_playback_device("/dev/snd");
 }
 
+// ---------------------------------------------------------------------------
 // Lifecycle
-
-PcmPipeSoundBackend::PcmPipeSoundBackend() = default;
-
-PcmPipeSoundBackend::~PcmPipeSoundBackend() {
-    shutdown();
-}
+// ---------------------------------------------------------------------------
 
 bool PcmPipeSoundBackend::initialize(const std::string& player_path) {
-    if (running_.load(std::memory_order_relaxed))
+    if (thread_.joinable())
         return true;
-    if (player_path.empty() || access(player_path.c_str(), X_OK) != 0) {
-        spdlog::warn("[PcmPipeSound] player '{}' is not executable", player_path);
+    if (!is_executable(player_path)) {
+        spdlog::warn("[PcmPipeSound] Player '{}' is not executable", player_path);
         return false;
     }
-    player_ = player_path;
-    running_.store(true, std::memory_order_relaxed);
-    render_thread_ = helix::make_thread(&PcmPipeSoundBackend::render_loop, this);
-    spdlog::info("[PcmPipeSound] Audio initialized: {} Hz mono S16 via {}", kSampleRate, player_);
+    player_path_ = player_path;
+    running_.store(true, std::memory_order_release);
+    thread_ = helix::make_thread(&PcmPipeSoundBackend::thread_main, this);
+    spdlog::info("[PcmPipeSound] Audio initialized: {} Hz mono S16 via {}", kSampleRate,
+                 player_path_);
     return true;
 }
 
 void PcmPipeSoundBackend::shutdown() {
-    if (!running_.load(std::memory_order_relaxed))
+    if (!thread_.joinable())
         return;
-    running_.store(false, std::memory_order_relaxed);
     {
         std::lock_guard<std::mutex> lock(state_mutex_);
-        active_ = false;
+        running_.store(false, std::memory_order_release);
     }
     state_cv_.notify_all();
+    // Taking the ack lock orders the flag for a resume() about to wait.
     { std::lock_guard<std::mutex> ack_lock(ack_mutex_); }
     ack_cv_.notify_all();
-    if (render_thread_.joinable())
-        render_thread_.join();
+
+    thread_.join();
     stop_player();
     spdlog::info("[PcmPipeSound] Audio shutdown");
 }
 
-// Player process
-
-bool PcmPipeSoundBackend::spawn_player() {
-    int fds[2];
-    if (!helix::open_cloexec_pipe(fds)) {
-        spdlog::warn("[PcmPipeSound] pipe: {}", std::strerror(errno));
-        return false;
-    }
-
-    auto args = player_args(player_);
-    std::vector<char*> argv;
-    argv.reserve(args.size() + 1);
-    for (auto& a : args)
-        argv.push_back(a.data());
-    argv.push_back(nullptr);
-
-    posix_spawn_file_actions_t fa;
-    posix_spawn_file_actions_init(&fa);
-    posix_spawn_file_actions_adddup2(&fa, fds[0], STDIN_FILENO);
-    posix_spawn_file_actions_addopen(&fa, STDOUT_FILENO, "/dev/null", O_WRONLY, 0);
-    posix_spawn_file_actions_addopen(&fa, STDERR_FILENO, "/dev/null", O_WRONLY, 0);
-
-    // The child inherits nothing of our signal setup: dispositions and the
-    // mask survive exec, and a player with SIGPIPE ignored would never exit
-    // on a closed pipe.
-    posix_spawnattr_t attr;
-    posix_spawnattr_init(&attr);
-    sigset_t empty;
-    sigemptyset(&empty);
-    posix_spawnattr_setsigmask(&attr, &empty);
-    sigset_t defaults;
-    sigemptyset(&defaults);
-    sigaddset(&defaults, SIGPIPE);
-    sigaddset(&defaults, SIGTERM);
-    sigaddset(&defaults, SIGINT);
-    sigaddset(&defaults, SIGALRM);
-    posix_spawnattr_setsigdefault(&attr, &defaults);
-    posix_spawnattr_setflags(&attr, POSIX_SPAWN_SETSIGMASK | POSIX_SPAWN_SETSIGDEF);
-
-    // The render thread: environ is copied under the lock a TZ change takes.
-    auto env = helix::ChildEnvironment::snapshot();
-    pid_t pid = -1;
-    int rc = posix_spawn(&pid, player_.c_str(), &fa, &attr, argv.data(), env.envp());
-    posix_spawn_file_actions_destroy(&fa);
-    posix_spawnattr_destroy(&attr);
-    close(fds[0]);
-    if (rc != 0) {
-        close(fds[1]);
-        spdlog::warn("[PcmPipeSound] spawn {}: {}", player_, std::strerror(rc));
-        return false;
-    }
-    // Non-blocking so a player that stops reading is a bounded stall, never a
-    // render thread wedged in write() that shutdown() can no longer join.
-    fcntl(fds[1], F_SETFL, fcntl(fds[1], F_GETFL) | O_NONBLOCK);
-#ifdef F_SETPIPE_SZ
-    // Best effort: a kernel that refuses keeps its default, which only adds latency.
-    fcntl(fds[1], F_SETPIPE_SZ, kPipeCapacityBytes);
-#endif
-    pipe_wr_ = fds[1];
-    player_pid_ = pid;
-    spawn_count_.fetch_add(1, std::memory_order_acq_rel);
-    spdlog::debug("[PcmPipeSound] player started (pid {})", pid);
-    return true;
-}
-
-bool PcmPipeSoundBackend::stop_player() {
-    if (pipe_wr_ >= 0) {
-        close(pipe_wr_);
-        pipe_wr_ = -1;
-    }
-    if (player_pid_ <= 0)
-        return true;
-    const pid_t pid = player_pid_;
-    player_pid_ = -1;
-
-    int status = 0;
-    if (reap_within(pid, reap_timeout_ms_, status)) {
-        spdlog::debug("[PcmPipeSound] player (pid {}) exited, status {}", pid, status);
-        return WIFEXITED(status) && WEXITSTATUS(status) == 0;
-    }
-    spdlog::warn("[PcmPipeSound] player (pid {}) did not exit after EOF; killing", pid);
-    kill(pid, SIGKILL);
-    // Bounded too: a player stuck in the audio driver cannot die, and an
-    // unbounded wait here would wedge shutdown() in its join.
-    if (!reap_within(pid, reap_timeout_ms_, status))
-        spdlog::warn("[PcmPipeSound] player (pid {}) survived SIGKILL; not waiting", pid);
-    return false;
-}
-
-bool PcmPipeSoundBackend::write_all(const void* buf, size_t len) {
-    const char* p = static_cast<const char*>(buf);
-    int stalled_ms = 0;
-    while (len > 0) {
-        ssize_t n = write(pipe_wr_, p, len);
-        if (n > 0) {
-            p += n;
-            len -= static_cast<size_t>(n);
-            stalled_ms = 0;
-            continue;
-        }
-        if (n < 0 && errno == EINTR)
-            continue;
-        if (n < 0 && errno != EAGAIN) {
-            spdlog::debug("[PcmPipeSound] write: {}", std::strerror(errno));
-            return false;
-        }
-        if (!running_.load(std::memory_order_relaxed))
-            return false;
-        pollfd pfd{pipe_wr_, POLLOUT, 0};
-        int r = poll(&pfd, 1, std::min(kWritePollMs, write_stall_ms_));
-        if (r < 0 && errno != EINTR)
-            return false;
-        if (r == 0) {
-            stalled_ms += std::min(kWritePollMs, write_stall_ms_);
-            if (stalled_ms >= write_stall_ms_) {
-                spdlog::warn("[PcmPipeSound] player stopped reading for {} ms", stalled_ms);
-                return false;
-            }
-        }
-    }
-    return true;
-}
-
-// Render thread
-
-void PcmPipeSoundBackend::ack_pass() {
-    const uint32_t seq = resume_seq_.load(std::memory_order_relaxed);
-    if (resume_acked_.load(std::memory_order_relaxed) == seq)
-        return;
-    {
-        std::lock_guard<std::mutex> lock(ack_mutex_);
-        resume_acked_.store(seq, std::memory_order_relaxed);
-    }
-    ack_cv_.notify_all();
-}
-
-void PcmPipeSoundBackend::render_chunk(std::vector<float>& mix, std::vector<int16_t>& out) {
-    const size_t frames = mix.size();
-    std::memset(mix.data(), 0, frames * sizeof(float));
-    const float sr = static_cast<float>(kSampleRate);
-
-    // The slot runs the source on a copy under no mutex, so a waiting clear is
-    // not starved.
-    if (render_source_.call(mix.data(), frames, kSampleRate)) {
-        std::lock_guard<std::mutex> lock(filter_mutex_);
-        auto ft = filter_type_.load(std::memory_order_acquire);
-        if (ft != helix::audio::FilterType::NONE) {
-            float cutoff = filter_cutoff_.load(std::memory_order_relaxed);
-            helix::audio::update_filter_if_needed(filter_, ft, cutoff, sr);
-            helix::audio::apply_filter(filter_, mix.data(), static_cast<int>(frames));
-        }
-    }
-
-    for (int v = 0; v < kMaxVoices; ++v) {
-        auto& slot = voice_slots_[v];
-        slot.start_pending_note(sr);
-        if (slot.active.velocity <= 0.001f && slot.current_amplitude <= 0.001f)
-            continue;
-        for (size_t i = 0; i < frames; ++i)
-            mix[i] += slot.render_sample(sr);
-    }
-
-    for (size_t i = 0; i < frames; ++i)
-        out[i] = static_cast<int16_t>(std::clamp(mix[i], -1.0f, 1.0f) * 32767.0f);
-}
-
-void PcmPipeSoundBackend::render_loop() {
-    // Blocked, not ignored: a player that exits turns write() into EPIPE on
-    // this thread instead of a process-wide SIGPIPE.
-    sigset_t block;
-    sigemptyset(&block);
-    sigaddset(&block, SIGPIPE);
-    pthread_sigmask(SIG_BLOCK, &block, nullptr);
-
-    std::vector<float> mix(kFramesPerChunk);
-    std::vector<int16_t> out(kFramesPerChunk);
-
-    while (running_.load(std::memory_order_relaxed)) {
-        {
-            std::unique_lock<std::mutex> lock(state_mutex_);
-            parked_.store(true, std::memory_order_release);
-            state_cv_.wait(lock,
-                           [this] { return active_ || !running_.load(std::memory_order_relaxed); });
-            parked_.store(false, std::memory_order_release);
-        }
-        if (!running_.load(std::memory_order_relaxed))
-            break;
-
-        bool failed = false;
-        if (player_pid_ < 0 && !spawn_player()) {
-            failed = true;
-        } else {
-            const auto t0 = std::chrono::steady_clock::now();
-            uint64_t frames = 0;
-            bool healthy = false;
-            for (;;) {
-                bool stop = false;
-                {
-                    std::lock_guard<std::mutex> lock(state_mutex_);
-                    if (!running_.load(std::memory_order_relaxed)) {
-                        stop = true;
-                    } else if (suspend_requested_ &&
-                               std::chrono::steady_clock::now() - suspend_at_ >=
-                                   std::chrono::milliseconds(idle_grace_ms_)) {
-                        suspend_requested_ = false;
-                        active_ = false;
-                        stop = true;
-                    }
-                }
-                if (stop)
-                    break;
-
-                render_chunk(mix, out);
-                if (!write_all(out.data(), out.size() * sizeof(int16_t))) {
-                    failed = true;
-                    break;
-                }
-                frames += kFramesPerChunk;
-                if (!healthy && frames >= kHealthyFrames) {
-                    healthy = true;
-                    consecutive_failures_.store(0, std::memory_order_release);
-                }
-                ack_pass();
-
-                // Pace against our own clock: never more than kLeadMs of audio
-                // ahead of wall time, so a note published mid-sound is heard
-                // at most that late. Behind schedule, catch up without sleeping.
-                const auto deadline = t0 +
-                                      std::chrono::microseconds(frames * 1000000ULL / kSampleRate) -
-                                      std::chrono::milliseconds(kLeadMs);
-                std::this_thread::sleep_until(deadline);
-            }
-        }
-
-        if (!running_.load(std::memory_order_relaxed))
-            break;
-
-        // Idle grace over or the stream broke: EOF lets the player drain its
-        // buffer and exit. A clean burst does not vouch for a player that then
-        // exits nonzero, as one that could not open the card does.
-        const bool clean_exit = stop_player();
-        if (failed || !clean_exit) {
-            const int failures = consecutive_failures_.fetch_add(1, std::memory_order_acq_rel) + 1;
-            if (failures >= kMaxConsecutiveFailures && !disabled_.exchange(true)) {
-                spdlog::warn("[PcmPipeSound] {} failed {} times in a row; sound disabled", player_,
-                             failures);
-            }
-            // After a clean stream a resume() may have landed during the reap;
-            // only a broken stream or the latch drops it.
-            if (failed || disabled_.load(std::memory_order_acquire)) {
-                std::lock_guard<std::mutex> lock(state_mutex_);
-                active_ = false;
-                suspend_requested_ = false;
-            }
-            ack_pass();
-        }
-    }
-    stop_player();
-}
-
-// Sequencer side
-
-void PcmPipeSoundBackend::suspend() {
-    std::lock_guard<std::mutex> lock(state_mutex_);
-    if (!active_ || suspend_requested_)
-        return;
-    suspend_requested_ = true;
-    suspend_at_ = std::chrono::steady_clock::now();
-}
-
-void PcmPipeSoundBackend::resume() {
-    if (disabled_.load(std::memory_order_acquire))
-        return;
-    uint32_t seq;
-    {
-        std::lock_guard<std::mutex> lock(state_mutex_);
-        suspend_requested_ = false;
-        if (active_)
-            return; // player still alive from the idle grace: no spawn
-        active_ = true;
-        seq = resume_seq_.fetch_add(1, std::memory_order_relaxed) + 1;
-    }
-    state_cv_.notify_all();
-    if (!running_.load(std::memory_order_relaxed))
-        return;
-    // Synchronous handoff, as the ALSA backend does: the sequencer starts its
-    // step clock when this returns, so wait for one rendered chunk (or the
-    // spawn failing) before it publishes the next note over the first.
-    std::unique_lock<std::mutex> lock(ack_mutex_);
-    const bool handed_off =
-        ack_cv_.wait_for(lock, std::chrono::milliseconds(kResumeHandoffMs), [&] {
-            return resume_acked_.load(std::memory_order_relaxed) >= seq ||
-                   !running_.load(std::memory_order_relaxed);
-        });
-    if (!handed_off)
-        spdlog::debug("[PcmPipeSound] resume handoff timed out");
-}
-
-// Voices
+// ---------------------------------------------------------------------------
+// SoundBackend: voices and render source
+// ---------------------------------------------------------------------------
 
 void PcmPipeSoundBackend::set_tone(float freq_hz, float amplitude, float duty_cycle) {
     set_voice(0, freq_hz, amplitude, duty_cycle);
-}
-
-void PcmPipeSoundBackend::silence() {
-    for (int v = 0; v < kMaxVoices; ++v)
-        voice_slots_[v].edit([](NoteEvent& ev) { ev.velocity = 0; }, true);
 }
 
 void PcmPipeSoundBackend::set_waveform(Waveform w) {
@@ -474,50 +212,276 @@ void PcmPipeSoundBackend::set_waveform(Waveform w) {
 }
 
 void PcmPipeSoundBackend::set_voice(int slot, float freq_hz, float amplitude, float duty_cycle) {
-    if (slot < 0 || slot >= kMaxVoices)
-        return;
-    voice_slots_[slot].retune(freq_hz, amplitude, duty_cycle);
+    mixer_.set_voice(slot, freq_hz, amplitude, duty_cycle);
 }
 
 void PcmPipeSoundBackend::set_voice_waveform(int slot, Waveform w) {
-    if (slot < 0 || slot >= kMaxVoices)
-        return;
-    voice_slots_[slot].edit([w](NoteEvent& ev) { ev.wave = w; }, false);
+    mixer_.set_voice_waveform(slot, w);
 }
 
 void PcmPipeSoundBackend::silence_voice(int slot) {
-    if (slot < 0 || slot >= kMaxVoices)
-        return;
-    voice_slots_[slot].edit([](NoteEvent& ev) { ev.velocity = 0; }, true);
+    mixer_.silence_voice(slot);
+}
+
+void PcmPipeSoundBackend::silence() {
+    mixer_.silence_all();
 }
 
 void PcmPipeSoundBackend::publish_note(int slot, const NoteEvent& event) {
-    if (slot < 0 || slot >= kMaxVoices)
-        return;
-    voice_slots_[slot].publish(event);
+    mixer_.publish_note(slot, event);
 }
 
 void PcmPipeSoundBackend::set_render_source(std::function<void(float*, size_t, int)> fn) {
-    render_source_.set(std::move(fn));
+    mixer_.set_render_source(std::move(fn));
 }
 
 void PcmPipeSoundBackend::clear_render_source() {
-    render_source_.clear();
+    mixer_.clear_render_source();
 }
 
 void PcmPipeSoundBackend::set_filter(const std::string& type, float cutoff) {
-    std::lock_guard<std::mutex> lock(filter_mutex_);
-    if (type.empty()) {
-        filter_type_.store(helix::audio::FilterType::NONE, std::memory_order_relaxed);
+    mixer_.set_filter(type, cutoff);
+}
+
+// ---------------------------------------------------------------------------
+// SoundBackend: suspend / resume
+// ---------------------------------------------------------------------------
+
+void PcmPipeSoundBackend::suspend() {
+    std::lock_guard<std::mutex> lock(state_mutex_);
+    if (!active_ || suspend_requested_)
         return;
+    suspend_requested_ = true;
+    suspend_requested_at_ = Clock::now();
+}
+
+void PcmPipeSoundBackend::resume() {
+    if (ledger_.disabled())
+        return;
+    uint32_t seq = 0;
+    {
+        std::lock_guard<std::mutex> lock(state_mutex_);
+        suspend_requested_ = false;
+        if (active_)
+            return; // the player from the last burst is still alive
+        active_ = true;
+        seq = ++resume_seq_;
     }
-    auto ft = helix::audio::filter_type_from_string(type);
-    bool type_changed = (ft != filter_type_.load(std::memory_order_relaxed));
-    filter_cutoff_.store(cutoff, std::memory_order_relaxed);
-    helix::audio::compute_biquad_coeffs(filter_, ft, cutoff, static_cast<float>(kSampleRate));
-    if (type_changed) {
-        filter_.z1 = 0;
-        filter_.z2 = 0;
+    state_cv_.notify_all();
+    if (shutting_down() || !thread_.joinable())
+        return;
+
+    // The sequencer starts its step clock when resume() returns, so wait for a
+    // rendered chunk (or a failed spawn): notes published before the render
+    // thread runs would otherwise be overwritten unheard.
+    std::unique_lock<std::mutex> lock(ack_mutex_);
+    const bool handed_off = ack_cv_.wait_for(lock, kHandoffTimeoutMs,
+                                             [&] { return acked_seq_ >= seq || shutting_down(); });
+    if (!handed_off)
+        spdlog::debug("[PcmPipeSound] resume handoff timed out");
+}
+
+void PcmPipeSoundBackend::acknowledge_handoff() {
+    {
+        std::lock_guard<std::mutex> state_lock(state_mutex_);
+        std::lock_guard<std::mutex> lock(ack_mutex_);
+        acked_seq_ = resume_seq_;
     }
-    filter_type_.store(ft, std::memory_order_release);
+    ack_cv_.notify_all();
+}
+
+// ---------------------------------------------------------------------------
+// Render thread
+// ---------------------------------------------------------------------------
+
+void PcmPipeSoundBackend::thread_main() {
+    // A dead player must surface as EPIPE from write(), not a process-wide signal.
+    sigset_t block;
+    sigemptyset(&block);
+    sigaddset(&block, SIGPIPE);
+    pthread_sigmask(SIG_BLOCK, &block, nullptr);
+
+    for (;;) {
+        {
+            std::unique_lock<std::mutex> lock(state_mutex_);
+            parked_.store(true, std::memory_order_release);
+            state_cv_.wait(lock, [this] { return active_ || shutting_down(); });
+            parked_.store(false, std::memory_order_release);
+        }
+        if (shutting_down())
+            break;
+        stream_burst();
+    }
+    stop_player();
+}
+
+bool PcmPipeSoundBackend::idle_grace_elapsed() {
+    std::lock_guard<std::mutex> lock(state_mutex_);
+    if (!suspend_requested_ ||
+        Clock::now() - suspend_requested_at_ < milliseconds(idle_grace_ms_)) {
+        return false;
+    }
+    suspend_requested_ = false;
+    active_ = false;
+    return true;
+}
+
+void PcmPipeSoundBackend::stream_burst() {
+    BurstEnd end = BurstEnd::SpawnFailed;
+    if (spawn_player()) {
+        end = BurstEnd::Clean;
+        std::vector<float> mix(kFramesPerChunk);
+        std::vector<int16_t> pcm(kFramesPerChunk);
+        int64_t frames = 0;
+        bool healthy = false;
+        const auto start = Clock::now();
+
+        while (!shutting_down() && !idle_grace_elapsed()) {
+            mixer_.render(mix.data(), mix.size());
+            helix::audio::VoiceMixer::to_s16(mix.data(), pcm.data(), pcm.size());
+            to_little_endian(pcm.data(), pcm.size());
+            if (!write_all(reinterpret_cast<const uint8_t*>(pcm.data()),
+                           pcm.size() * kBytesPerFrame)) {
+                end = BurstEnd::WriteFailed;
+                break;
+            }
+            frames += kFramesPerChunk;
+            // One second exceeds the pipe's capacity on purpose: frames still
+            // queued in the pipe say nothing about whether the player works.
+            if (!healthy && frames >= kSampleRate) {
+                ledger_.note_healthy();
+                healthy = true;
+            }
+            acknowledge_handoff();
+
+            const auto due = start + std::chrono::microseconds(frames * 1000000 / kSampleRate) -
+                             milliseconds(kLeadMs);
+            if (due > Clock::now())
+                std::this_thread::sleep_until(due);
+        }
+    }
+    finish_burst(end);
+}
+
+void PcmPipeSoundBackend::finish_burst(BurstEnd stream_end) {
+    if (shutting_down())
+        return; // thread_main() reaps
+    BurstEnd end = stream_end;
+    const bool exited_cleanly = stop_player();
+    if (end == BurstEnd::Clean && !exited_cleanly)
+        end = BurstEnd::BadExit;
+
+    const auto verdict = ledger_.record(end);
+    if (verdict.just_disabled) {
+        spdlog::warn("[PcmPipeSound] {} failed {} times in a row; sound disabled", player_path_,
+                     ledger_.consecutive_failures());
+    }
+    if (verdict.stream_broke || ledger_.disabled()) {
+        std::lock_guard<std::mutex> lock(state_mutex_);
+        active_ = false;
+        suspend_requested_ = false;
+    }
+    if (verdict.failed)
+        acknowledge_handoff(); // a waiting resume() must not sit out its timeout
+}
+
+// ---------------------------------------------------------------------------
+// Player process and pipe
+// ---------------------------------------------------------------------------
+
+bool PcmPipeSoundBackend::spawn_player() {
+    int fds[2];
+    if (!helix::open_cloexec_pipe(fds)) {
+        spdlog::warn("[PcmPipeSound] pipe: {}", std::strerror(errno));
+        return false;
+    }
+    const std::vector<std::string> args = player_args(player_path_);
+    std::vector<char*> argv;
+    for (const auto& arg : args)
+        argv.push_back(const_cast<char*>(arg.c_str()));
+    argv.push_back(nullptr);
+
+    helix::ChildEnvironment env = helix::ChildEnvironment::snapshot();
+    SpawnAttributes attributes(fds[0]);
+    pid_t pid = -1;
+    const int err = ::posix_spawn(&pid, player_path_.c_str(), attributes.actions(),
+                                  attributes.attr(), argv.data(), env.envp());
+    ::close(fds[0]);
+    if (err != 0) {
+        ::close(fds[1]);
+        spdlog::warn("[PcmPipeSound] spawn {}: {}", player_path_, std::strerror(err));
+        return false;
+    }
+
+    // A full pipe must be a bounded stall, not a render thread blocked in write()
+    // that shutdown() cannot join.
+    ::fcntl(fds[1], F_SETFL, ::fcntl(fds[1], F_GETFL) | O_NONBLOCK);
+#if defined(__linux__) && defined(F_SETPIPE_SZ)
+    // Best effort: a kernel that refuses keeps its default size and only costs latency.
+    ::fcntl(fds[1], F_SETPIPE_SZ, kPipeCapacityBytes);
+#endif
+    pipe_fd_ = fds[1];
+    player_pid_ = pid;
+    spawn_count_.fetch_add(1, std::memory_order_relaxed);
+    spdlog::debug("[PcmPipeSound] Started {} (pid {})", player_path_, static_cast<int>(pid));
+    return true;
+}
+
+bool PcmPipeSoundBackend::write_all(const uint8_t* data, size_t size) {
+    int stalled_ms = 0;
+    while (size > 0) {
+        const ssize_t written = ::write(pipe_fd_, data, size);
+        if (written > 0) {
+            data += written;
+            size -= static_cast<size_t>(written);
+            stalled_ms = 0;
+            continue;
+        }
+        if (written < 0 && errno == EINTR)
+            continue;
+        if (written < 0 && (errno == EAGAIN || errno == EWOULDBLOCK)) {
+            if (shutting_down())
+                return false;
+            const int slice_ms = std::min(kWritePollSliceMs, write_stall_ms_);
+            pollfd pfd{pipe_fd_, POLLOUT, 0};
+            if (::poll(&pfd, 1, slice_ms) == 0) {
+                stalled_ms += slice_ms;
+                if (stalled_ms >= write_stall_ms_) {
+                    spdlog::warn("[PcmPipeSound] player stopped reading for {} ms", stalled_ms);
+                    return false;
+                }
+            }
+            continue;
+        }
+        return false;
+    }
+    return true;
+}
+
+bool PcmPipeSoundBackend::stop_player() {
+    if (pipe_fd_ >= 0) {
+        ::close(pipe_fd_); // EOF: the player drains its buffer and exits
+        pipe_fd_ = -1;
+    }
+    if (player_pid_ <= 0)
+        return true;
+    const pid_t pid = player_pid_;
+    player_pid_ = -1;
+
+    const milliseconds timeout(reap_timeout_ms_);
+    helix::ChildWaitResult result = helix::wait_for_exit(pid, timeout, kReapPollMs);
+    if (result.outcome == helix::ChildWaitOutcome::TimedOut) {
+        spdlog::warn("[PcmPipeSound] {} did not exit after EOF; killing", player_path_);
+        ::kill(pid, SIGKILL);
+        result = helix::wait_for_exit(pid, timeout, kReapPollMs);
+        if (result.outcome == helix::ChildWaitOutcome::TimedOut) {
+            // A process stuck in the audio driver cannot die; waiting longer
+            // would wedge shutdown().
+            spdlog::warn("[PcmPipeSound] {} survived SIGKILL; giving up on it", player_path_);
+            return false;
+        }
+    }
+    if (result.outcome == helix::ChildWaitOutcome::WaitFailed)
+        return result.wait_errno == ECHILD; // already reaped elsewhere
+    return result.exit_code() == 0;
 }

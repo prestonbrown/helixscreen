@@ -69,9 +69,10 @@ describe_hardware() {
     # Hostname + user-dir heuristics for boards without a useful DT model.
     # `linaro-alip` is the Linaro Debian reference rootfs hostname; QIDI ships it
     # on the Q2 (and likely Plus 4) running Klipper as `mks` on firmware 1.1.x.
+    # The Plus 5 names its host `qidi-plus5`.
     # The June-2026 01.01.02 refactor renamed that user to `qidi` (#1047), so
     # accept either home dir.
-    if [ "$_hostname" = "linaro-alip" ] && { [ -d "/home/mks" ] || [ -d "/home/qidi" ]; }; then
+    if _is_qidi_hostname "$_hostname" && { [ -d "/home/mks" ] || [ -d "/home/qidi" ]; }; then
         echo "QIDI-class SBC (likely Q2/Plus, hostname: $_hostname, user: mks/qidi)"
         return
     fi
@@ -183,21 +184,31 @@ _file_owner_name() {
     echo "$_o"
 }
 
-# QIDI-class SBC fingerprint (Q2, and likely Plus 4): the Linaro Debian
-# reference rootfs hostname `linaro-alip` plus the Klipper user home. This is the
-# same signal get_hardware_label() uses to print "QIDI-class SBC". The user is
-# `mks` on firmware 1.1.x and `qidi` on the 01.01.02 refactor (#1047), so accept
-# either home dir.
+# QIDI-class SBC fingerprint (Q2, Max 4, Plus 5, and likely Plus 4): a QIDI
+# board hostname plus the Klipper user home. The Linaro Debian reference rootfs
+# hostname `linaro-alip` is what the Q2 and Max 4 ship; the Plus 5 ships its
+# own `qidi-plus5`. This is the same signal get_hardware_label() uses to print
+# "QIDI-class SBC". The user is `mks` on firmware 1.1.x and `qidi` on the
+# 01.01.02 refactor (#1047), so accept either home dir.
 #
 # It exists to VETO Artillery M1 detection: the Q2 ships the stock Artillery
 # `algo_app.service`, so algo_app alone cannot tell a Q2 apart from a real M1
 # (field-confirmed on a Q2 in prestonbrown/helixscreen#1027 — algo_app.service
 # present, makerbase-client.services absent). The hostname+user pair is the
-# only reliable QIDI marker we have, and the M1 is not a linaro-alip host.
+# only reliable QIDI marker we have, and the M1 is not a QIDI-hostname host.
+# It also selects the qidi platform hook, so a board missing from this list
+# keeps its stock screen coming back at every boot.
+_is_qidi_hostname() {
+    case "$1" in
+        linaro-alip|qidi-plus5) return 0 ;;
+    esac
+    return 1
+}
+
 _is_qidi_class_sbc() {
     local _h=""
     [ -r /etc/hostname ] && _h=$(cat /etc/hostname 2>/dev/null | tr -d '[:space:]')
-    [ "$_h" = "linaro-alip" ] && { [ -d /home/mks ] || [ -d /home/qidi ]; }
+    _is_qidi_hostname "$_h" && { [ -d /home/mks ] || [ -d /home/qidi ]; }
 }
 
 # Detect platform
@@ -704,13 +715,20 @@ detect_ad5m_firmware() {
 # Only called when platform is "k1"
 # Returns: "simple_af", "guilouz", or "stock_klipper"
 #
-# simple_af means the stock Creality stack is already gone, so the installer
-# neither stops S99start_app nor installs S99creality-backend. GuppyScreen is
-# no evidence of it: the Helper Script installs the same /usr/data/guppyscreen
-# and S99guppyscreen while leaving the stock stack in place. Only the Simple
-# AF tree proves Simple AF, and it outranks a helper-script tree on the same
-# box: Simple AF is a full replacement, so a leftover Helper Script directory
-# cannot bring the stock stack back.
+#   simple_af      /usr/data/pellcorp exists. Simple AF replaces the stock
+#                  Creality stack outright, so it outranks every other marker: a
+#                  Helper Script directory left behind cannot bring the stock
+#                  stack back.
+#   guilouz        /usr/data/helper-script exists. The Helper Script adds to the
+#                  stock stack and leaves it running.
+#   stock_klipper  neither: a generic K1.
+#
+# GuppyScreen (/usr/data/guppyscreen and /etc/init.d/S99guppyscreen) is evidence
+# of none of them: Simple AF and the Helper Script install the same paths. Only
+# simple_af means the stock stack is already gone, so only it may skip stopping
+# S99start_app and installing S99creality-backend; reading GuppyScreen as Simple
+# AF would leave master-server, app-server and web-server down after a reboot on
+# a Helper Script printer.
 detect_k1_firmware() {
     if [ -d "/usr/data/pellcorp" ]; then
         echo "simple_af"

@@ -46,6 +46,8 @@
        (mode-driven via inline cond=) and one container-axis pair
        (orientation-driven). -->
   <styles>
+    <!-- overlay_content orientation axis: portrait stacks the graph above the
+         control strips, landscape puts them side by side. -->
     <style name="tg_content_row" layout="flex" flex_flow="row"/>
     <style name="tg_content_column" layout="flex" flex_flow="column"/>
     <!-- graph_outer width axis: full when GraphOnly OR portrait, else 66%. -->
@@ -101,10 +103,10 @@
     <overlay_panel-overlay_content style_pad_all="#space_lg"
                                    style_pad_top="0" scrollable="false" style_border_opa="0"
                                    style_flex_main_place="space_between" style_pad_gap="#space_md">
-      <bind_style_if name="tg_content_column" cond="ui_is_portrait"/>
-      <bind_style_if name="tg_content_row" cond="ui_is_portrait" invert="true"/>
       <!-- Disable content when printer not connected or klippy not ready -->
       <bind_state_if_not_eq subject="nav_buttons_enabled" state="disabled" ref_value="1"/>
+      <bind_style_if name="tg_content_column" cond="ui_is_portrait"/>
+      <bind_style_if name="tg_content_row" cond="ui_is_portrait" invert="true"/>
 
       <!-- Left column: Chip row + Temperature Graph -->
       <!-- scrollable="true" is a safety valve, not the design: in every
@@ -116,12 +118,12 @@
         <!-- Width axis: inline cond= (not subject_expr) so this evaluates at
              view creation, after temp_graph_mode is registered. -->
         <bind_style_if name="tg_graph_full" cond="ui_is_portrait or temp_graph_mode eq 0"/>
+        <bind_style_if name="tg_graph_portrait" cond="ui_is_portrait"/>
+        <bind_style_if name="tg_graph_landscape" cond="ui_is_portrait" invert="true"/>
         <bind_style_if name="tg_graph_two_col"
                        cond="ui_is_portrait or temp_graph_mode eq 0 or ui_breakpoint lt 2" invert="true"/>
         <bind_style_if name="tg_graph_two_col_tiny"
                        cond="ui_is_portrait or temp_graph_mode eq 0 or ui_breakpoint ge 2" invert="true"/>
-        <bind_style_if name="tg_graph_portrait" cond="ui_is_portrait"/>
-        <bind_style_if name="tg_graph_landscape" cond="ui_is_portrait" invert="true"/>
         <!-- Chip row: series toggle chips (choice_chip, one per series,
              lit while its series shows) on one line that scrolls sideways in
              every orientation, so the chart keeps its height. -->

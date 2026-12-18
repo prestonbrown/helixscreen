@@ -364,10 +364,10 @@ struct FileMetadata {
     double first_layer_bed_temp = 0.0;
     double first_layer_extr_temp = 0.0;
     double nozzle_diameter = 0.0; ///< mm, the slicer's; 0 when the file states none
-    /// mm by extruder (`nozzle_diameter_list`, which some Moonraker forks add); empty when absent.
+    /// mm per extruder (a Snapmaker fork's `nozzle_diameter_list`); empty when absent
+    /// or when any entry is not a positive number.
     std::vector<double> nozzle_diameter_list;
-    /// Each filament's nozzle flow type as the file writes it (`filament_volume_type`, which
-    /// some Moonraker forks add); empty when absent.
+    /// Flow type per filament as written (`filament_volume_type`); "" for a non-string.
     std::vector<std::string> filament_volume_types;
     uint64_t gcode_start_byte = 0;
     uint64_t gcode_end_byte = 0;

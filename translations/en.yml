@@ -3756,9 +3756,7 @@ translations:
   Nozzle changed: Nozzle changed
   'Nozzle clean complete': 'Nozzle clean complete'
   Nozzle clog detected: Nozzle clog detected
-  Nozzle diameter: Nozzle diameter
   Nozzle did not reach {} — {} canceled: Nozzle did not reach {} — {} canceled
-  Nozzle flow: Nozzle flow
   Nozzle heater tuned: Nozzle heater tuned
   Nozzle interval: Nozzle interval
   Nozzle min cannot exceed max: Nozzle min cannot exceed max
@@ -3772,7 +3770,6 @@ translations:
   Nozzle offset calibration started...: Nozzle offset calibration started...
   Nozzle offset calibration timed out: Nozzle offset calibration timed out
   Nozzle size: Nozzle size
-  Nozzle size and flow type per head: Nozzle size and flow type per head
   Nozzle target set to {}: Nozzle target set to {}
   Nozzle temp must be %d-%s: Nozzle temp must be %d-%s
   Nozzle tip to block top: Nozzle tip to block top

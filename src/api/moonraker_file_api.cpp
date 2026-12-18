@@ -629,27 +629,26 @@ FileMetadata MoonrakerFileAPI::parse_file_metadata(const json& response) {
     metadata.first_layer_extr_temp = helix::json_util::safe_double(result, "first_layer_extr_temp");
     metadata.nozzle_diameter = helix::json_util::safe_double(result, "nozzle_diameter");
 
-    // Per-extruder nozzles and per-filament nozzle flow types, which only some
-    // Moonraker forks add. A diameter list with an entry that is not a positive
-    // number says nothing: the fit check compares every diameter it holds.
-    if (const json* list = helix::json_util::find_member(result, "nozzle_diameter_list");
-        list != nullptr && list->is_array()) {
-        for (const auto& d : *list) {
-            const double v = helix::json_util::as_double(d, -1.0);
-            if (v <= 0.0) {
-                metadata.nozzle_diameter_list.clear();
-                break;
-            }
-            metadata.nozzle_diameter_list.push_back(v);
+    // Snapmaker's Moonraker fork lists each extruder's nozzle and each filament's
+    // flow type. The diameters are all-or-nothing: the fit check compares every
+    // one it holds, so a partly known list would compare against nothing.
+    if (const json* sizes = helix::json_util::find_array(result, "nozzle_diameter_list")) {
+        bool all_positive = true;
+        helix::json_util::for_each_element(*sizes, [&](const json& d) {
+            const double mm = helix::json_util::as_double(d);
+            all_positive = all_positive && mm > 0.0;
+            metadata.nozzle_diameter_list.push_back(mm);
+        });
+        if (!all_positive) {
+            metadata.nozzle_diameter_list.clear();
         }
     }
-    if (const json* types = helix::json_util::find_member(result, "filament_volume_type");
-        types != nullptr && types->is_array()) {
+    if (const json* types = helix::json_util::find_array(result, "filament_volume_type")) {
         helix::json_util::for_each_element(*types, [&metadata](const json& t) {
-            metadata.filament_volume_types.push_back(t.is_string() ? t.get<std::string>() : "");
+            metadata.filament_volume_types.push_back(t.is_string() ? t.get<std::string>()
+                                                                   : std::string());
         });
     }
-
     // G-code info
     metadata.gcode_start_byte = helix::json_util::safe_uint64(result, "gcode_start_byte");
     metadata.gcode_end_byte = helix::json_util::safe_uint64(result, "gcode_end_byte");

@@ -144,7 +144,8 @@ class RemotePointer {
     std::atomic<int32_t> logical_y_{0};
     std::atomic<bool> pressed_{false};
     std::atomic<uint64_t> reads_{0};
-    /// UI thread only: swallow the complete gesture that wakes the display.
+    /// Hides the gesture that wakes the display from LVGL. Touched only by read_cb
+    /// and ensure_created(), both on the UI thread.
     WakeTouchLatch wake_latch_;
 };
 

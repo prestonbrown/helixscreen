@@ -45,25 +45,11 @@ atomic `.old` swaps, Moonraker extraction. That machinery has been rewritten and
 many times over since, and is now mostly other hands - but somebody had to build the
 first one that worked, and he did.
 
-### Timo V
-**Responsive and tiny-screen UI** — the `_tiny` breakpoint tokens, responsive and
-animated icons, fbdev input handling, and **Centauri Carbon (CC1) support**.
-
-### Justin Hayes — [@justinh-rahb](https://github.com/justinh-rahb)
-**Micro 480x272 layouts** — compact controls, theme preview, and display overlays,
-plus micro-portrait detection. Also build-system fixes: ccache double-wrap, K1
-static-linked libhv/OpenSSL on the MIPS Docker flow, and Ender-3 V3 KE detection.
-
 ### RNGIllSkillz — [@RNGIllSkillz](https://github.com/RNGIllSkillz)
 Hardened the **release download path** (timeouts and speed limits), added `enP*`
 network-interface naming support, and tuned SDL display performance (#116).
 
 ---
-
-### Borillion
-**Portrait layouts** - a stacked `print_status` for portrait screens, the temperature
-graph moved above its control strip, and speed/flow stacked in `print_tune`. Portrait
-machines got a layout of their own instead of a squeezed landscape one.
 
 ### Jacob10383 - [@Jacob10383](https://github.com/Jacob10383)
 **Community K2 Box firmware for the CFS** - support for the community Box firmware,
@@ -93,9 +79,6 @@ the thing standing between you and the printer.
 ### Henri van der Riet
 Stopped a scroll registering as a click (`PRESS_LOCK`, #1074) - the kind of fix you
 only find by using the thing on a real touchscreen.
-
-### LIsennn - [@LIsennn](https://github.com/LIsennn)
-**Translations to 100% coverage across all nine languages.**
 
 ### cubewhy
 **CFS RFID** - probing a bay's RFID when a spool is inserted, plus documenting

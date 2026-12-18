@@ -482,7 +482,7 @@ translations:
   Always show Android navigation bar instead of using gestures: Android-Navigationsleiste immer anzeigen statt Gesten zu nutzen
   'Amber: the reading disagrees with where the filament should be.': 'Bernsteinfarben: Die Messung passt nicht dazu, wo das Filament sein sollte.'
   Ambient Transfer: Umgebungswärmeübertragung
-  AmsIdentify: AMS identifizieren
+  AmsIdentify: AMS-Erkennung
   An earlier install is still finishing...: 'Eine frühere Installation läuft noch...'
   An API key is 32 characters, each 0-9 or a-f.: 'Ein API-Schlüssel hat 32 Zeichen, jeweils 0-9 oder a-f.'
   An M112 emergency stop from the console, a macro or the slicer shut the printer down.: Ein M112-Notaus von der Konsole, einem Makro oder dem Slicer hat den Drucker abgeschaltet.
@@ -766,7 +766,7 @@ translations:
   Brand and material come from Spoolman: Marke und Material stammen aus Spoolman
   Brightness: Helligkeit
   Brightness level when LEDs turn on at startup: Helligkeitsstufe beim Einschalten der LEDs beim Start
-  BrightnessCLI: Helligkeit CLI
+  BrightnessCLI: Helligkeit (CLI)
   Brother PT (Bluetooth): Brother PT (Bluetooth)
   Brother QL: Brother QL
   Brother QL (Bluetooth): Brother QL (Bluetooth)
@@ -1328,7 +1328,7 @@ translations:
   Connected: Verbunden
   Connected (%s): Verbunden (%s)
   Connected (no discovery): Verbunden (keine Erkennung)
-  Connected (system-managed network): Verbunden (systemverwaltetes Netzwerk)
+  Connected (system-managed network): Verbunden (vom System verwaltetes Netzwerk)
   Connected Time: Verbundene Zeit
   Connected to: Verbunden mit
   'Connected to ': 'Verbunden mit '
@@ -2041,7 +2041,7 @@ translations:
   Failed to load fan configuration screen: Lüfterkonfiguration konnte nicht geladen werden
   Failed to load fan control overlay: Lüftersteuerung konnte nicht geladen werden
   Failed to load filament sensor configuration screen. Please restart the application.: Konfigurationsbildschirm für Filamentsensor konnte nicht geladen werden. Bitte starten Sie die Anwendung neu.
-  'Failed to load filament: {}': 'Filament konnte nicht geladen werden: {}'
+  'Failed to load filament: {}': 'Filament laden fehlgeschlagen: {}'
   Failed to load file details: Dateidetails konnten nicht geladen werden
   Failed to load history: Verlauf konnte nicht geladen werden
   Failed to load overlay: Overlay konnte nicht geladen werden
@@ -2130,7 +2130,7 @@ translations:
   Fan points: Lüfterstufen
   Fan {} is not spinning: Lüfter {} dreht sich nicht
   Fan {} stopped: Lüfter {} ist stehen geblieben
-  FanSelect: Lüfter auswählen
+  FanSelect: Lüfterauswahl
   Fans: Lüfter
   Fans besides the part cooling fan. Control them on the Fans screen.: 'Lüfter außer dem Bauteillüfter. Steuere sie im Lüfter-Bildschirm.'
   Farther: Weiter
@@ -2145,7 +2145,7 @@ translations:
   Feed assist and bypass macros: 'Vorschubunterstützung und Bypass-Makros'
   Feed assist and debug tools: Vorschubunterstützung und Debug-Werkzeuge
   Feed failed: Zuführen fehlgeschlagen
-  Feed filament: Filament zuführen
+  Feed filament: Filament vorschieben
   Feed filament directly to extruder: Filament direkt zum Extruder führen
   Feed filament from current slot: 'Filament aus dem aktuellen Slot zuführen'
   Feed filament past the sensor by hand, then press Resume — or cancel the print to use Load/Unload: Führen Sie das Filament von Hand am Sensor vorbei und drücken Sie dann auf Fortsetzen — oder brechen Sie den Druck ab, um Laden/Entladen zu nutzen
@@ -2445,7 +2445,7 @@ translations:
   HEPA filter: 'HEPA-Filter'
   HEPA filter interval: 'Intervall HEPA-Filter'
   HISTORY: VERLAUF
-  HOST: Host
+  HOST: HOST
   HOST ACCESS: 'HOST-ZUGRIFF'
   HOT: 'HEISS'
   HTTP Code: HTTP-Code
@@ -2517,7 +2517,7 @@ translations:
   Heater power needed: Heizleistung benötigt
   Heater sensor fault: Heizungssensor-Fehler
   Heater {1} is not heating as expected: Heizung {1} heizt nicht wie erwartet
-  HeaterSelect: Heizung auswählen
+  HeaterSelect: Heizungsauswahl
   Heaters: 'Heizungen'
   Heaters off: Heizungen aus
   Heating: Aufheizen
@@ -3038,7 +3038,7 @@ translations:
   Leave it: 'So lassen'
   Leave it off: 'Ausgeschaltet lassen'
   Leave this off for a clogged nozzle.: "Bei verstopfter Düse ausgeschaltet lassen."
-  LedSelect: LED auswählen
+  LedSelect: LED-Auswahl
   Left: 'Links'
   Left Best Higher: "Links höher"
   Left Best Lower: "Links tiefer"
@@ -3263,7 +3263,7 @@ translations:
   Macros updated. Restart Klipper after the print to activate them.: 'Makros aktualisiert. Starten Sie Klipper nach dem Druck neu, um sie zu aktivieren.'
   'Macros, G-code console, calibration tools (PID, input shaper, z-offset), firmware updates, and developer utilities.': 'Makros, G-Code-Konsole, Kalibrierungswerkzeuge (PID, Input Shaper, Z-Offset), Firmware-Updates und Entwicklerwerkzeuge.'
   Main LED Strip: Haupt-LED-Streifen
-  Maintaining: Wird gehalten
+  Maintaining: Halten
   Maintenance: 'Wartung'
   Maintenance Task: "Wartungsaufgabe"
   Make a smaller adjustment.: 'Eine kleinere Anpassung vornehmen.'
@@ -3736,7 +3736,7 @@ translations:
   Nothing loaded: Nichts geladen
   Nothing starred yet. Tap the star on a filament to add it here.: 'Noch nichts markiert. Tippe auf den Stern eines Filaments, um es hier hinzuzufügen.'
   Nothing to clean up: 'Nichts zu bereinigen'
-  Nothing to remap: Nichts neu zuzuordnen
+  Nothing to remap: Nichts umzuordnen
   Nothing to save: "Nichts zu speichern"
   Nothing to save.: 'Nichts zu speichern.'
   Nothing to save. Each step says why.: "Nichts zu speichern. Jeder Schritt nennt den Grund."
@@ -3779,14 +3779,12 @@ translations:
   Nozzle changed: "Düse geändert"
   Nozzle clean complete: Düsenreinigung abgeschlossen
   Nozzle clog detected: Verstopfte Düse erkannt
-  Nozzle diameter: "Düsendurchmesser"
   Nozzle did not reach {} — {} canceled: Düse erreichte {} nicht — {} abgebrochen
-  Nozzle flow: "Düsendurchfluss"
   "Nozzle heater tuned": "Düsenheizung kalibriert"
   Nozzle interval: 'Intervall Düse'
   Nozzle min cannot exceed max: Düse min darf max nicht überschreiten
-  'Nozzle not changed: the printer did not confirm it': "Düse nicht geändert: der Drucker hat es nicht bestätigt"
-  'Nozzle not changed: {}': "Düse nicht geändert: {}"
+  'Nozzle not changed: the printer did not confirm it': 'Düse nicht geändert: Der Drucker hat es nicht bestätigt'
+  'Nozzle not changed: {}': 'Düse nicht geändert: {}'
   Nozzle not reported: 'Düse nicht gemeldet'
   Nozzle offset calibration: Düsen-Offset-Kalibrierung
   Nozzle offset calibration complete: Düsen-Offset-Kalibrierung abgeschlossen
@@ -3795,7 +3793,6 @@ translations:
   Nozzle offset calibration started...: Düsen-Offset-Kalibrierung gestartet...
   Nozzle offset calibration timed out: 'Düsen-Offset-Kalibrierung: Zeitüberschreitung'
   Nozzle size: "Düsengröße"
-  Nozzle size and flow type per head: "Düsengröße und Durchflusstyp je Werkzeugkopf"
   Nozzle target set to {}: Düsen-Zieltemperatur auf {} gesetzt
   Nozzle temp must be %d-%s: Düsentemperatur muss %d-%s betragen
   Nozzle tip to block top: 'Düsenspitze bis Heizblock oben'
@@ -4286,7 +4283,7 @@ translations:
   Printer type mismatch: Druckertypabweichung
   'Printer:': 'Drucker:'
   'Printer: ': 'Drucker: '
-  PrinterIdentify: Drucker identifizieren
+  PrinterIdentify: Druckererkennung
   Printers: Drucker
   Printing: Drucken
   Printing label...: Etikett wird gedruckt...
@@ -5343,7 +5340,7 @@ translations:
   Still reading the printer's lane records: 'Die Spurdaten des Druckers werden noch gelesen'
   Still running; no reply after {} min: 'Läuft noch; keine Antwort nach {} Min.'
   Still saving this spool…: 'Diese Spule wird noch gespeichert…'
-  Still working... taking longer than usual: Arbeitet noch... dauert länger als gewöhnlich
+  Still working... taking longer than usual: Arbeite noch... dauert länger als üblich
   'Still {:.1f} mm apart after {} towers: the middle, {:.1f} mm, is taken.': "Noch {:.1f} mm auseinander nach {} Türmen: die Mitte, {:.1f} mm, wird genommen."
   Stop: Stoppen
   Stop Drying: Trocknen stoppen

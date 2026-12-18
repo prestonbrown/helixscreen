@@ -737,7 +737,7 @@
   <translation tag="Brand and material come from Spoolman" fr="La marque et le matériau proviennent de Spoolman"/>
   <translation tag="Brightness" fr="Luminosité"/>
   <translation tag="Brightness level when LEDs turn on at startup" fr="Niveau de luminosité lorsque les LED s&apos;allument au démarrage"/>
-  <translation tag="BrightnessCLI" fr="Luminosité CLI"/>
+  <translation tag="BrightnessCLI" fr="CLI de luminosité"/>
   <translation tag="Brother PT (Bluetooth)" fr="Brother PT (Bluetooth)"/>
   <translation tag="Brother QL" fr="Brother QL"/>
   <translation tag="Brother QL (Bluetooth)" fr="Brother QL (Bluetooth)"/>
@@ -808,7 +808,7 @@
   <translation tag="CRITICAL" fr="CRITIQUE"/>
   <translation tag="CURRENT SELECTION" fr="SÉLECTION ACTUELLE"/>
   <translation tag="CUSTOM IMAGES" fr="IMAGES PERSONNALISÉES"/>
-  <translation tag="Cache Dir" fr="Dossier cache"/>
+  <translation tag="Cache Dir" fr="Dossier du cache"/>
   <translation tag="Calculator" fr="Calculatrice"/>
   <translation tag="Calibrate" fr="Calibrer"/>
   <translation tag="Calibrate All" fr="Tout calibrer"/>
@@ -958,11 +958,11 @@
   <translation tag="Chamber" fr="Enceinte"/>
   <translation tag="Chamber A" fr="Chambre A"/>
   <translation tag="Chamber B" fr="Chambre B"/>
-  <translation tag="Chamber Cooling Fan" fr="Ventilateur de refroidissement de chambre"/>
+  <translation tag="Chamber Cooling Fan" fr="Ventilateur de refroidissement de l&apos;enceinte"/>
   <translation tag="Chamber Dryer" fr="Séchoir de caisson"/>
   <translation tag="Chamber Fan" fr="Ventilateur de chambre"/>
   <translation tag="Chamber Heater" fr="Chauffage de chambre"/>
-  <translation tag="Chamber Heater Fan" fr="Ventilateur du chauffage de chambre"/>
+  <translation tag="Chamber Heater Fan" fr="Ventilateur du chauffage de l&apos;enceinte"/>
   <translation tag="Chamber Sensor" fr="Capteur de chambre"/>
   <translation tag="Chamber Temperature" fr="Température de l&apos;enceinte"/>
   <translation tag="Chamber air" fr="Air de la chambre"/>
@@ -2026,7 +2026,7 @@
   <translation tag="Fan points" fr="Paliers du ventilateur"/>
   <translation tag="Fan {} is not spinning" fr="Le ventilateur {} ne tourne pas"/>
   <translation tag="Fan {} stopped" fr="Le ventilateur {} s&apos;est arrêté"/>
-  <translation tag="FanSelect" fr="Sélection du ventilateur"/>
+  <translation tag="FanSelect" fr="Choisir le ventilateur"/>
   <translation tag="Fans" fr="Ventilateurs"/>
   <translation tag="Fans besides the part cooling fan. Control them on the Fans screen." fr="Ventilateurs autres que celui de refroidissement de la pièce. Commandez-les sur l&apos;écran Ventilateurs."/>
   <translation tag="Farther" fr="Plus loin"/>
@@ -2041,7 +2041,7 @@
   <translation tag="Feed assist and bypass macros" fr="Assistance d&apos;alimentation et macros de bypass"/>
   <translation tag="Feed assist and debug tools" fr="Assistance d&apos;alimentation et outils de débogage"/>
   <translation tag="Feed failed" fr="Échec de l&apos;alimentation"/>
-  <translation tag="Feed filament" fr="Alimenter le filament"/>
+  <translation tag="Feed filament" fr="Avancer le filament"/>
   <translation tag="Feed filament directly to extruder" fr="Alimenter le filament directement vers l&apos;extrudeur"/>
   <translation tag="Feed filament from current slot" fr="Alimenter le filament depuis le slot actuel"/>
   <translation tag="Feed filament past the sensor by hand, then press Resume — or cancel the print to use Load/Unload" fr="Insérez le filament à la main jusqu&apos;après le capteur, puis appuyez sur Reprendre — ou annulez l&apos;impression pour utiliser Charger/Décharger"/>
@@ -2337,7 +2337,7 @@
   <translation tag="HEPA filter" fr="Filtre HEPA"/>
   <translation tag="HEPA filter interval" fr="Intervalle du filtre HEPA"/>
   <translation tag="HISTORY" fr="HISTORIQUE"/>
-  <translation tag="HOST" fr="Hôte"/>
+  <translation tag="HOST" fr="HÔTE"/>
   <translation tag="HOST ACCESS" fr="ACCÈS À L&apos;HÔTE"/>
   <translation tag="HOT" fr="CHAUD"/>
   <translation tag="HTTP Code" fr="Code HTTP"/>
@@ -2406,7 +2406,7 @@
   <translation tag="Heater power needed" fr="Puissance du chauffage requise"/>
   <translation tag="Heater sensor fault" fr="Défaut du capteur de chauffage"/>
   <translation tag="Heater {1} is not heating as expected" fr="Le chauffage {1} ne chauffe pas comme prévu"/>
-  <translation tag="HeaterSelect" fr="Sélection du chauffage"/>
+  <translation tag="HeaterSelect" fr="Choisir le chauffage"/>
   <translation tag="Heaters" fr="Chauffages"/>
   <translation tag="Heaters off" fr="Chauffages éteints"/>
   <translation tag="Heating" fr="Chauffage"/>
@@ -2902,7 +2902,7 @@
   <translation tag="Leave it" fr="La laisser"/>
   <translation tag="Leave it off" fr="Le laisser désactivé"/>
   <translation tag="Leave this off for a clogged nozzle." fr="Laissez désactivé si la buse est bouchée."/>
-  <translation tag="LedSelect" fr="Sélection de la LED"/>
+  <translation tag="LedSelect" fr="Choisir la LED"/>
   <translation tag="Left" fr="Gauche"/>
   <translation tag="Left Best Higher" fr="Gauche plus haut"/>
   <translation tag="Left Best Lower" fr="Gauche plus bas"/>
@@ -3611,7 +3611,7 @@
   <translation tag="Nothing loaded" fr="Rien de chargé"/>
   <translation tag="Nothing starred yet. Tap the star on a filament to add it here." fr="Rien d&apos;étoilé pour le moment. Touchez l&apos;étoile d&apos;un filament pour l&apos;ajouter ici."/>
   <translation tag="Nothing to clean up" fr="Rien à nettoyer"/>
-  <translation tag="Nothing to remap" fr="Rien à réaffecter"/>
+  <translation tag="Nothing to remap" fr="Rien à réattribuer"/>
   <translation tag="Nothing to save" fr="Rien à enregistrer"/>
   <translation tag="Nothing to save." fr="Rien à enregistrer."/>
   <translation tag="Nothing to save. Each step says why." fr="Rien à enregistrer. Chaque étape indique pourquoi."/>
@@ -3647,9 +3647,7 @@
   <translation tag="Nozzle changed" fr="Buse modifiée"/>
   <translation tag="Nozzle clean complete" fr="Nettoyage de la buse terminé"/>
   <translation tag="Nozzle clog detected" fr="Buse bouchée détectée"/>
-  <translation tag="Nozzle diameter" fr="Diamètre de buse"/>
   <translation tag="Nozzle did not reach {} — {} canceled" fr="La buse n&apos;a pas atteint {} — {} annulé"/>
-  <translation tag="Nozzle flow" fr="Débit de buse"/>
   <translation tag="Nozzle heater tuned" fr="Chauffage de la buse réglé"/>
   <translation tag="Nozzle interval" fr="Intervalle de la buse"/>
   <translation tag="Nozzle min cannot exceed max" fr="Le minimum de la buse ne peut pas dépasser le maximum"/>
@@ -3663,7 +3661,6 @@
   <translation tag="Nozzle offset calibration started..." fr="Calibration de l&apos;offset de buse démarrée..."/>
   <translation tag="Nozzle offset calibration timed out" fr="Calibration de l&apos;offset de buse : délai dépassé"/>
   <translation tag="Nozzle size" fr="Taille de la buse"/>
-  <translation tag="Nozzle size and flow type per head" fr="Taille et type de débit de buse par tête d&apos;outil"/>
   <translation tag="Nozzle target set to {}" fr="Cible buse réglée à {}"/>
   <translation tag="Nozzle temp must be %d-%s" fr="La température de la buse doit être entre %d et %s"/>
   <translation tag="Nozzle tip to block top" fr="Pointe de buse au haut du bloc"/>
@@ -3872,7 +3869,7 @@
   <translation tag="Peaks {} Hz" fr="Pics {} Hz"/>
   <translation tag="Pending spool" fr="Bobine en attente"/>
   <translation tag="Perfect" fr="Parfait"/>
-  <translation tag="Performance" fr="Performance"/>
+  <translation tag="Performance" fr="Performances"/>
   <translation tag="Permission denied. Check printer configuration." fr="Permission refusée. Vérifiez la configuration de l&apos;imprimante."/>
   <translation tag="Phomemo (Bluetooth)" fr="Phomemo (Bluetooth)"/>
   <translation tag="Phomemo M110" fr="Phomemo M110"/>
@@ -4355,7 +4352,7 @@
   <translation tag="Reducing the fan speed may affect filtration performance. Do you want to continue?" fr="Réduire la vitesse du ventilateur peut nuire à la filtration. Voulez-vous continuer ?"/>
   <translation tag="Reducing the fan speed may affect print quality. Do you want to continue?" fr="Réduire la vitesse du ventilateur peut nuire à la qualité d&apos;impression. Voulez-vous continuer ?"/>
   <translation tag="Refeeding filament — this may take a minute" fr="Réalimentation du filament — cela peut prendre une minute"/>
-  <translation tag="Refill the spool, then Resume." fr="Rechargez la bobine, puis reprenez."/>
+  <translation tag="Refill the spool, then Resume." fr="Remplissez la bobine, puis reprenez."/>
   <translation tag="Refresh" fr="Rafraîchir"/>
   <translation tag="Refresh Interval" fr="Intervalle de rafraîchissement"/>
   <translation tag="Refresh RFID" fr="Actualiser le RFID"/>
@@ -4999,8 +4996,8 @@
   <translation tag="Slice the file in millimeters." fr="Tranchez le fichier en millimètres."/>
   <translation tag="Sliced colors" fr="Couleurs tranchées"/>
   <translation tag="Sliced for a Different Setup" fr="Tranché pour une autre configuration"/>
-  <translation tag="Sliced for a High Flow nozzle on T{}; the printer has a standard one." fr="Tranché pour une buse High Flow sur T{} ; l&apos;imprimante a une buse standard."/>
-  <translation tag="Sliced for a standard nozzle on T{}; the printer has High Flow." fr="Tranché pour une buse standard sur T{} ; l&apos;imprimante a une buse High Flow."/>
+  <translation tag="Sliced for a High Flow nozzle on T{}; the printer has a standard one." fr="Découpé pour une buse High Flow sur T{} ; l&apos;imprimante a une buse standard."/>
+  <translation tag="Sliced for a standard nozzle on T{}; the printer has High Flow." fr="Découpé pour une buse standard sur T{} ; l&apos;imprimante a une buse High Flow."/>
   <translation tag="Sliced for a {:g} mm nozzle on T{}; the printer has {:g} mm." fr="Tranché pour une buse de {:g} mm sur T{} ; l&apos;imprimante a {:g} mm."/>
   <translation tag="Sliced for {}, not {}." fr="Tranché pour {}, pas pour {}."/>
   <translation tag="Slicer" fr="Trancheur"/>
@@ -6502,7 +6499,7 @@
   <translation tag="When it is safe, restart the firmware." fr="Quand vous pouvez le faire sans risque, redémarrez le firmware."/>
   <translation tag="When this spool runs out, printing continues from {}." fr="Quand cette bobine est vide, l&apos;impression reprend depuis {}."/>
   <translation tag="When this spool runs out, the print pauses." fr="Quand cette bobine est vide, l&apos;impression se met en pause."/>
-  <translation tag="Where UI sounds play" fr="Où les sons de l&apos;interface sont diffusés"/>
+  <translation tag="Where UI sounds play" fr="Où jouent les sons de l&apos;interface"/>
   <translation tag="Where sides converge" fr="Où les côtés convergent"/>
   <translation tag="Where to look" fr="Où regarder"/>
   <translation tag="Whether filament is loaded" fr="Si du filament est chargé"/>
@@ -6551,7 +6548,7 @@
   <translation tag="Width" fr="Largeur"/>
   <translation tag="Width Sensor" fr="Capteur de diamètre"/>
   <translation tag="Width Sensors" fr="Capteurs de largeur"/>
-  <translation tag="Wifi" fr="Wi-Fi"/>
+  <translation tag="Wifi" fr="WiFi"/>
   <translation tag="Will not switch spools on runout" fr="Ne changera pas de bobine en fin de filament"/>
   <translation tag="Will switch to MPC (more stable)" fr="Passera en MPC (plus stable)"/>
   <translation tag="Will switch to PID" fr="Passera en PID"/>

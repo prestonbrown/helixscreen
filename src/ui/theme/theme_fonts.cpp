@@ -52,8 +52,7 @@ std::string helix::theme::detail::scaled_linked_face(lv_xml_component_scope_t* s
  * @param display The LVGL display to get resolution from
  */
 void theme_manager_register_responsive_fonts(lv_display_t* display) {
-    // Use the smaller dimension — the cramped axis is the design constraint
-    // regardless of orientation (landscape: usually height; portrait: width).
+    // Fonts follow the cramped axis: type must fit the short side of the panel.
     int32_t resp_res = responsive_dimension(display);
     const char* size_suffix = theme_manager_get_breakpoint_suffix(resp_res);
     const char* size_label = responsive_pick(breakpoint_for(resp_res), "MICRO", "TINY", "SMALL",
@@ -213,9 +212,7 @@ void theme_manager_register_responsive_fonts(lv_display_t* display) {
             registered++;
         }
     }
-
-    spdlog::trace("[Theme] Responsive fonts: {} (min_dim={}px) - auto-registered {} tokens",
-                  size_label, resp_res, registered);
+    helix::theme::detail::trace_tier_registration("fonts", size_label, resp_res, registered);
 
     // Three widgets memoize icon_font_* for the life of the process, and the
     // loop above just re-pointed those constants. Without this, the first

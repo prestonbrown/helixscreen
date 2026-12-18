@@ -470,7 +470,7 @@ translations:
   Allow: '允许'
   Allow Home Screen Editing: '允许编辑主屏幕'
   Allow Remote Control: '允许远程控制'
-  Allow cold load/unload: 允许冷态加载/卸载
+  Allow cold load/unload: 允许冷态进料/退料
   Allow display to sleep during active prints: 打印时允许屏幕休眠
   Allwinner: Allwinner
   Already connecting — wait a moment and try again: 正在连接中 — 请稍候再试
@@ -482,7 +482,7 @@ translations:
   Always show Android navigation bar instead of using gestures: 始终显示 Android 导航栏而不使用手势
   'Amber: the reading disagrees with where the filament should be.': '警告色：读数与耗材应在的位置不符。'
   Ambient Transfer: 环境传热
-  AmsIdentify: 识别 AMS
+  AmsIdentify: AMS识别
   An earlier install is still finishing...: '之前的安装仍在进行中...'
   An API key is 32 characters, each 0-9 or a-f.: 'API 密钥为 32 个字符，每个为 0-9 或 a-f。'
   An M112 emergency stop from the console, a macro or the slicer shut the printer down.: 来自控制台、宏或切片软件的 M112 紧急停止使打印机关机。
@@ -766,7 +766,7 @@ translations:
   Brand and material come from Spoolman: 品牌和材料来自 Spoolman
   Brightness: 亮度
   Brightness level when LEDs turn on at startup: 启动时 LED 开启的亮度级别
-  BrightnessCLI: 亮度 CLI
+  BrightnessCLI: 亮度 (CLI)
   Brother PT (Bluetooth): Brother PT (蓝牙)
   Brother QL: Brother QL
   Brother QL (Bluetooth): Brother QL（蓝牙）
@@ -1120,7 +1120,7 @@ translations:
   Checking accelerometer...: 正在检查加速度计...
   Checking extruders...: 正在检查挤出机...
   Checking file…: '正在检查文件…'
-  Checking filament...: 正在检查耗材……
+  Checking filament...: 正在检查耗材...
   Checking for ffmpeg...: '正在检查 ffmpeg...'
   Checking for plugin...: 正在检查插件...
   Checking for updates...: '正在检查更新...'
@@ -1328,7 +1328,7 @@ translations:
   Connected: 已连接
   Connected (%s): 已连接 (%s)
   Connected (no discovery): 已连接（无发现）
-  Connected (system-managed network): 已连接（系统管理网络）
+  Connected (system-managed network): 已连接 (系统管理的网络)
   Connected Time: 已连接时长
   Connected to: 已连接到
   'Connected to ': '已连接到 '
@@ -2041,7 +2041,7 @@ translations:
   Failed to load fan configuration screen: 加载风扇配置界面失败
   Failed to load fan control overlay: 加载风扇控制面板失败
   Failed to load filament sensor configuration screen. Please restart the application.: 无法加载耗材传感器配置界面。请重启应用程序。
-  'Failed to load filament: {}': 加载耗材失败：{}
+  'Failed to load filament: {}': '耗材进料失败: {}'
   Failed to load file details: 加载文件详情失败
   Failed to load history: 加载历史记录失败
   Failed to load overlay: 加载覆盖层失败
@@ -2130,7 +2130,7 @@ translations:
   Fan points: 风扇测量点
   Fan {} is not spinning: 风扇 {} 未转动
   Fan {} stopped: 风扇 {} 已停转
-  FanSelect: 选择风扇
+  FanSelect: 风扇选择
   Fans: 风扇
   Fans besides the part cooling fan. Control them on the Fans screen.: '除模型冷却风扇外的其他风扇。在风扇界面控制。'
   Farther: 更远
@@ -2145,7 +2145,7 @@ translations:
   Feed assist and bypass macros: '送料辅助与旁路宏'
   Feed assist and debug tools: 送料辅助与调试工具
   Feed failed: 送料失败
-  Feed filament: 进料
+  Feed filament: 送入耗材
   Feed filament directly to extruder: 将耗材直接送入挤出机
   Feed filament from current slot: '从当前槽位送入耗材'
   Feed filament past the sensor by hand, then press Resume — or cancel the print to use Load/Unload: 用手将耗材送过传感器后按“恢复”，或取消打印以使用“加载/卸载”
@@ -2445,7 +2445,7 @@ translations:
   HEPA filter: 'HEPA 过滤器'
   HEPA filter interval: 'HEPA 过滤器间隔'
   HISTORY: 历史
-  HOST: 主机
+  HOST: HOST
   HOST ACCESS: '主机访问'
   HOT: '高温'
   HTTP Code: HTTP 代码
@@ -2517,7 +2517,7 @@ translations:
   Heater power needed: 需要加热器功率
   Heater sensor fault: 加热器传感器故障
   Heater {1} is not heating as expected: 加热器 {1} 未按预期升温
-  HeaterSelect: 选择加热器
+  HeaterSelect: 加热器选择
   Heaters: '加热器'
   Heaters off: 加热器已关闭
   Heating: 加热中
@@ -2668,7 +2668,7 @@ translations:
   How action buttons are drawn: '操作按钮的显示方式'
   How far and how fast a lane ejects: "料道弹出的距离和速度"
   How far filament is pushed back into the box on eject: "弹出时耗材被推回料盒的距离"
-  How far filament is pushed back into the box on eject (mm): 弹出时耗材被推回料盒的距离（mm）
+  How far filament is pushed back into the box on eject (mm): 将耗材在弹出时推回料盒的距离 (mm)
   How fast filament is pushed back on eject: "弹出时耗材被推回的速度"
   How fast the head moves while changing tools: 换工具时打印头的移动速度
   How long after the screen sleeps the light goes off: '屏幕休眠后多久关闭灯光'
@@ -2761,7 +2761,7 @@ translations:
   Input shaping reduces ringing and ghosting artifacts caused by printer vibrations during fast movements.: 输入整形可减少快速移动时打印机振动引起的振纹和残影。
   Input shaping reduces vibration artifacts (ringing) in your prints.: 输入整形可减少打印件中的振动伪影（振纹）。
   'Input: ': '输入: '
-  InputShaper: InputShaper
+  InputShaper: 输入整形
   Insert a USB stick with the {} firmware file in its top folder.: '请插入在顶层文件夹中存有 {} 固件文件的 U 盘。'
   Insert filament: '插入耗材'
   Insert filament before resuming: 恢复前请插入耗材
@@ -3038,7 +3038,7 @@ translations:
   Leave it: '保持不变'
   Leave it off: '保持关闭'
   Leave this off for a clogged nozzle.: "喷嘴堵塞时请保持关闭。"
-  LedSelect: 选择 LED
+  LedSelect: LED选择
   Left: '左'
   Left Best Higher: "左侧更高"
   Left Best Lower: "左侧更低"
@@ -3263,7 +3263,7 @@ translations:
   Macros updated. Restart Klipper after the print to activate them.: '宏已更新。打印结束后重启 Klipper 即可启用。'
   'Macros, G-code console, calibration tools (PID, input shaper, z-offset), firmware updates, and developer utilities.': 宏、G-code 控制台、校准工具（PID、输入整形、Z 偏移）、固件更新以及开发者实用工具。
   Main LED Strip: 主 LED 灯带
-  Maintaining: 保持中
+  Maintaining: 保温中
   Maintenance: '维护'
   Maintenance Task: "维护任务"
   Make a smaller adjustment.: '请减小调整幅度。'
@@ -3314,7 +3314,7 @@ translations:
   Matching printers: 匹配的打印机
   Material: 材料
   Material Comfort: '材料适配度'
-  'Material Comfort:': 材料适配度：
+  'Material Comfort:': '材料适配度:'
   Material Mismatch: 材料不匹配
   Material Temperatures: 材料温度
   Material name: "材料名称"
@@ -3736,7 +3736,7 @@ translations:
   Nothing loaded: 未装载耗材
   Nothing starred yet. Tap the star on a filament to add it here.: '还没有收藏。点击耗材行的星标即可收藏到这里。'
   Nothing to clean up: '没有可清理的内容'
-  Nothing to remap: 没有可重新映射的内容
+  Nothing to remap: 没有需要重映射的内容
   Nothing to save: "没有可保存的内容"
   Nothing to save.: '没有需要保存的内容。'
   Nothing to save. Each step says why.: "没有可保存的内容。每个步骤都会说明原因。"
@@ -3779,14 +3779,12 @@ translations:
   Nozzle changed: "喷嘴已更改"
   Nozzle clean complete: 喷嘴清洁完成
   Nozzle clog detected: 检测到喷嘴堵塞
-  Nozzle diameter: "喷嘴直径"
   Nozzle did not reach {} — {} canceled: 喷嘴未达到 {} — {} 已取消
-  Nozzle flow: "喷嘴流量"
   "Nozzle heater tuned": "喷嘴加热器已调校"
   Nozzle interval: '喷嘴间隔'
   Nozzle min cannot exceed max: 喷嘴最低温度不能超过最高温度
-  'Nozzle not changed: the printer did not confirm it': "喷嘴未更改：打印机未确认"
-  'Nozzle not changed: {}': "喷嘴未更改：{}"
+  'Nozzle not changed: the printer did not confirm it': '喷嘴未更改：打印机未确认'
+  'Nozzle not changed: {}': '喷嘴未更改：{}'
   Nozzle not reported: '未报告喷嘴'
   Nozzle offset calibration: 喷嘴偏移校准
   Nozzle offset calibration complete: 喷嘴偏移校准完成
@@ -3795,7 +3793,6 @@ translations:
   Nozzle offset calibration started...: 喷嘴偏移校准已开始...
   Nozzle offset calibration timed out: 喷嘴偏移校准超时
   Nozzle size: "喷嘴尺寸"
-  Nozzle size and flow type per head: "每个工具头的喷嘴尺寸和流量类型"
   Nozzle target set to {}: 喷嘴目标已设为 {}
   Nozzle temp must be %d-%s: 喷嘴温度必须为 %d-%s
   Nozzle tip to block top: '喷嘴尖端到加热块顶部'
@@ -4142,7 +4139,7 @@ translations:
   'Preset ID: {}': '预设 ID: {}'
   Presets: 预设
   Presets come from the WLED device. Edit them in the WLED app.: 预设来自 WLED 设备。请在 WLED 应用中编辑。
-  Press Abort to stop: 按中止以停止
+  Press Abort to stop: 按“中止”停止
   Press Scan to search: 按扫描搜索
   Pressure Advance Tuning: 压力提前调校
   Pressure advance: 压力提前
@@ -4171,7 +4168,7 @@ translations:
   Priming...: 正在预挤...
   Print: 打印
   Print Again: "再次打印"
-  Print Anyway: 仍要打印
+  Print Anyway: 仍然打印
   Print Behavior: "打印行为"
   Print Canceled: 打印已取消
   Print Complete!: 打印完成！
@@ -4222,8 +4219,8 @@ translations:
   Print resumed: 打印已恢复
   Print server rejected the job — check printer status: 打印服务器拒绝了任务 — 请检查打印机状态
   Print settings not accepted: '打印设置未被接受'
-  Print setup failed: 打印设置失败
-  'Print setup failed: internal error': 打印设置失败：内部错误
+  Print setup failed: 打印准备失败
+  'Print setup failed: internal error': '打印准备失败: 内部错误'
   Print status: 打印状态
   Print the first-layer test?: 打印首层测试？
   Print the test tower?: 打印测试塔?
@@ -4286,7 +4283,7 @@ translations:
   Printer type mismatch: 打印机类型不匹配
   'Printer:': '打印机:'
   'Printer: ': '打印机: '
-  PrinterIdentify: 识别打印机
+  PrinterIdentify: 打印机识别
   Printers: 打印机
   Printing: 打印
   Printing label...: 正在打印标签...
@@ -4496,7 +4493,7 @@ translations:
   Reducing the fan speed may affect filtration performance. Do you want to continue?: '降低风扇速度可能影响过滤效果。是否继续？'
   Reducing the fan speed may affect print quality. Do you want to continue?: '降低风扇速度可能影响打印质量。是否继续？'
   Refeeding filament — this may take a minute: 正在重新进料 — 这可能需要一分钟
-  Refill the spool, then Resume.: 重新装满料盘，然后恢复。
+  Refill the spool, then Resume.: 补充料盘后点击“恢复”。
   Refresh: 刷新
   Refresh Interval: 刷新间隔
   Refresh RFID: '刷新 RFID'
@@ -4744,7 +4741,7 @@ translations:
   Run a macro you choose, in one tap: 一键运行选定的宏
   Run brush cleaning sequence: '运行刷子清洁流程'
   Run everything again · about {} min: '全部重新运行 · 约 {} 分钟'
-  Run filament load/unload even when the nozzle is cold (for macros that heat the nozzle themselves): 即使喷嘴处于冷态也执行耗材加载/卸载（适用于自行加热喷嘴的宏）
+  Run filament load/unload even when the nozzle is cold (for macros that heat the nozzle themselves): 即使喷嘴处于冷态也执行耗材进料/退料 (适用于自行加热喷嘴的宏)
   Run it again: '再次运行'
   Run it when the printer asks for it, or to troubleshoot a motor.: "在打印机提示时运行，或用于排查电机问题。"
   ? Run it when the printer asks for it, or to troubleshoot a motor. A run stopped halfway leaves the firmware waiting until Klipper restarts.
@@ -5152,8 +5149,8 @@ translations:
   Slice the file in millimeters.: '请以毫米为单位切片。'
   Sliced colors: 切片颜色
   Sliced for a Different Setup: '为不同配置切片'
-  Sliced for a High Flow nozzle on T{}; the printer has a standard one.: '按 High Flow 喷嘴（T{}）切片；打印机为标准喷嘴。'
-  Sliced for a standard nozzle on T{}; the printer has High Flow.: '按标准喷嘴（T{}）切片；打印机为 High Flow 喷嘴。'
+  Sliced for a High Flow nozzle on T{}; the printer has a standard one.: '已按 T{} 的 High Flow 喷嘴切片；打印机装的是标准喷嘴。'
+  Sliced for a standard nozzle on T{}; the printer has High Flow.: '已按 T{} 的标准喷嘴切片；打印机装的是 High Flow 喷嘴。'
   Sliced for a {:g} mm nozzle on T{}; the printer has {:g} mm.: '按 {:g} mm 喷嘴（T{}）切片；打印机为 {:g} mm。'
   Sliced for {}, not {}.: '为 {} 切片，而不是 {}。'
   Slicer: 切片软件
@@ -5180,7 +5177,7 @@ translations:
   Soft filament is never unloaded: "软性耗材不会卸载"
   Software Updates: 软件更新
   Solid: '实心'
-  Some filaments don't match the slicer's intent.: 部分耗材与切片软件的意图不符。
+  Some filaments don't match the slicer's intent.: 部分耗材与切片软件的设定不一致。
   'Some mapped slots are short on filament:': '部分已映射槽位耗材不足：'
   Some settings will take effect after restart.: 某些设置将在重启后生效。
   Something is on the build plate: '打印板上有异物'
@@ -5205,7 +5202,7 @@ translations:
   Speed multiplier for reverse moves: '反向移动速度倍率'
   Speed of prime movement: 预挤移动速度
   Speed of retraction movement: 回抽移动速度
-  Speed used to push filament out of the box (mm/s): 将耗材推出料盒所用的速度（mm/s）
+  Speed used to push filament out of the box (mm/s): 将耗材推出料盒的速度 (mm/s)
   Speeds to avoid: '应避开的速度'
   Spool: 料盘
   'Spool #': '线轴 #'
@@ -5343,7 +5340,7 @@ translations:
   Still reading the printer's lane records: '仍在读取打印机的耗材通道记录'
   Still running; no reply after {} min: '仍在运行；{} 分钟无响应'
   Still saving this spool…: '此料盘仍在保存中…'
-  Still working... taking longer than usual: 仍在处理……耗时比平常更长
+  Still working... taking longer than usual: 仍在处理... 耗时比平时更长
   'Still {:.1f} mm apart after {} towers: the middle, {:.1f} mm, is taken.': "仍相差 {:.1f} mm，已测 {} 个测试塔：取中间值 {:.1f} mm。"
   Stop: 停止
   Stop Drying: 停止干燥
@@ -5930,7 +5927,7 @@ translations:
   The printer records lane {} in the toolhead, not this one: '打印机记录的工具头里是耗材通道{}，不是这个'
   'The printer refused that port: check the port (Moonraker is usually 7125).': "打印机拒绝了该端口:请检查端口(Moonraker 通常为 7125)。"
   The printer refused the command that puts its speed limits back. Restart Klipper before printing.: '打印机拒绝了恢复其速度限制的命令。打印前请重启 Klipper。'
-  The printer rejected the filament configuration. The print was not started.: 打印机拒绝了该耗材配置。打印未启动。
+  The printer rejected the filament configuration. The print was not started.: 打印机拒绝了耗材配置。打印未启动。
   The printer reported an error.: "打印机报告了错误。"
   The printer reports measured fan speeds. HelixScreen shows them on the Fans screen.: '打印机会报告测得的风扇转速。HelixScreen 在风扇界面显示。'
   The printer reports no lane record, so only clearing the extruder can unload it.: '打印机没有耗材通道记录，所以只能通过清空挤出机来卸载。'
@@ -6777,7 +6774,7 @@ translations:
   Width: 宽度
   Width Sensor: '宽度传感器'
   Width Sensors: 宽度传感器
-  Wifi: Wi-Fi
+  Wifi: WLAN
   Will not switch spools on runout: 耗材用尽时不会切换料盘
   Will switch to MPC (more stable): 将切换为 MPC（更稳定）
   Will switch to PID: 将切换为 PID

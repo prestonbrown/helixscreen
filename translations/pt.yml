@@ -470,7 +470,7 @@ translations:
   Allow: 'Permitir'
   Allow Home Screen Editing: 'Permitir a edição da tela inicial'
   Allow Remote Control: 'Permitir controle remoto'
-  Allow cold load/unload: Permitir carregar/descarregar a frio
+  Allow cold load/unload: Permitir carga/descarga a frio
   Allow display to sleep during active prints: Permitir suspensão da tela durante impressões
   Allwinner: Allwinner
   Already connecting — wait a moment and try again: Já está conectando — aguarde um momento e tente novamente
@@ -482,7 +482,7 @@ translations:
   Always show Android navigation bar instead of using gestures: Mostrar sempre a barra de navegação Android em vez de usar gestos
   'Amber: the reading disagrees with where the filament should be.': 'Âmbar: a leitura não corresponde a onde o filamento deveria estar.'
   Ambient Transfer: Transferência Ambiente
-  AmsIdentify: Identificar AMS
+  AmsIdentify: Identificação do AMS
   An earlier install is still finishing...: 'Uma instalação anterior ainda está terminando...'
   An API key is 32 characters, each 0-9 or a-f.: 'Uma chave de API tem 32 caracteres, cada um 0-9 ou a-f.'
   An M112 emergency stop from the console, a macro or the slicer shut the printer down.: Uma parada de emergência M112 vinda do console, de uma macro ou do fatiador desligou a impressora.
@@ -766,7 +766,7 @@ translations:
   Brand and material come from Spoolman: Marca e material vêm do Spoolman
   Brightness: Brilho
   Brightness level when LEDs turn on at startup: Nível de brilho quando os LEDs ligam na inicialização
-  BrightnessCLI: Brilho CLI
+  BrightnessCLI: Brilho (CLI)
   Brother PT (Bluetooth): Brother PT (Bluetooth)
   Brother QL: Brother QL
   Brother QL (Bluetooth): Brother QL (Bluetooth)
@@ -991,11 +991,11 @@ translations:
   Chamber: Câmara
   Chamber A: 'Câmara A'
   Chamber B: 'Câmara B'
-  Chamber Cooling Fan: Ventoinha de Resfriamento da Câmara
+  Chamber Cooling Fan: Ventoinha de resfriamento da câmara
   Chamber Dryer: 'Secador da câmara'
   Chamber Fan: Ventoinha da Câmara
   Chamber Heater: Aquecedor da Câmara
-  Chamber Heater Fan: Ventoinha do Aquecedor da Câmara
+  Chamber Heater Fan: Ventoinha do aquecedor da câmara
   Chamber Sensor: Sensor da Câmara
   Chamber Temperature: Temperatura da câmara
   Chamber air: 'Ar da câmara'
@@ -1797,9 +1797,9 @@ translations:
   Effect: Efeito
   Effects: Efeitos
   Eject: Ejetar
-  Eject Distance: Distância de Ejeção
+  Eject Distance: Distância de ejeção
   Eject Speed: "Velocidade de Ejeção"
-  Eject Velocity: Velocidade de Ejeção
+  Eject Velocity: Velocidade de ejeção
   Eject failed: Falha ao ejetar
   Eject needs [force_move] enabled in printer config: A ejeção precisa de [force_move] habilitado na configuração da impressora
   Eject the strand back out of the unit: 'Ejetar o filamento para fora da unidade'
@@ -2041,7 +2041,7 @@ translations:
   Failed to load fan configuration screen: Falha ao carregar tela de configuração da ventoinha
   Failed to load fan control overlay: Falha ao carregar controle da ventoinha
   Failed to load filament sensor configuration screen. Please restart the application.: Falha ao carregar a tela de configuração do sensor de filamento. Reinicie o aplicativo.
-  'Failed to load filament: {}': 'Falha ao carregar filamento: {}'
+  'Failed to load filament: {}': 'Falha ao carregar o filamento: {}'
   Failed to load file details: Falha ao carregar detalhes do arquivo
   Failed to load history: Falha ao carregar histórico
   Failed to load overlay: Falha ao carregar overlay
@@ -2130,7 +2130,7 @@ translations:
   Fan points: Pontos da ventoinha
   Fan {} is not spinning: A ventoinha {} não está girando
   Fan {} stopped: A ventoinha {} parou
-  FanSelect: Selecionar Ventoinha
+  FanSelect: Seleção de ventoinha
   Fans: Ventoinhas
   Fans besides the part cooling fan. Control them on the Fans screen.: 'Ventoinhas além da de resfriamento da peça. Controle-as na tela Ventoinhas.'
   Farther: Mais Longe
@@ -2445,7 +2445,7 @@ translations:
   HEPA filter: 'Filtro HEPA'
   HEPA filter interval: 'Intervalo do filtro HEPA'
   HISTORY: HISTÓRICO
-  HOST: Host
+  HOST: HOST
   HOST ACCESS: 'ACESSO AO HOST'
   HOT: 'QUENTE'
   HTTP Code: Código HTTP
@@ -2517,7 +2517,7 @@ translations:
   Heater power needed: É necessária a potência do aquecedor
   Heater sensor fault: Falha no sensor do aquecedor
   Heater {1} is not heating as expected: O aquecedor {1} não está aquecendo como esperado
-  HeaterSelect: Selecionar Aquecedor
+  HeaterSelect: Seleção de aquecedor
   Heaters: 'Aquecedores'
   Heaters off: Aquecedores desligados
   Heating: Aquecendo
@@ -3038,7 +3038,7 @@ translations:
   Leave it: 'Deixar'
   Leave it off: 'Deixar desligado'
   Leave this off for a clogged nozzle.: "Deixe desativado se o bico estiver entupido."
-  LedSelect: Selecionar LED
+  LedSelect: Seleção de LED
   Left: 'Esquerda'
   Left Best Higher: "Esquerda mais alta"
   Left Best Lower: "Esquerda mais baixa"
@@ -3177,7 +3177,7 @@ translations:
   Locked during print: Bloqueado durante impressão
   Log Level: Nível de log
   Login Required: 'Login necessário'
-  Logs: Registros
+  Logs: Logs
   Long Press Time: 'Tempo de pressão longa'
   Long-press the home grid to rearrange widgets (turn off if it triggers by accident): 'Pressione longamente a grade inicial para reorganizar os widgets (desative se disparar por acidente)'
   Longest Disconnect: Maior Desconexão
@@ -3314,7 +3314,7 @@ translations:
   Matching printers: Impressoras correspondentes
   Material: Material
   Material Comfort: 'Conforto do Material'
-  'Material Comfort:': 'Conforto do Material:'
+  'Material Comfort:': 'Conforto do material:'
   Material Mismatch: Material Incompatível
   Material Temperatures: Temperaturas de Material
   Material name: "Nome do material"
@@ -3736,7 +3736,7 @@ translations:
   Nothing loaded: Nada carregado
   Nothing starred yet. Tap the star on a filament to add it here.: 'Nada marcado ainda. Toque na estrela de um filamento para o adicionar aqui.'
   Nothing to clean up: 'Nada para limpar'
-  Nothing to remap: Nada para remapear
+  Nothing to remap: Nada a remapear
   Nothing to save: "Nada para salvar"
   Nothing to save.: 'Nada para salvar.'
   Nothing to save. Each step says why.: "Nada para salvar. Cada etapa diz o motivo."
@@ -3779,14 +3779,12 @@ translations:
   Nozzle changed: "Bico alterado"
   Nozzle clean complete: Limpeza do bico concluída
   Nozzle clog detected: Entupimento do bico detectado
-  Nozzle diameter: "Diâmetro do bico"
   Nozzle did not reach {} — {} canceled: O bico não atingiu {} — {} cancelado
-  Nozzle flow: "Fluxo do bico"
   "Nozzle heater tuned": "Aquecedor do bico ajustado"
   Nozzle interval: 'Intervalo do bico'
   Nozzle min cannot exceed max: O mínimo do bico não pode exceder o máximo
-  'Nozzle not changed: the printer did not confirm it': "Bico não alterado: a impressora não confirmou"
-  'Nozzle not changed: {}': "Bico não alterado: {}"
+  'Nozzle not changed: the printer did not confirm it': 'Bico não alterado: a impressora não confirmou'
+  'Nozzle not changed: {}': 'Bico não alterado: {}'
   Nozzle not reported: 'Bico não informado'
   Nozzle offset calibration: Calibração do offset do bico
   Nozzle offset calibration complete: Calibração do offset do bico concluída
@@ -3795,7 +3793,6 @@ translations:
   Nozzle offset calibration started...: Calibração do offset do bico iniciada...
   Nozzle offset calibration timed out: Calibração do offset do bico — tempo esgotado
   Nozzle size: "Tamanho do bico"
-  Nozzle size and flow type per head: "Tamanho e tipo de fluxo do bico por cabeçote"
   Nozzle target set to {}: Bico configurado para {}
   Nozzle temp must be %d-%s: A temperatura do bico deve ser %d-%s
   Nozzle tip to block top: 'Ponta do bico ao topo do bloco'
@@ -3899,7 +3896,7 @@ translations:
   Other…: 'Outro…'
   Outcome: Resultado
   Outline: 'Contorno'
-  Output Device: Dispositivo de Saída
+  Output Device: Dispositivo de saída
   Output Mode: Modo de Saída
   Output Pin: Pino de Saída
   Outside the usual {:.2f}-{:.2f} for a {} extruder. Worth measuring again before trusting it.: 'Fora do habitual ({:.2f}-{:.2f}) para um extrusor {}. Convém medir novamente antes de confiar.'
@@ -4171,7 +4168,7 @@ translations:
   Priming...: Preparando...
   Print: Imprimir
   Print Again: "Imprimir novamente"
-  Print Anyway: Imprimir Mesmo Assim
+  Print Anyway: Imprimir mesmo assim
   Print Behavior: "Comportamento de Impressão"
   Print Canceled: Impressão Cancelada
   Print Complete!: Impressão Concluída!
@@ -4222,7 +4219,7 @@ translations:
   Print resumed: Impressão retomada
   Print server rejected the job — check printer status: O servidor de impressão rejeitou o trabalho — verifique o status da impressora
   Print settings not accepted: 'Configurações de impressão não aceitas'
-  Print setup failed: Falha na configuração da impressão
+  Print setup failed: Falha na preparação da impressão
   'Print setup failed: internal error': 'Falha na configuração da impressão: erro interno'
   Print status: Status da impressão
   Print the first-layer test?: Imprimir o teste da primeira camada?
@@ -4286,7 +4283,7 @@ translations:
   Printer type mismatch: Tipo de impressora incompatível
   'Printer:': 'Impressora:'
   'Printer: ': 'Impressora: '
-  PrinterIdentify: Identificar Impressora
+  PrinterIdentify: Identificação da impressora
   Printers: Impressoras
   Printing: Impressão
   Printing label...: Imprimindo etiqueta...
@@ -4489,14 +4486,14 @@ translations:
   Recovering...: Recuperando...
   Recovery failed: Recuperação falhou
   'Recovery failed: {}': 'A recuperação falhou: {}'
-  Reduce Sensitivity: Reduzir Sensibilidade
+  Reduce Sensitivity: Reduzir sensibilidade
   Reduce ringing and ghosting artifacts: Reduzir artefatos de ringing e ghosting
   Reduce vibration artifacts like ringing and ghosting: Reduzir artefatos de vibração como ringing e ghosting
   Reduces ringing and ghosting: Reduz ringing e ghosting
   Reducing the fan speed may affect filtration performance. Do you want to continue?: 'Reduzir a velocidade da ventoinha pode afetar a filtragem. Quer continuar?'
   Reducing the fan speed may affect print quality. Do you want to continue?: 'Reduzir a velocidade da ventoinha pode afetar a qualidade de impressão. Quer continuar?'
   Refeeding filament — this may take a minute: Realimentando filamento — isso pode levar um minuto
-  Refill the spool, then Resume.: Reabasteça a bobina e depois Retome.
+  Refill the spool, then Resume.: Reabasteça o carretel e depois Retome.
   Refresh: Atualizar
   Refresh Interval: Intervalo de Atualização
   Refresh RFID: 'Atualizar RFID'
@@ -5153,7 +5150,7 @@ translations:
   Sliced colors: Cores fatiadas
   Sliced for a Different Setup: 'Fatiado para outra configuração'
   Sliced for a High Flow nozzle on T{}; the printer has a standard one.: 'Fatiado para um bico High Flow em T{}; a impressora tem um bico padrão.'
-  Sliced for a standard nozzle on T{}; the printer has High Flow.: 'Fatiado para um bico padrão em T{}; a impressora tem um bico High Flow.'
+  Sliced for a standard nozzle on T{}; the printer has High Flow.: 'Fatiado para um bico padrão em T{}; a impressora tem High Flow.'
   Sliced for a {:g} mm nozzle on T{}; the printer has {:g} mm.: 'Fatiado para um bico de {:g} mm em T{}; a impressora tem {:g} mm.'
   Sliced for {}, not {}.: 'Fatiado para {}, não para {}.'
   Slicer: Fatiador
@@ -6390,7 +6387,7 @@ translations:
   Touch input did not track the new calibration. Your previous settings were kept.: A entrada de toque não acompanhou a nova calibração. Suas configurações anteriores foram mantidas.
   Touch screen to wake from sleep: Toque na tela para acordar da suspensão
   Touch the target (point %1$d of 3) — touch %2$d of %3$d: Toque no alvo (ponto %1$d de 3) — toque %2$d de %3$d
-  TouchCalibration: Calibração do Toque
+  TouchCalibration: Calibração do toque
   Towers print at max_accel, {:.0f} mm/s². Set it to the highest you print with.: As torres são impressas com max_accel, {:.0f} mm/s². Defina-o como o valor mais alto com que você imprime.
   Towers print at max_accel. Set it to the highest you print with.: As torres são impressas com max_accel. Defina-o como o valor mais alto com que você imprime.
   Trace: Rastreamento
@@ -6734,7 +6731,7 @@ translations:
   When it is safe, restart the firmware.: Quando for seguro, reinicie o firmware.
   When this spool runs out, printing continues from {}.: 'Quando este carretel acabar, a impressão continua a partir de {}.'
   When this spool runs out, the print pauses.: 'Quando este carretel acabar, a impressão pausa.'
-  Where UI sounds play: Onde os sons da interface são reproduzidos
+  Where UI sounds play: Onde os sons da interface tocam
   Where sides converge: Onde os lados convergem
   Where to look: "Onde olhar"
   Whether filament is loaded: Se há filamento carregado

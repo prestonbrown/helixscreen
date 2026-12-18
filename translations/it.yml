@@ -470,7 +470,7 @@ translations:
   Allow: 'Consenti'
   Allow Home Screen Editing: 'Consenti la modifica della schermata iniziale'
   Allow Remote Control: 'Consenti controllo remoto'
-  Allow cold load/unload: Consenti caricamento/scaricamento a freddo
+  Allow cold load/unload: Consenti carico/scarico a freddo
   Allow display to sleep during active prints: Consenti sospensione display durante la stampa
   Allwinner: Allwinner
   Already connecting — wait a moment and try again: Connessione già in corso — attendi un momento e riprova
@@ -482,7 +482,7 @@ translations:
   Always show Android navigation bar instead of using gestures: Mostra sempre la barra di navigazione Android invece dei gesti
   'Amber: the reading disagrees with where the filament should be.': 'Ambra: la lettura non corrisponde a dove dovrebbe trovarsi il filamento.'
   Ambient Transfer: Trasferimento ambiente
-  AmsIdentify: Identifica AMS
+  AmsIdentify: Identificazione AMS
   An earlier install is still finishing...: 'Un''installazione precedente è ancora in corso...'
   An API key is 32 characters, each 0-9 or a-f.: 'Una chiave API ha 32 caratteri, ciascuno 0-9 o a-f.'
   An M112 emergency stop from the console, a macro or the slicer shut the printer down.: Un arresto di emergenza M112 dalla console, da una macro o dallo slicer ha spento la stampante.
@@ -508,7 +508,7 @@ translations:
   Analyzing data...: Analisi dei dati...
   Analyzing data... {}s: Analisi dei dati... {}s
   Analyzing the {} axis: 'Analisi dell''asse {}'
-  Android logcat: Android logcat
+  Android logcat: Logcat Android
   Animated light effects configured on the printer. Turn them on and off from the LED controls.: 'Effetti di luce animati configurati sulla stampante. Attivali e disattivali dai controlli LED.'
   Animations: Animazioni
   Anonymous data to help improve HelixScreen: Dati anonimi per migliorare HelixScreen
@@ -766,7 +766,7 @@ translations:
   Brand and material come from Spoolman: Marca e materiale provengono da Spoolman
   Brightness: Luminosità
   Brightness level when LEDs turn on at startup: Livello di luminosità quando i LED si accendono all'avvio
-  BrightnessCLI: CLI luminosità
+  BrightnessCLI: Luminosità (CLI)
   Brother PT (Bluetooth): Brother PT (Bluetooth)
   Brother QL: Brother QL
   Brother QL (Bluetooth): Brother QL (Bluetooth)
@@ -991,7 +991,7 @@ translations:
   Chamber: Camera
   Chamber A: 'Camera A'
   Chamber B: 'Camera B'
-  Chamber Cooling Fan: Ventola raffreddamento camera
+  Chamber Cooling Fan: Ventola di raffreddamento camera
   Chamber Dryer: 'Essiccatore camera'
   Chamber Fan: Ventola camera
   Chamber Heater: Riscaldatore camera
@@ -1797,9 +1797,9 @@ translations:
   Effect: Effetto
   Effects: Effetti
   Eject: Espelli
-  Eject Distance: Distanza espulsione
+  Eject Distance: Distanza di espulsione
   Eject Speed: "Velocità espulsione"
-  Eject Velocity: Velocità espulsione
+  Eject Velocity: Velocità di espulsione
   Eject failed: Espulsione fallita
   Eject needs [force_move] enabled in printer config: L'espulsione richiede [force_move] abilitato nella configurazione della stampante
   Eject the strand back out of the unit: 'Espellere il filo fuori dall''unità'
@@ -2041,7 +2041,7 @@ translations:
   Failed to load fan configuration screen: Impossibile caricare schermata configurazione ventola
   Failed to load fan control overlay: Impossibile caricare controllo ventola
   Failed to load filament sensor configuration screen. Please restart the application.: Impossibile caricare la schermata di configurazione del sensore filamento. Riavvia l'applicazione.
-  'Failed to load filament: {}': 'Caricamento filamento fallito: {}'
+  'Failed to load filament: {}': 'Caricamento del filamento non riuscito: {}'
   Failed to load file details: Impossibile caricare dettagli file
   Failed to load history: Caricamento cronologia fallito
   Failed to load overlay: Caricamento overlay fallito
@@ -2130,7 +2130,7 @@ translations:
   Fan points: Punti ventola
   Fan {} is not spinning: La ventola {} non gira
   Fan {} stopped: La ventola {} si è fermata
-  FanSelect: Seleziona ventola
+  FanSelect: Selezione ventola
   Fans: Ventole
   Fans besides the part cooling fan. Control them on the Fans screen.: 'Ventole oltre a quella di raffreddamento del pezzo. Controllale nella schermata Ventole.'
   Farther: Più lontano
@@ -2445,7 +2445,7 @@ translations:
   HEPA filter: 'Filtro HEPA'
   HEPA filter interval: 'Intervallo filtro HEPA'
   HISTORY: CRONOLOGIA
-  HOST: Host
+  HOST: HOST
   HOST ACCESS: 'ACCESSO ALL''HOST'
   HOT: 'CALDO'
   HTTP Code: Codice HTTP
@@ -2517,7 +2517,7 @@ translations:
   Heater power needed: Serve la potenza del riscaldatore
   Heater sensor fault: Guasto al sensore del riscaldatore
   Heater {1} is not heating as expected: Il riscaldatore {1} non scalda come previsto
-  HeaterSelect: Seleziona riscaldatore
+  HeaterSelect: Selezione riscaldatore
   Heaters: 'Riscaldatori'
   Heaters off: Riscaldatori spenti
   Heating: Riscaldamento
@@ -3038,7 +3038,7 @@ translations:
   Leave it: 'Lascia stare'
   Leave it off: 'Lasciarlo spento'
   Leave this off for a clogged nozzle.: "Lascia disattivato se l'ugello è ostruito."
-  LedSelect: Seleziona LED
+  LedSelect: Selezione LED
   Left: 'Sinistra'
   Left Best Higher: "Sinistra più alta"
   Left Best Lower: "Sinistra più bassa"
@@ -3779,14 +3779,12 @@ translations:
   Nozzle changed: "Ugello cambiato"
   Nozzle clean complete: Pulizia ugello completata
   Nozzle clog detected: Rilevata ostruzione dell'ugello
-  Nozzle diameter: "Diametro ugello"
   Nozzle did not reach {} — {} canceled: L'ugello non ha raggiunto {} — {} annullato
-  Nozzle flow: "Flusso ugello"
   "Nozzle heater tuned": "Riscaldatore dell'ugello calibrato"
   Nozzle interval: 'Intervallo ugello'
   Nozzle min cannot exceed max: Il minimo dell’ugello non può superare il massimo
-  'Nozzle not changed: the printer did not confirm it': "Ugello non cambiato: la stampante non l'ha confermato"
-  'Nozzle not changed: {}': "Ugello non cambiato: {}"
+  'Nozzle not changed: the printer did not confirm it': 'Ugello non modificato: la stampante non lo ha confermato'
+  'Nozzle not changed: {}': 'Ugello non modificato: {}'
   Nozzle not reported: 'Ugello non segnalato'
   Nozzle offset calibration: Calibrazione offset ugello
   Nozzle offset calibration complete: Calibrazione offset ugello completata
@@ -3795,7 +3793,6 @@ translations:
   Nozzle offset calibration started...: Calibrazione offset ugello avviata...
   Nozzle offset calibration timed out: Calibrazione offset ugello — tempo scaduto
   Nozzle size: "Dimensione ugello"
-  Nozzle size and flow type per head: "Dimensione e tipo di flusso dell'ugello per testina"
   Nozzle target set to {}: Obiettivo ugello impostato a {}
   Nozzle temp must be %d-%s: La temperatura dell’ugello deve essere %d-%s
   Nozzle tip to block top: 'Punta dell''ugello alla cima del blocco'
@@ -4222,8 +4219,8 @@ translations:
   Print resumed: Stampa ripresa
   Print server rejected the job — check printer status: Il server di stampa ha rifiutato il lavoro — controlla lo stato della stampante
   Print settings not accepted: 'Impostazioni di stampa non accettate'
-  Print setup failed: Configurazione stampa fallita
-  'Print setup failed: internal error': 'Configurazione stampa fallita: errore interno'
+  Print setup failed: Preparazione stampa non riuscita
+  'Print setup failed: internal error': 'Preparazione stampa non riuscita: errore interno'
   Print status: Stato stampa
   Print the first-layer test?: Stampare il test del primo strato?
   Print the test tower?: Stampare la torre di prova?
@@ -4286,7 +4283,7 @@ translations:
   Printer type mismatch: Tipo stampante non corrispondente
   'Printer:': 'Stampante:'
   'Printer: ': 'Stampante: '
-  PrinterIdentify: Identifica stampante
+  PrinterIdentify: Identificazione stampante
   Printers: Stampanti
   Printing: Stampa
   Printing label...: Stampa etichetta in corso...
@@ -4496,7 +4493,7 @@ translations:
   Reducing the fan speed may affect filtration performance. Do you want to continue?: 'Ridurre la velocità della ventola può compromettere la filtrazione. Vuoi continuare?'
   Reducing the fan speed may affect print quality. Do you want to continue?: 'Ridurre la velocità della ventola può compromettere la qualità di stampa. Vuoi continuare?'
   Refeeding filament — this may take a minute: Reinserimento filamento — può richiedere un minuto
-  Refill the spool, then Resume.: Ricarica la bobina, poi premi Riprendi.
+  Refill the spool, then Resume.: Riempi la bobina, poi Riprendi.
   Refresh: Aggiorna
   Refresh Interval: Intervallo aggiornamento
   Refresh RFID: 'Aggiorna RFID'
@@ -5152,8 +5149,8 @@ translations:
   Slice the file in millimeters.: 'Esegui lo slicing del file in millimetri.'
   Sliced colors: Colori sezionati
   Sliced for a Different Setup: 'Preparato per un''altra configurazione'
-  Sliced for a High Flow nozzle on T{}; the printer has a standard one.: 'Preparato per un ugello High Flow su T{}; la stampante ha un ugello standard.'
-  Sliced for a standard nozzle on T{}; the printer has High Flow.: 'Preparato per un ugello standard su T{}; la stampante ha un ugello High Flow.'
+  Sliced for a High Flow nozzle on T{}; the printer has a standard one.: 'Elaborato per un ugello High Flow su T{}; la stampante ha un ugello standard.'
+  Sliced for a standard nozzle on T{}; the printer has High Flow.: 'Elaborato per un ugello standard su T{}; la stampante ha High Flow.'
   Sliced for a {:g} mm nozzle on T{}; the printer has {:g} mm.: 'Preparato per un ugello da {:g} mm su T{}; la stampante ha {:g} mm.'
   Sliced for {}, not {}.: 'Preparato per {}, non per {}.'
   Slicer: Slicer

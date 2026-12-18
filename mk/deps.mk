@@ -371,36 +371,31 @@ libhv-build:
 	$(ECHO) "$(CYAN)Building libhv...$(RESET)"
 	$(Q)mkdir -p $(BUILD_DIR)/lib $(LIBHV_OBJDIR)/lib
 ifneq ($(CROSS_COMPILE),)
-	# Cross-compilation mode.
-	# Pass cross-compiler to configure and make.
-	# When SSL is enabled, map target -> toolchain OpenSSL prefix.
-	$(Q)OPENSSL_PREFIX=""; \
-	OPENSSL_INC=""; \
-	OPENSSL_LIB_DIR=""; \
+	# Cross-compilation mode. OpenSSL lives in the toolchain image, at a prefix that
+	# depends on the target; a compiler that does not search it by default needs the
+	# -I/-L pair added here.
+	$(Q)SSL_PREFIX=""; \
 	if [ "$(ENABLE_SSL)" = "yes" ]; then \
 		case "$(PLATFORM_TARGET)" in \
-			armv7|ad5m|cc1) OPENSSL_PREFIX="/opt/arm-toolchain/arm-none-linux-gnueabihf" ;; \
-			mips|k1|ad5x) OPENSSL_PREFIX="/opt/k1-toolchain/mipsel-k1-linux-musl/sysroot/usr" ;; \
-			k2) OPENSSL_PREFIX="/opt/arm-musl-toolchain/arm-buildroot-linux-musleabihf/sysroot/usr" ;; \
+			armv7|ad5m|cc1) SSL_PREFIX="/opt/arm-toolchain/arm-none-linux-gnueabihf" ;; \
+			mips|k1|ad5x) SSL_PREFIX="/opt/k1-toolchain/mipsel-k1-linux-musl/sysroot/usr" ;; \
+			k2) SSL_PREFIX="/opt/arm-musl-toolchain/arm-buildroot-linux-musleabihf/sysroot/usr" ;; \
 		esac; \
-		if [ -n "$$OPENSSL_PREFIX" ]; then \
-			OPENSSL_INC=" -I$$OPENSSL_PREFIX/include"; \
-			OPENSSL_LIB_DIR="-L$$OPENSSL_PREFIX/lib"; \
-		fi; \
 	fi; \
-	(cd $(LIBHV_DIR) && \
-		CC="$(CC)" CXX="$(CXX)" AR="$(AR)" \
-		CFLAGS="$(TARGET_CFLAGS) $(SANITIZE_FLAGS)$$OPENSSL_INC" \
-		CXXFLAGS="$(TARGET_CFLAGS) $(SANITIZE_FLAGS)$$OPENSSL_INC" \
-		LDFLAGS="$$OPENSSL_LIB_DIR $(SANITIZE_FLAGS)" \
-		./configure --with-http-client $(if $(filter yes,$(ENABLE_SSL)),--with-openssl))
-	# libhv's nested make has been flaky under cross toolchains when run with
-	# inherited/parallel jobserver flags; keep only this sub-build serialized.
-	# LDFLAGS= override prevents the parent's link flags (which on this project
-	# include positional paths like `build/lib/libhv.a` and
-	# `build/lib/libwpa_client.a`) from leaking in via the environment — those
-	# paths resolve relative to libhv's own working directory, where they don't
-	# exist, breaking libhv's internal example/test links under test-asan/tsan.
+	SSL_INC=""; SSL_LIB=""; \
+	if [ -n "$$SSL_PREFIX" ]; then SSL_INC="-I$$SSL_PREFIX/include"; SSL_LIB="-L$$SSL_PREFIX/lib"; fi; \
+	cd $(LIBHV_DIR) && \
+	CC="$(CC)" CXX="$(CXX)" AR="$(AR)" \
+	CFLAGS="$(TARGET_CFLAGS) $(SANITIZE_FLAGS) $$SSL_INC" \
+	CXXFLAGS="$(TARGET_CFLAGS) $(SANITIZE_FLAGS) $$SSL_INC" \
+	LDFLAGS="$$SSL_LIB $(SANITIZE_FLAGS)" \
+	./configure --with-http-client $(if $(filter yes,$(ENABLE_SSL)),--with-openssl)
+	# The nested make is serialized (-j1): libhv's build is flaky under cross
+	# toolchains when it inherits the parent's jobserver flags.
+	# LDFLAGS= keeps the parent's link flags, which include positional paths like
+	# `build/lib/libhv.a` and `build/lib/libwpa_client.a`, out of libhv's own
+	# example/test links (they break under test-asan/tsan, where those paths do not
+	# resolve from libhv's working directory).
 	# OpenSSL reaches the binary at the app link (-lssl -lcrypto in the
 	# Makefile); a STATIC libhv is an `ar` of objects and links nothing.
 	$(Q)CC="$(CC)" CXX="$(CXX)" AR="$(AR)" MAKEFLAGS= $(LIBHV_KEEP_MTIMES) $(MAKE) -j1 $(LIBHV_DRY_RUN) -C $(LIBHV_DIR) OBJDIR="$(LIBHV_OBJDIR)" LIBDIR="$(LIBHV_OBJDIR)/lib" LDFLAGS= LIBHV_TARGET_TYPE=STATIC libhv

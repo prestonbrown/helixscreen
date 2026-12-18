@@ -82,6 +82,16 @@ class TestOrca:
         assert r["bounds"]["max_hotend_temp"] == 240.0
         assert r["bounds"]["max_bed_temp"] == 60.0
 
+    def test_flow_types_are_read_as_written(self):
+        assert analysis.parse_config_comment(b"; nozzle_volume_type = Standard,High Flow") \
+            == ("nozzle_volume_type", "Standard,High Flow")
+        header = analysis.header_from_config({"nozzle_volume_type": "Standard,High Flow"})
+        assert header["nozzle_volume_types"] == ["Standard", "High Flow"]
+        semicolons = analysis.header_from_config({"nozzle_volume_type": "Standard;High Flow"})
+        assert semicolons["nozzle_volume_types"] == ["Standard", "High Flow"]
+        assert analysis.header_from_config({})["nozzle_volume_types"] == []
+        assert analysis.header_from_config({"nozzle_volume_type": ""})["nozzle_volume_types"] == []
+
     def test_objects_from_define_lines(self, gc):
         objects = run(gc, "orca_two_tool.gcode").record["objects"]
         assert objects["source"] == "define"
@@ -120,7 +130,7 @@ class TestPrusa:
         # printer_settings_id is in this file too: the model is printer_model's
         assert r["header"]["printer_model"] == "MK4"
         assert r["header"]["nozzle_diameters"] == [0.6]
-        assert r["header"]["nozzle_volume_types"] == []  # PrusaSlicer writes none
+        assert r["header"]["nozzle_volume_types"] == []
         # extruder_colour is empty, so filament_colour answers
         assert r["tools"][0]["color"] == "#00FF00"
 
@@ -348,15 +358,6 @@ def test_parse_object_define():
     d = parse_object_define("EXCLUDE_OBJECT_DEFINE NAME=a CENTER=1.5,2 POLYGON=[[0,0],[3,0],[3,4]]")
     assert d == {"name": "a", "center": [1.5, 2.0], "polygon": [[0.0, 0.0], [3.0, 0.0], [3.0, 4.0]]}
     assert parse_object_define("EXCLUDE_OBJECT_DEFINE CENTER=1,2") is None
-
-
-def test_orcas_nozzle_flow_types_are_read_as_written():
-    from helix_analysis import header_from_config, parse_config_comment
-    assert parse_config_comment(b"; nozzle_volume_type = Standard,High Flow") \
-        == ("nozzle_volume_type", "Standard,High Flow")
-    header = header_from_config({"nozzle_volume_type": "Standard,High Flow"})
-    assert header["nozzle_volume_types"] == ["Standard", "High Flow"]
-    assert header_from_config({})["nozzle_volume_types"] == []
 
 
 def test_a_preset_name_is_never_the_printer_model():

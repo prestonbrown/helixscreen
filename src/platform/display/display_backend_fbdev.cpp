@@ -43,7 +43,8 @@ static_assert(sizeof(struct input_event) == 2 * sizeof(long) + 8,
               "struct input_event does not match the kernel ABI: toolchain uapi headers "
               "must be 4.16+ when time_t is 64-bit on a 32-bit target");
 
-// Optional LVGL extension in some branches/builds; weak symbol allows probing at runtime.
+// Weak: only the patched LVGL fbdev driver exports it. A build against a driver without
+// the hook leaves the symbol null, and calling it would jump to address zero.
 extern "C" void lv_linux_fbdev_set_skip_unblank(lv_display_t* disp, bool enabled)
     __attribute__((weak));
 
@@ -162,14 +163,14 @@ lv_display_t* DisplayBackendFbdev::create_display(int width, int height) {
         return nullptr;
     }
 
-    // Skip FBIOBLANK when splash process owns the framebuffer, if LVGL provides the hook.
+    // A blank while the splash still owns the framebuffer would flash it off. An LVGL
+    // without the skip hook blanks as usual.
     if (splash_active_) {
         if (lv_linux_fbdev_set_skip_unblank != nullptr) {
             lv_linux_fbdev_set_skip_unblank(display_, true);
             spdlog::debug("[Fbdev Backend] Splash active — FBIOBLANK skip enabled");
         } else {
-            spdlog::debug(
-                "[Fbdev Backend] Splash active — LVGL skip_unblank hook unavailable in this build");
+            spdlog::debug("[Fbdev Backend] Splash active — skip-unblank hook unavailable");
         }
     }
 
@@ -772,7 +773,9 @@ std::string DisplayBackendFbdev::auto_detect_touch_device() const {
                      "See docs/user/CONFIGURATION.md");
     }
 
-    // Priority 3: Capability-based detection using Linux sysfs
+    // Priority 3: the first device that reports absolute X/Y axes, found by scanning
+    // sysfs. The fallback below it only keeps pointer sources without a touchscreen
+    // (VNC through uinput) working.
     const char* input_dir = "/dev/input";
     auto touch = helix::input::find_touch_device(input_dir, "/sys/class/input");
 

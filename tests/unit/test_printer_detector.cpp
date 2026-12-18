@@ -1432,6 +1432,31 @@ TEST_CASE_METHOD(PrinterDetectorFixture,
 }
 
 TEST_CASE_METHOD(PrinterDetectorFixture,
+                 "PrinterDetector: a nameless corexy of Plus 5 size is not saved as a Plus 5",
+                 "[printer][qidi][plus5][regression]") {
+    // The bed window alone is identifying, so the QIDI-only chamber protection
+    // sensor is what keeps another corexy of the same size from being persisted
+    // as a Plus 5.
+    PrinterHardwareData hardware;
+    hardware.heaters = {"extruder", "heater_bed"};
+    hardware.hostname = "";
+    hardware.steppers = {"stepper_x", "stepper_y", "stepper_z", "stepper_z1"};
+    hardware.kinematics = "corexy";
+    hardware.build_volume.x_min = -7;
+    hardware.build_volume.x_max = 326;
+    hardware.build_volume.y_min = -5;
+    hardware.build_volume.y_max = 340;
+    hardware.build_volume.z_max = 300;
+    hardware.objects_reported = true;
+
+    auto result = PrinterDetector::detect(hardware);
+    CAPTURE(result.type_name, result.confidence);
+
+    CHECK(result.type_name != "Qidi Plus 5");
+    CHECK_FALSE(PrinterDetector::meets_autosave_threshold(result));
+}
+
+TEST_CASE_METHOD(PrinterDetectorFixture,
                  "PrinterDetector: a detection result carries its own margin into the warning "
                  "decision",
                  "[printer][detector][qidi][q2][mismatch]") {
@@ -1925,34 +1950,6 @@ TEST_CASE("PrinterDetector: telling a user their saved type is wrong needs at le
     CHECK(PrinterDetector::classify_type_mismatch("Voron 2.4", "Qidi Plus 4", 100, {},
                                                   PrinterDetector::kDetectMinMargin) == MD::Warn);
 }
-
-TEST_CASE_METHOD(PrinterDetectorFixture,
-                 "PrinterDetector: nameless corexy at the Plus 5 bed size is not saved as a Plus 5",
-                 "[printer][qidi][plus5][regression]") {
-    // A bare corexy carrying the Plus 5's ~333x345 stepper travel but none of
-    // the QIDI family hardware (no chamber thermal protection sensor) must not
-    // be saved as a Plus 5: the entry's sensor_required excludes it, so bed
-    // size never identifies a machine on its own.
-    PrinterHardwareData hardware{
-        .heaters = {"extruder", "heater_bed"},
-        .sensors = {},
-        .fans = {},
-        .leds = {},
-        .hostname = "",
-        .printer_objects = {},
-        .steppers = {"stepper_x", "stepper_y", "stepper_z", "stepper_z1"},
-        .kinematics = "corexy",
-        .build_volume = {.x_min = -7, .x_max = 326, .y_min = -5, .y_max = 340, .z_max = 300}};
-    hardware.objects_reported = true;
-
-    auto result = PrinterDetector::detect(hardware);
-    CAPTURE(result.type_name, result.confidence, result.runner_up_type_name,
-            result.runner_up_confidence, result.margin(), result.tied_count);
-
-    REQUIRE(result.type_name != "Qidi Plus 5");
-    REQUIRE_FALSE(PrinterDetector::meets_autosave_threshold(result));
-}
-
 // Combined Heuristics - MCU + Other Evidence
 
 TEST_CASE_METHOD(PrinterDetectorFixture,

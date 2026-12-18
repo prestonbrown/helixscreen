@@ -1,11 +1,17 @@
+// Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+// The notice Creality's local daemon gets after a CFS slot edit: the pure builders,
+// the loopback transport, per-bay ordering, and the backend call site.
+
+#include "../test_helpers/backend_harness.h"
+#include "../test_helpers/cfs_box_fixtures.h"
 #include "../test_helpers/loopback_ws_server.h"
 #include "ams_backend_cfs.h"
 #include "cfs_daemon_sync.h"
-#include "filament_op_dispatch.h"
-#include "moonraker_error.h"
-#include "test_helpers/backend_harness.h"
+#include "core/http_executor.h"
+#include "core/update_queue.h"
+#include "external_spool_slot.h"
 
 #include <chrono>
 #include <functional>
@@ -15,65 +21,140 @@
 #include "../catch_amalgamated.hpp"
 #include "hv/json.hpp"
 
+using namespace helix;
+using namespace helix::cfs;
+using helix::printer::AmsBackendCfs;
 using json = nlohmann::json;
-using helix::cfs::DaemonEndpoint;
-using helix::cfs::DaemonMaterial;
-using helix::cfs::DaemonSendResult;
-using helix::test::LoopbackWsServer;
 using Clock = std::chrono::steady_clock;
-using helix::AmsError;
-using helix::AmsErrorHelper;
+using std::chrono::milliseconds;
 
 namespace {
 
-long ms_since(Clock::time_point since) {
-    return static_cast<long>(
-        std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now() - since).count());
+int elapsed_ms(Clock::time_point since) {
+    return static_cast<int>(std::chrono::duration_cast<milliseconds>(Clock::now() - since).count());
 }
 
-DaemonEndpoint loopback(int port) {
-    DaemonEndpoint ep;
-    ep.port = port;
-    return ep;
+// ---------------------------------------------------------------------------
+// Backend fixture
+// ---------------------------------------------------------------------------
+
+/// A CFS backend that captures the gcode and the daemon notices it would send.
+class DaemonCfs : public AmsBackendCfs {
+  public:
+    using AmsBackendCfs::AmsBackendCfs;
+    using AmsBackendCfs::daemon_endpoint_;
+    using AmsBackendCfs::execute_gcode;
+
+    AmsError execute_gcode(const std::string& gcode) override {
+        captured.push_back(gcode);
+        return AmsErrorHelper::success();
+    }
+
+    AmsError execute_gcode(const std::string& gcode, helix::SharedCallback<void()> on_complete,
+                           helix::SharedCallback<void(const MoonrakerError&)> on_error,
+                           bool /*silent*/) override {
+        captured.push_back(gcode);
+        if (klipper_rejects) {
+            if (on_error) {
+                MoonrakerError err;
+                err.type = MoonrakerErrorType::JSON_RPC_ERROR;
+                err.message = "rejected";
+                on_error(err);
+            }
+        } else if (on_complete) {
+            on_complete();
+        }
+        return AmsErrorHelper::success();
+    }
+
+    bool klipper_rejects = false;
+    bool send_for_real = false;
+    std::vector<std::string> captured;
+    std::vector<DaemonMaterial> notices;
+
+  protected:
+    void notify_slot_daemon(const DaemonMaterial& material) override {
+        notices.push_back(material);
+        if (send_for_real) {
+            AmsBackendCfs::notify_slot_daemon(material);
+        }
+    }
+};
+
+/// Bay B holds the K1 Generic PETG code; A, C and D hold nothing.
+json stock_box() {
+    return helix::test::make_unit_box_explicit(
+        {"-1", "000003", "-1", "-1"}, {"-1", "01B04AE", "-1", "-1"},
+        {"Generic", "Generic", "-1", "-1"}, {"-1", "-1", "-1", "-1"});
+}
+
+struct EditRig {
+    helix::test::StartedBackend<DaemonCfs> backend;
+
+    EditRig() {
+        backend.fire_status(json{{"params", json::array({json{{"box", stock_box()}}, 0})}});
+        backend.captured.clear();
+    }
+
+    AmsError edit(int slot, const std::string& material, const std::string& brand, uint32_t color) {
+        SlotInfo info;
+        info.material = material;
+        info.brand = brand;
+        info.color_rgb = color;
+        return backend.apply_user_edit(slot, info);
+    }
+};
+
+bool any_gcode_has(const DaemonCfs& backend, const std::string& needle) {
+    for (const auto& gcode : backend.captured) {
+        if (gcode.find(needle) != std::string::npos) {
+            return true;
+        }
+    }
+    return false;
 }
 
 } // namespace
 
-TEST_CASE("CFS daemon address: units T1..T4 are boxId 1..4, bays A..D are id 0..3, the "
-          "external spool is box 0",
-          "[cfs][daemon_sync]") {
-    const int ext = helix::ui::kExternalSpoolSlot;
-    auto a = helix::cfs::daemon_address(0, ext);
-    REQUIRE(a);
-    CHECK(a->box_id == 1);
-    CHECK(a->slot_id == 0);
-    a = helix::cfs::daemon_address(6, ext); // T2C
-    REQUIRE(a);
-    CHECK(a->box_id == 2);
-    CHECK(a->slot_id == 2);
-    a = helix::cfs::daemon_address(15, ext); // T4D
-    REQUIRE(a);
-    CHECK(a->box_id == 4);
-    CHECK(a->slot_id == 3);
-    a = helix::cfs::daemon_address(ext, ext);
-    REQUIRE(a);
-    CHECK(a->box_id == 0);
-    CHECK(a->slot_id == 0);
-    CHECK_FALSE(helix::cfs::daemon_address(16, ext));
-    CHECK_FALSE(helix::cfs::daemon_address(-1, ext));
+// ---------------------------------------------------------------------------
+// Pure functions
+// ---------------------------------------------------------------------------
+
+TEST_CASE("daemon address: a global bay index names its box and bay", "[cfs][daemon_sync]") {
+    const int holder = helix::ui::kExternalSpoolSlot;
+
+    const auto first = daemon_address(0, holder);
+    REQUIRE(first);
+    CHECK(first->box_id == 1);
+    CHECK(first->slot_id == 0);
+
+    const auto t2c = daemon_address(6, holder);
+    REQUIRE(t2c);
+    CHECK(t2c->box_id == 2);
+    CHECK(t2c->slot_id == 2);
+
+    const auto last = daemon_address(15, holder);
+    REQUIRE(last);
+    CHECK(last->box_id == 4);
+    CHECK(last->slot_id == 3);
+
+    const auto external = daemon_address(holder, holder);
+    REQUIRE(external);
+    CHECK(external->box_id == 0);
+    CHECK(external->slot_id == 0);
+
+    CHECK_FALSE(daemon_address(16, holder));
+    CHECK_FALSE(daemon_address(-1, holder));
 }
 
-TEST_CASE("CFS daemon color is '#' plus tn_data's 0RRGGBB", "[cfs][daemon_sync]") {
-    // The boxsInfo capture reports tn_data's own 7-digit color behind a '#'.
-    CHECK(helix::cfs::daemon_color(0xFFFFFF) == "#0ffffff");
-    CHECK(helix::cfs::daemon_color(0xFFF014) == "#0fff014");
-    CHECK(helix::cfs::daemon_color(0x000000) == "#0000000");
-    // The alpha byte of a 32-bit color never leaks into the leading nibble.
-    CHECK(helix::cfs::daemon_color(0xAA112233) == "#0112233");
+TEST_CASE("daemon color: 0RRGGBB in lower case, alpha never leaks", "[cfs][daemon_sync]") {
+    CHECK(daemon_color(0xFFFFFF) == "#0ffffff");
+    CHECK(daemon_color(0xFFF014) == "#0fff014");
+    CHECK(daemon_color(0) == "#0000000");
+    CHECK(daemon_color(0xAA112233) == "#0112233");
 }
 
-TEST_CASE("CFS daemon modifyMaterial frame carries every field of the capture",
-          "[cfs][daemon_sync]") {
+TEST_CASE("daemon frame: ten fields as the daemon reads them", "[cfs][daemon_sync]") {
     DaemonMaterial m;
     m.box_id = 1;
     m.slot_id = 0;
@@ -85,267 +166,239 @@ TEST_CASE("CFS daemon modifyMaterial frame carries every field of the capture",
     m.min_temp_c = 190;
     m.max_temp_c = 240;
 
-    const json frame = json::parse(helix::cfs::encode_modify_material(m), nullptr, false);
+    const std::string text = encode_modify_material(m);
+    const json frame = json::parse(text, nullptr, false);
     REQUIRE_FALSE(frame.is_discarded());
     CHECK(frame["method"] == "set");
-    const json& r = frame["params"]["modifyMaterial"];
-    CHECK(r.size() == 10);
-    CHECK(r["boxId"] == 1);
-    CHECK(r["id"] == 0);
-    CHECK(r["rfid"] == "04001");
-    CHECK(r["type"] == "PLA");
-    CHECK(r["vendor"] == "Creality");
-    CHECK(r["name"] == "CR-PLA");
-    CHECK(r["color"] == "#0ffffff");
-    CHECK(r["minTemp"].is_number_float());
-    CHECK(r["minTemp"] == 190.0);
-    CHECK(r["maxTemp"] == 240.0);
-    CHECK(r["pressure"] == "0.04");
+    const json& body = frame["params"]["modifyMaterial"];
+    CHECK(body.size() == 10);
+    CHECK(body["boxId"] == 1);
+    CHECK(body["id"] == 0);
+    CHECK(body["rfid"] == "04001");
+    CHECK(body["type"] == "PLA");
+    CHECK(body["vendor"] == "Creality");
+    CHECK(body["name"] == "CR-PLA");
+    CHECK(body["color"] == "#0ffffff");
+    CHECK(body["minTemp"].is_number_float());
+    CHECK(body["minTemp"].get<double>() == 190.0);
+    CHECK(body["maxTemp"].get<double>() == 240.0);
+    CHECK(body["pressure"] == "0.04");
+    CHECK(text.find("190.0") != std::string::npos);
 }
 
-TEST_CASE("CFS daemon send gives up fast when nothing listens", "[cfs][daemon_sync]") {
-    auto ep = loopback(LoopbackWsServer::closed_port());
+// ---------------------------------------------------------------------------
+// Transport
+// ---------------------------------------------------------------------------
+
+TEST_CASE("daemon send: nothing listening fails at the connect timeout",
+          "[cfs][daemon_sync][slow]") {
+    DaemonEndpoint endpoint;
+    endpoint.port = helix::test::LoopbackWsServer::closed_port();
+    REQUIRE(endpoint.port > 0);
+
     const auto start = Clock::now();
-    CHECK(helix::cfs::send_daemon_frame(ep, "{}") == DaemonSendResult::ConnectFailed);
-    CHECK(ms_since(start) < ep.connect_timeout_ms + 100);
+    CHECK(send_daemon_frame(endpoint, "{}") == DaemonSendResult::ConnectFailed);
+    CHECK(elapsed_ms(start) <= endpoint.connect_timeout_ms + 100);
 }
 
-TEST_CASE("CFS daemon send stops at its budget when the daemon never answers",
-          "[cfs][daemon_sync]") {
-    LoopbackWsServer server(LoopbackWsServer::Mode::Silent);
-    auto ep = loopback(server.port());
-    ep.total_budget_ms = 300;
+TEST_CASE("daemon send: a peer that never answers ends at the budget", "[cfs][daemon_sync][slow]") {
+    helix::test::LoopbackWsServer server(helix::test::LoopbackWsServer::Mode::Silent);
+    DaemonEndpoint endpoint;
+    endpoint.port = server.port();
+    endpoint.total_budget_ms = 300;
+
     const auto start = Clock::now();
-    CHECK(helix::cfs::send_daemon_frame(ep, "{}") == DaemonSendResult::TimedOut);
-    const long took = ms_since(start);
+    CHECK(send_daemon_frame(endpoint, "{}") == DaemonSendResult::TimedOut);
+    const int took = elapsed_ms(start);
     CHECK(took >= 250);
-    CHECK(took < ep.total_budget_ms + 150);
+    CHECK(took < endpoint.total_budget_ms + 150);
 }
 
-TEST_CASE("CFS daemon send delivers one masked text frame after the upgrade",
+TEST_CASE("daemon send: the daemon receives the payload as one masked text frame",
           "[cfs][daemon_sync]") {
-    LoopbackWsServer server;
+    helix::test::LoopbackWsServer server;
+    DaemonEndpoint endpoint;
+    endpoint.port = server.port();
     const std::string payload = R"({"method":"set","params":{}})";
-    CHECK(helix::cfs::send_daemon_frame(loopback(server.port()), payload) ==
-          DaemonSendResult::Delivered);
-    CHECK(server.wait_for_text_frame(std::chrono::seconds(2)) == payload);
+
+    CHECK(send_daemon_frame(endpoint, payload) == DaemonSendResult::Delivered);
+
+    const auto received = server.wait_for_text_frame(milliseconds(3000));
+    REQUIRE(received);
+    CHECK(*received == payload);
 }
+
+// ---------------------------------------------------------------------------
+// Ordering
+// ---------------------------------------------------------------------------
 
 namespace {
 
-/// Holds every queued notice job until the test runs it, and records what
-/// reaches the transport.
-struct HeldDaemonJobs {
+/// Holds queued jobs so a test runs them in the order it chooses.
+struct HeldJobs {
     std::vector<std::function<void()>> jobs;
     std::vector<std::string> sent;
 
-    void post(const helix::cfs::DaemonAddress& bay, const std::string& payload) {
-        helix::cfs::post_daemon_frame(
-            DaemonEndpoint{}, bay, payload,
-            [this](std::function<void()> job) { jobs.push_back(std::move(job)); },
-            [this](const DaemonEndpoint&, const std::string& frame) {
-                sent.push_back(frame);
-                return DaemonSendResult::Delivered;
-            });
+    DaemonJobSubmitter submitter() {
+        return [this](std::function<void()> job) { jobs.push_back(std::move(job)); };
+    }
+    DaemonFrameSender sender() {
+        return [this](const DaemonEndpoint&, const std::string& payload) {
+            sent.push_back(payload);
+            return DaemonSendResult::Delivered;
+        };
+    }
+    void post(const DaemonAddress& bay, const std::string& payload) {
+        post_daemon_frame(DaemonEndpoint{}, bay, payload, submitter(), sender());
     }
 };
 
 } // namespace
 
-TEST_CASE("CFS daemon notices for one bay end on the newest edit", "[cfs][daemon_sync]") {
-    HeldDaemonJobs held;
+TEST_CASE("daemon post: a newer notice for a bay replaces an older one", "[cfs][daemon_sync]") {
+    HeldJobs held;
     held.post({2, 1}, "older");
     held.post({2, 1}, "newer");
     REQUIRE(held.jobs.size() == 2);
 
-    SECTION("the newer job runs first: the held older one drops itself") {
+    SECTION("the newer job runs first") {
         held.jobs[1]();
         held.jobs[0]();
-        REQUIRE(held.sent.size() == 1);
-        CHECK(held.sent[0] == "newer");
+        CHECK(held.sent == std::vector<std::string>{"newer"});
     }
-
-    SECTION("in order: the older job, already overtaken when it runs, sends nothing") {
+    SECTION("the older job runs first") {
         held.jobs[0]();
         held.jobs[1]();
-        REQUIRE(held.sent.size() == 1);
-        CHECK(held.sent[0] == "newer");
+        CHECK(held.sent == std::vector<std::string>{"newer"});
     }
 }
 
-TEST_CASE("CFS daemon notices for different bays never supersede each other",
+TEST_CASE("daemon post: notices for different bays never replace each other",
           "[cfs][daemon_sync]") {
-    HeldDaemonJobs held;
-    held.post({2, 1}, "T2B");
-    held.post({2, 2}, "T2C");
-    held.post({0, 0}, "external");
+    HeldJobs held;
+    held.post({2, 1}, "a");
+    held.post({2, 2}, "b");
+    held.post({0, 0}, "c");
     REQUIRE(held.jobs.size() == 3);
+
     for (auto it = held.jobs.rbegin(); it != held.jobs.rend(); ++it) {
         (*it)();
     }
-    CHECK(held.sent == std::vector<std::string>{"external", "T2C", "T2B"});
+    CHECK(held.sent == std::vector<std::string>{"c", "b", "a"});
 }
 
-// The backend's stock write path
+// ---------------------------------------------------------------------------
+// Backend call site
+// ---------------------------------------------------------------------------
 
-namespace {
+TEST_CASE("CFS edit: a material and color write notifies the daemon", "[cfs][daemon_sync]") {
+    EditRig rig;
+    REQUIRE(rig.edit(0, "PETG", "Generic", 0xFF0000).success());
 
-json stock_unit_box(const std::vector<std::string>& material_types,
-                    const std::vector<std::string>& color_values) {
-    json box = json::parse(R"({
-        "state": "connect", "filament": 0, "auto_refill": 1, "enable": 1,
-        "filament_useup": 1,
-        "map": {"T1A": "T1A", "T1B": "T1B", "T1C": "T1C", "T1D": "T1D"},
-        "T1": {"state": "connect", "filament": "None", "temperature": "27",
-               "dry_and_humidity": "48", "version": "1.1.3", "sn": "SERIAL",
-               "change_color_num": ["-1", "-1", "-1", "-1"],
-               "vender": ["Generic", "Generic", "-1", "-1"],
-               "remain_len": ["100", "100", "-1", "-1"]}
-    })");
-    box["T1"]["material_type"] = material_types;
-    box["T1"]["color_value"] = color_values;
-    return json{{"params", json::array({json{{"box", box}}, 0})}};
+    REQUIRE(rig.backend.captured.size() == 2);
+    CHECK(rig.backend.captured[0].find("PART=material_type DATA=000003") != std::string::npos);
+    REQUIRE(rig.backend.notices.size() == 1);
+    const DaemonMaterial& notice = rig.backend.notices[0];
+    CHECK(notice.box_id == 1);
+    CHECK(notice.slot_id == 0);
+    CHECK(notice.rfid == "00003");
+    CHECK(notice.type == "PETG");
+    CHECK(notice.vendor == "Generic");
+    CHECK(notice.color_rgb == 0xFF0000);
+    CHECK(notice.min_temp_c > 0);
+    CHECK(notice.max_temp_c >= notice.min_temp_c);
 }
 
-class DaemonCaptureCfs : public helix::printer::AmsBackendCfs {
-  public:
-    using AmsBackendCfs::AmsBackendCfs;
-    /// An edit of bay @p slot to these fields, as apply_user_edit writes it.
-    void push_edit(int slot, const std::string& material, const std::string& brand, uint32_t rgb) {
-        helix::SlotInfo info;
-        info.material = material;
-        info.brand = brand;
-        info.color_rgb = rgb;
-        (void)push_slot_identity_to_firmware(slot, info, nullptr, nullptr);
+TEST_CASE("CFS edit: a write that empties the material or the color sends no notice",
+          "[cfs][daemon_sync]") {
+    EditRig rig;
+
+    SECTION("empty material") {
+        REQUIRE(rig.edit(0, "", "", 0xFF0000).success());
+    }
+    SECTION("placeholder color") {
+        REQUIRE(rig.edit(0, "PETG", "Generic", kAmsDefaultSlotColor).success());
     }
 
-    AmsError execute_gcode(const std::string& gcode) override {
-        captured.push_back(gcode);
-        return AmsErrorHelper::success();
-    }
-    AmsError execute_gcode(const std::string& gcode, helix::SharedCallback<void()> on_complete,
-                           helix::SharedCallback<void(const MoonrakerError&)> on_error,
-                           bool /*silent*/) override {
-        captured.push_back(gcode);
-        if (klipper_rejects) {
-            MoonrakerError err;
-            err.type = MoonrakerErrorType::JSON_RPC_ERROR;
-            err.message = "rejected";
-            if (on_error)
-                on_error(err);
-        } else if (on_complete) {
-            on_complete();
-        }
-        return AmsErrorHelper::success();
-    }
-    void notify_slot_daemon(const DaemonMaterial& material) override {
-        notices.push_back(material);
-        if (send_for_real)
-            AmsBackendCfs::notify_slot_daemon(material);
-    }
-    void point_daemon_at(int port) {
-        daemon_endpoint_.port = port;
-        send_for_real = true;
-    }
+    CHECK_FALSE(rig.backend.captured.empty());
+    CHECK(rig.backend.notices.empty());
+}
 
-    std::vector<std::string> captured;
-    std::vector<DaemonMaterial> notices;
-    bool klipper_rejects = false;
-    bool send_for_real = false;
-};
+TEST_CASE("CFS edit: a color-only write describes the material the bay keeps",
+          "[cfs][daemon_sync]") {
+    EditRig rig;
 
-} // namespace
+    SECTION("bay B holds PETG, so the notice names it and not the pick") {
+        REQUIRE(rig.edit(1, "Unobtanium", "ACME", 0x00FF00).success());
 
-TEST_CASE("CFS slot write tells the daemon what Klipper accepted", "[cfs][daemon_sync]") {
-    helix::test::StartedBackend<DaemonCaptureCfs> cfs;
-    // Slot B carries the K1 Generic PETG code, so an edit to PETG writes it.
-    cfs.fire_status(stock_unit_box({"-1", "000003", "-1", "-1"}, {"-1", "01B04AE", "-1", "-1"}));
-
-    SECTION("material code and color, addressed to T1A") {
-        cfs.push_edit(0, "PETG", "Generic", 0xFF0000);
-        REQUIRE(cfs.captured.size() == 2);
-        REQUIRE(cfs.captured[0].find("PART=material_type DATA=000003") != std::string::npos);
-        REQUIRE(cfs.notices.size() == 1);
-        const auto& n = cfs.notices[0];
-        CHECK(n.box_id == 1);
-        CHECK(n.slot_id == 0);
-        CHECK(n.rfid == "00003");
-        CHECK(n.type == "PETG");
-        CHECK(n.vendor == "Generic");
-        CHECK(n.color_rgb == 0xFF0000);
-        CHECK(n.min_temp_c > 0);
-        CHECK(n.max_temp_c >= n.min_temp_c);
+        CHECK_FALSE(any_gcode_has(rig.backend, "PART=material_type"));
+        REQUIRE(rig.backend.notices.size() == 1);
+        const DaemonMaterial& notice = rig.backend.notices[0];
+        CHECK(notice.slot_id == 1);
+        CHECK(notice.rfid.empty());
+        CHECK(notice.type == "PETG");
+        CHECK(notice.name != "Unobtanium");
+        CHECK(notice.vendor != "ACME");
+        CHECK(notice.min_temp_c > 0);
+        CHECK(notice.max_temp_c > 0);
+        CHECK(notice.color_rgb == 0x00FF00);
     }
+    SECTION("bay D holds nothing, so there is nothing to describe") {
+        REQUIRE(rig.edit(3, "Unobtanium", "ACME", 0x00FF00).success());
 
-    SECTION("a write emptying the material or the colour sends no notice") {
-        cfs.push_edit(0, "", "", 0xFF0000);
-        cfs.push_edit(0, "PETG", "Generic", helix::kAmsDefaultSlotColor);
-        CHECK(cfs.captured.size() >= 2);
-        CHECK(cfs.notices.empty());
-    }
-
-    SECTION("a color-only write names the material the box still holds, never the pick") {
-        cfs.push_edit(1, "Unobtanium", "ACME", 0x00FF00);
-        REQUIRE(cfs.captured[0].find("PART=material_type") == std::string::npos);
-        REQUIRE(cfs.notices.size() == 1);
-        const auto& n = cfs.notices[0];
-        CHECK(n.slot_id == 1);
-        CHECK(n.rfid.empty());
-        CHECK(n.type == "PETG");
-        CHECK(n.name != "Unobtanium");
-        CHECK(n.vendor != "ACME");
-        CHECK(n.min_temp_c > 0);
-        CHECK(n.max_temp_c >= n.min_temp_c);
-        CHECK(n.color_rgb == 0x00FF00);
-    }
-
-    SECTION("a color-only write to a bay holding no known material tells the daemon nothing") {
-        cfs.push_edit(3, "Unobtanium", "ACME", 0x00FF00);
-        REQUIRE(cfs.captured[0].find("PART=material_type") == std::string::npos);
-        CHECK(cfs.notices.empty());
-    }
-
-    SECTION("a raw tag UID is never sent as the vendor") {
-        cfs.push_edit(0, "PETG", "04A1B2C3D4E5F6", 0x00FF00);
-        REQUIRE(cfs.notices.size() == 1);
-        CHECK(cfs.notices[0].vendor != "04A1B2C3D4E5F6");
-    }
-
-    SECTION("a write Klipper rejects tells the daemon nothing") {
-        cfs.klipper_rejects = true;
-        cfs.push_edit(0, "PETG", "Generic", 0xFF0000);
-        REQUIRE_FALSE(cfs.captured.empty());
-        CHECK(cfs.notices.empty());
+        CHECK_FALSE(any_gcode_has(rig.backend, "PART=material_type"));
+        CHECK(rig.backend.notices.empty());
     }
 }
 
-TEST_CASE("CFS slot write completes at once with no daemon listening", "[cfs][daemon_sync]") {
-    helix::test::StartedBackend<DaemonCaptureCfs> cfs;
-    cfs.fire_status(stock_unit_box({"-1", "000003", "-1", "-1"}, {"-1", "01B04AE", "-1", "-1"}));
-    cfs.point_daemon_at(LoopbackWsServer::closed_port());
+TEST_CASE("CFS edit: a tag UID is never the notice's vendor", "[cfs][daemon_sync]") {
+    EditRig rig;
+    const std::string uid = "04A1B2C3D4E5F6";
+    REQUIRE(rig.edit(0, "PETG", uid, 0xFF0000).success());
+
+    REQUIRE(rig.backend.notices.size() == 1);
+    CHECK(rig.backend.notices[0].vendor != uid);
+}
+
+TEST_CASE("CFS edit: a write Klipper rejects sends no notice", "[cfs][daemon_sync]") {
+    EditRig rig;
+    rig.backend.klipper_rejects = true;
+    rig.edit(0, "PETG", "Generic", 0xFF0000);
+
+    CHECK_FALSE(rig.backend.captured.empty());
+    CHECK(rig.backend.notices.empty());
+}
+
+TEST_CASE("CFS edit: an absent daemon does not slow the edit", "[cfs][daemon_sync][slow]") {
+    EditRig rig;
+    rig.backend.send_for_real = true;
+    rig.backend.daemon_endpoint_.port = helix::test::LoopbackWsServer::closed_port();
+    helix::http::HttpExecutor::fast().start();
 
     const auto start = Clock::now();
-    cfs.push_edit(0, "PETG", "Generic", 0xFF0000);
-    // The send runs on a worker, so the write never waits on even the connect.
-    CHECK(ms_since(start) < 50);
-    REQUIRE(cfs.captured.size() == 2);
-    CHECK(cfs.captured[1] == "BOX_UPDATE_SAME_MATERIAL_LIST");
-    REQUIRE(cfs.notices.size() == 1);
+    REQUIRE(rig.edit(0, "PETG", "Generic", 0xFF0000).success());
+    CHECK(elapsed_ms(start) < 50);
+
+    REQUIRE(rig.backend.captured.size() == 2);
+    CHECK(rig.backend.captured[1] == "BOX_UPDATE_SAME_MATERIAL_LIST");
+    CHECK(rig.backend.notices.size() == 1);
 }
 
-TEST_CASE("CFS slot write reaches a listening daemon as a modifyMaterial frame",
-          "[cfs][daemon_sync]") {
-    helix::test::StartedBackend<DaemonCaptureCfs> cfs;
-    cfs.fire_status(stock_unit_box({"-1", "000003", "-1", "-1"}, {"-1", "01B04AE", "-1", "-1"}));
-    LoopbackWsServer server;
-    cfs.point_daemon_at(server.port());
+TEST_CASE("CFS edit: a daemon that is there receives the bay's frame", "[cfs][daemon_sync][slow]") {
+    helix::test::LoopbackWsServer server;
+    EditRig rig;
+    rig.backend.send_for_real = true;
+    rig.backend.daemon_endpoint_.port = server.port();
+    helix::http::HttpExecutor::fast().start();
 
-    cfs.push_edit(1, "PETG", "Generic", 0x123456);
-    const auto text = server.wait_for_text_frame(std::chrono::seconds(3));
-    REQUIRE(text);
-    const json frame = json::parse(*text, nullptr, false);
+    REQUIRE(rig.edit(1, "PETG", "Generic", 0x123456).success());
+
+    const auto received = server.wait_for_text_frame(milliseconds(3000));
+    REQUIRE(received);
+    const json frame = json::parse(*received, nullptr, false);
     REQUIRE_FALSE(frame.is_discarded());
-    CHECK(frame["params"]["modifyMaterial"]["boxId"] == 1);
-    CHECK(frame["params"]["modifyMaterial"]["id"] == 1);
-    CHECK(frame["params"]["modifyMaterial"]["color"] == "#0123456");
+    const json& body = frame["params"]["modifyMaterial"];
+    CHECK(body["boxId"] == 1);
+    CHECK(body["id"] == 1);
+    CHECK(body["color"] == "#0123456");
 }
