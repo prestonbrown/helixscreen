@@ -385,6 +385,9 @@ class EmergencyStopOverlay {
     void reset_lock_hold();
     void show_confirmation_dialog();
     void dismiss_confirmation_dialog();
+    /// Dismiss the confirmation dialog, then execute the stop. Shared by the
+    /// dialog's confirm button and a second press of the E-Stop button.
+    void confirm_emergency_stop();
     friend class EmergencyStopOverlayTestAccess;
 
     void show_recovery_dialog();

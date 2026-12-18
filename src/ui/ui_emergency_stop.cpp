@@ -471,9 +471,19 @@ void EmergencyStopOverlay::handle_click() {
 
     if (!require_confirmation_) {
         execute_emergency_stop();
+    } else if (confirmation_dialog_) {
+        // The navbar button stays above modal backdrops, so it can be pressed
+        // again while its own confirmation is up: that second press confirms.
+        spdlog::info("[EmergencyStop] Second press while confirming - executing E-Stop");
+        confirm_emergency_stop();
     } else {
         show_confirmation_dialog();
     }
+}
+
+void EmergencyStopOverlay::confirm_emergency_stop() {
+    dismiss_confirmation_dialog();
+    execute_emergency_stop();
 }
 
 void EmergencyStopOverlay::begin_lock_hold() {
@@ -559,6 +569,9 @@ void EmergencyStopOverlay::show_confirmation_dialog() {
 
     spdlog::debug("[EmergencyStop] Showing confirmation dialog");
 
+    // confirmation_dialog_ is a WidgetRef: it clears itself when the dialog object is
+    // freed, so a backdrop tap or ESC that closes the modal never leaves a stale
+    // handle that makes every later press read as "already visible".
     confirmation_dialog_ = helix::ui::ComponentModal::show_owned("estop_confirmation_dialog");
 
     if (!confirmation_dialog_) {
@@ -593,6 +606,8 @@ void EmergencyStopOverlay::show_recovery_dialog() {
     spdlog::info("[KlipperRecovery] Creating recovery dialog (reason: {})",
                  recovery_reason_str(recovery_reason_));
 
+    // A WidgetRef, like the confirmation dialog: dismissing the modal by hand
+    // must not block the next recovery dialog.
     recovery_dialog_ = helix::ui::ComponentModal::show_owned("klipper_recovery_dialog");
     spdlog::debug("[KlipperRecovery] Dialog created, recovery_dialog_={}",
                   static_cast<void*>(recovery_dialog_.get()));
@@ -1197,6 +1212,9 @@ void EmergencyStopOverlay::emergency_stop_clicked(lv_event_t* e) {
     EmergencyStopOverlay::instance().handle_click();
 }
 
+// The lock screen's E-Stop sits on lv_layer_top, above every modal, so a
+// confirmation dialog would open hidden behind it. Holding the button is the
+// confirmation there.
 void EmergencyStopOverlay::lock_screen_estop_pressed(lv_event_t* e) {
     LV_UNUSED(e);
     EmergencyStopOverlay::instance().begin_lock_hold();
@@ -1222,6 +1240,7 @@ void EmergencyStopOverlay::estop_dialog_cancel_clicked(lv_event_t* e) {
 void EmergencyStopOverlay::estop_dialog_confirm_clicked(lv_event_t* e) {
     LV_UNUSED(e);
     spdlog::debug("[EmergencyStop] Confirm clicked - executing E-Stop");
+    EmergencyStopOverlay::instance().confirm_emergency_stop();
 }
 
 void EmergencyStopOverlay::recovery_restart_klipper_clicked(lv_event_t* e) {
