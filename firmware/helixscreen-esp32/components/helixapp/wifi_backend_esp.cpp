@@ -44,6 +44,7 @@
 #include "esp_netif.h"
 #include "esp_timer.h"
 #include "esp_wifi.h"
+#include "join_confirm_policy.h"
 #include "nvs.h"
 #include "nvs_flash.h"
 #include "nvs_init.h"
@@ -217,9 +218,16 @@ void wifi_backend_esp_read_join_state(bool& confirmed, uint32_t& boots_without_j
         return;
     }
     uint8_t flag = 0;
-    if (nvs_get_u8(h, kNvsKeyConfirmed, &flag) == ESP_OK) {
-        confirmed = flag != 0;
+    const esp_err_t frc = nvs_get_u8(h, kNvsKeyConfirmed, &flag);
+    using helix::esp::join_confirm::FlagRead;
+    if (frc != ESP_OK && frc != ESP_ERR_NVS_NOT_FOUND) {
+        spdlog::warn("[WifiBackend] esp32: reading the joined flag failed: {}",
+                     esp_err_to_name(frc));
     }
+    confirmed = helix::esp::join_confirm::confirmed_from_flag_read(
+        frc == ESP_OK ? FlagRead::Value
+                      : (frc == ESP_ERR_NVS_NOT_FOUND ? FlagRead::NotFound : FlagRead::Error),
+        flag);
     nvs_get_u32(h, kNvsKeyBootsWithoutJoin, &boots_without_join);
     nvs_close(h);
 }
@@ -308,6 +316,47 @@ bool s_portal_join_armed = false;
 bool s_portal_join_has_credentials = false;
 std::string s_portal_join_ssid;
 std::string s_portal_join_psk;
+
+// The saved network a portal session opened over, taken at its first join and put back when a
+// join fails. Guarded by s_portal_join_mutex.
+struct SavedNetwork {
+    bool taken = false;
+    bool had_network = false;
+    std::string ssid;
+    std::string psk;
+    bool confirmed = false;
+    uint32_t boots_without_join = 0;
+};
+SavedNetwork s_portal_saved;
+
+void restore_saved_network(const SavedNetwork& saved) {
+    nvs_handle_t h;
+    esp_err_t rc = nvs_open(kNvsNamespace, NVS_READWRITE, &h);
+    if (rc != ESP_OK) {
+        spdlog::warn("[WifiBackend] esp32: nvs_open('wifi') failed restoring credentials: {}",
+                     esp_err_to_name(rc));
+        return;
+    }
+    nvs_set_str(h, kNvsKeySsid, saved.ssid.c_str());
+    nvs_set_str(h, kNvsKeyPsk, saved.psk.c_str());
+    if (saved.confirmed) {
+        nvs_set_u8(h, kNvsKeyConfirmed, 1);
+    } else {
+        nvs_erase_key(h, kNvsKeyConfirmed);
+    }
+    if (saved.boots_without_join != 0) {
+        nvs_set_u32(h, kNvsKeyBootsWithoutJoin, saved.boots_without_join);
+    } else {
+        nvs_erase_key(h, kNvsKeyBootsWithoutJoin);
+    }
+    esp_err_t crc = nvs_commit(h);
+    if (crc != ESP_OK) {
+        spdlog::warn("[WifiBackend] esp32: nvs_commit failed restoring credentials: {}",
+                     esp_err_to_name(crc));
+    }
+    nvs_close(h);
+    spdlog::info("[WifiBackend] esp32: restored the saved WiFi network (portal join failed)");
+}
 
 class WifiBackendEsp : public WifiBackend {
   public:
@@ -1337,6 +1386,15 @@ namespace helix {
 
 void wifi_backend_esp_portal_join_begin(const std::string& ssid, const std::string& psk) {
     std::lock_guard<std::mutex> lock(s_portal_join_mutex);
+    if (!s_portal_saved.taken) {
+        // Before connect_network() overwrites the namespace with this attempt's credentials.
+        s_portal_saved = SavedNetwork{};
+        s_portal_saved.taken = true;
+        s_portal_saved.had_network =
+            wifi_backend_esp_read_stored_credentials(s_portal_saved.ssid, s_portal_saved.psk);
+        wifi_backend_esp_read_join_state(s_portal_saved.confirmed,
+                                         s_portal_saved.boots_without_join);
+    }
     s_portal_join_armed = true;
     s_portal_join_has_credentials = true;
     s_portal_join_ssid = ssid;
@@ -1349,14 +1407,22 @@ void wifi_backend_esp_portal_join_end() {
     s_portal_join_has_credentials = false;
     s_portal_join_ssid.clear();
     s_portal_join_psk.clear();
+    s_portal_saved = SavedNetwork{};
 }
 
 void wifi_backend_esp_abandon_join() {
+    SavedNetwork saved;
     {
         std::lock_guard<std::mutex> lock(s_portal_join_mutex);
         s_portal_join_has_credentials = false;
+        saved = s_portal_saved;
     }
-    wifi_backend_esp_clear_stored_credentials();
+    if (saved.taken && helix::esp::join_confirm::rollback_for(saved.had_network) ==
+                           helix::esp::join_confirm::Rollback::Restore) {
+        restore_saved_network(saved);
+    } else {
+        wifi_backend_esp_clear_stored_credentials();
+    }
     if (WifiBackendEsp* backend = s_steering_backend.load()) {
         backend->abandon_join();
     }

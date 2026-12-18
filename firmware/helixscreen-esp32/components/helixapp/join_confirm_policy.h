@@ -39,4 +39,30 @@ inline BootDecision decide_boot(bool ssid_saved, bool confirmed, uint32_t boots_
     return d;
 }
 
+/// What reading the "joined" flag returned.
+enum class FlagRead { Value, NotFound, Error };
+
+/// Whether the saved network counts as confirmed. A flag that cannot be read is unknown, not
+/// unconfirmed: it reads as confirmed so the boot is not counted and the portal does not reopen
+/// over a network that may work.
+inline bool confirmed_from_flag_read(FlagRead read, uint8_t flag) {
+    switch (read) {
+    case FlagRead::Value:
+        return flag != 0;
+    case FlagRead::NotFound:
+        return false;
+    case FlagRead::Error:
+        return true;
+    }
+    return true;
+}
+
+enum class Rollback { Erase, Restore };
+
+/// What a failed portal join does to the "wifi" namespace. A portal that opened over a saved
+/// network puts that network back; one that opened over none erases what the join wrote.
+inline Rollback rollback_for(bool had_saved_network) {
+    return had_saved_network ? Rollback::Restore : Rollback::Erase;
+}
+
 } // namespace helix::esp::join_confirm
