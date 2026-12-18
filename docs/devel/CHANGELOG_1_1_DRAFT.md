@@ -774,6 +774,9 @@ git log --no-merges --oneline 2ad32dc6e..main --not release/1.0
   with soft filament such as TPU is never unloaded, as on the Snapmaker screen. HelixScreen
   now sends the choice with every print it starts, so a different choice made from another
   app between prints is replaced by HelixScreen's.
+- **Snapmaker U1: set each toolhead's nozzle** - Toolhead settings has a Nozzle size and a
+  Flow type row per toolhead, so a nozzle swap is recorded on the printer without the
+  printer's own screen. The rows lock while a print runs, and a refusal is shown.
 - **Snapmaker U1 with the multiACE mod** (#1426) - keeps its filament screen instead of being
   mistaken for a plain ACE setup.
 - **Power-loss recovery works on Qidi printers (#1716)** - on a Q2, Q1 Pro or Plus 4 running
@@ -1212,6 +1215,11 @@ git log --no-merges --oneline 2ad32dc6e..main --not release/1.0
   with the key at once. The setup wizard shows the field when Test Connection finds a printer
   that requires a login. A printer that refuses the login now says so once, with a button to
   the key, instead of a toast for every request it refused.
+- **Sliced for a Different Setup named a toolhead the print never uses** - the nozzle check
+  now looks only at the toolheads the file prints with.
+- **The fit check knows which nozzle each Snapmaker U1 head really has** - it uses the size
+  and flow type the printer reports, and warns when a file was sliced for High Flow on a
+  standard nozzle or the reverse.
 - **Pressure advance calibration on a Snapmaker U1 checks the heads first** - with
   calibration on, a head holding filament with no material set made the printer pause two
   minutes into the start. The filament check now stops the print before it heats, and

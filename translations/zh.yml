@@ -3770,6 +3770,8 @@ translations:
   "Nozzle heater tuned": "喷嘴加热器已调校"
   Nozzle interval: '喷嘴间隔'
   Nozzle min cannot exceed max: 喷嘴最低温度不能超过最高温度
+  'Nozzle not changed: the printer did not confirm it': '喷嘴未更改：打印机未确认'
+  'Nozzle not changed: {}': '喷嘴未更改：{}'
   Nozzle not reported: '未报告喷嘴'
   Nozzle offset calibration: 喷嘴偏移校准
   Nozzle offset calibration complete: 喷嘴偏移校准完成
@@ -5133,6 +5135,8 @@ translations:
   Slice the file in millimeters.: '请以毫米为单位切片。'
   Sliced colors: 切片颜色
   Sliced for a Different Setup: '为不同配置切片'
+  Sliced for a High Flow nozzle on T{}; the printer has a standard one.: '已按 T{} 的 High Flow 喷嘴切片；打印机装的是标准喷嘴。'
+  Sliced for a standard nozzle on T{}; the printer has High Flow.: '已按 T{} 的标准喷嘴切片；打印机装的是 High Flow 喷嘴。'
   Sliced for a {:g} mm nozzle on T{}; the printer has {:g} mm.: '按 {:g} mm 喷嘴（T{}）切片；打印机为 {:g} mm。'
   Sliced for {}, not {}.: '为 {} 切片，而不是 {}。'
   Slicer: 切片软件

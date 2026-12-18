@@ -3627,14 +3627,12 @@
   <translation tag="Nozzle changed" ja="ノズルを変更しました"/>
   <translation tag="Nozzle clean complete" ja="ノズル清掃完了"/>
   <translation tag="Nozzle clog detected" ja="ノズルの詰まりを検出しました"/>
-  <translation tag="Nozzle diameter" ja="ノズル径"/>
   <translation tag="Nozzle did not reach {} — {} canceled" ja="ノズルが{}に達しませんでした — {}を中止しました"/>
-  <translation tag="Nozzle flow" ja="ノズルフロー"/>
   <translation tag="Nozzle heater tuned" ja="ノズルヒーターを調整しました"/>
   <translation tag="Nozzle interval" ja="ノズルの間隔"/>
   <translation tag="Nozzle min cannot exceed max" ja="ノズル温度の最小値は最大値を超えられません"/>
-  <translation tag="Nozzle not changed: the printer did not confirm it" ja="ノズルは変更されていません: プリンターが確認しませんでした"/>
-  <translation tag="Nozzle not changed: {}" ja="ノズルは変更されていません: {}"/>
+  <translation tag="Nozzle not changed: the printer did not confirm it" ja="ノズルは変更されませんでした：プリンターが確認しませんでした"/>
+  <translation tag="Nozzle not changed: {}" ja="ノズルは変更されませんでした：{}"/>
   <translation tag="Nozzle not reported" ja="ノズルが報告されていません"/>
   <translation tag="Nozzle offset calibration" ja="ノズルオフセット キャリブレーション"/>
   <translation tag="Nozzle offset calibration complete" ja="ノズルオフセットのキャリブレーションが完了しました"/>
@@ -3643,7 +3641,6 @@
   <translation tag="Nozzle offset calibration started..." ja="ノズルオフセットのキャリブレーションを開始しました..."/>
   <translation tag="Nozzle offset calibration timed out" ja="ノズルオフセットのキャリブレーションがタイムアウトしました"/>
   <translation tag="Nozzle size" ja="ノズルサイズ"/>
-  <translation tag="Nozzle size and flow type per head" ja="ツールヘッドごとのノズルサイズとフロータイプ"/>
   <translation tag="Nozzle target set to {}" ja="ノズル目標温度を {} に設定しました"/>
   <translation tag="Nozzle temp must be %d-%s" ja="ノズル温度は %d〜%s にしてください"/>
   <translation tag="Nozzle tip to block top" ja="ノズル先端からヒーターブロック上面まで"/>
@@ -4978,8 +4975,8 @@
   <translation tag="Slice the file in millimeters." ja="ミリ単位でファイルをスライスしてください。"/>
   <translation tag="Sliced colors" ja="スライスした色"/>
   <translation tag="Sliced for a Different Setup" ja="別の構成用にスライスされています"/>
-  <translation tag="Sliced for a High Flow nozzle on T{}; the printer has a standard one." ja="High Flowノズル（T{}）用にスライスされています。プリンターは標準ノズルです。"/>
-  <translation tag="Sliced for a standard nozzle on T{}; the printer has High Flow." ja="標準ノズル（T{}）用にスライスされています。プリンターはHigh Flowノズルです。"/>
+  <translation tag="Sliced for a High Flow nozzle on T{}; the printer has a standard one." ja="T{}のHigh Flowノズル用にスライスされています。プリンターにはスタンダードノズルが付いています。"/>
+  <translation tag="Sliced for a standard nozzle on T{}; the printer has High Flow." ja="T{}のスタンダードノズル用にスライスされています。プリンターにはHigh Flowノズルが付いています。"/>
   <translation tag="Sliced for a {:g} mm nozzle on T{}; the printer has {:g} mm." ja="{:g} mmノズル（T{}）用にスライスされています。プリンターは{:g} mmです。"/>
   <translation tag="Sliced for {}, not {}." ja="{}用にスライスされています。{}用ではありません。"/>
   <translation tag="Slicer" ja="スライサー"/>

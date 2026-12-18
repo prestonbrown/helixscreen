@@ -3770,6 +3770,8 @@ translations:
   "Nozzle heater tuned": "Chauffage de la buse réglé"
   Nozzle interval: 'Intervalle de la buse'
   Nozzle min cannot exceed max: Le minimum de la buse ne peut pas dépasser le maximum
+  'Nozzle not changed: the printer did not confirm it': 'Buse non modifiée : l''imprimante ne l''a pas confirmé'
+  'Nozzle not changed: {}': 'Buse non modifiée : {}'
   Nozzle not reported: 'Buse non signalée'
   Nozzle offset calibration: 'Calibration de l''offset de buse'
   Nozzle offset calibration complete: 'Calibration de l''offset de buse terminée'
@@ -5133,6 +5135,8 @@ translations:
   Slice the file in millimeters.: 'Tranchez le fichier en millimètres.'
   Sliced colors: Couleurs tranchées
   Sliced for a Different Setup: 'Tranché pour une autre configuration'
+  Sliced for a High Flow nozzle on T{}; the printer has a standard one.: 'Découpé pour une buse High Flow sur T{} ; l''imprimante a une buse standard.'
+  Sliced for a standard nozzle on T{}; the printer has High Flow.: 'Découpé pour une buse standard sur T{} ; l''imprimante a une buse High Flow.'
   Sliced for a {:g} mm nozzle on T{}; the printer has {:g} mm.: 'Tranché pour une buse de {:g} mm sur T{} ; l''imprimante a {:g} mm.'
   Sliced for {}, not {}.: 'Tranché pour {}, pas pour {}.'
   Slicer: Trancheur

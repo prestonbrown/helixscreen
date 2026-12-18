@@ -543,8 +543,10 @@ sidecar-vs-file index equality and the loader against the mock
 Compares a file with the printer's own limits and gives findings `{kind, severity, detail}`:
 `out_of_bounds` and `temp_over_max` (block: stop a start), `too_many_tools` (block when the
 file uses more tools than the printer's extruders; warn when it only numbers a tool past the last,
-or only `T` macros raised the count; nothing for a one-tool file on a one-tool printer), `nozzle_mismatch` (warn: the screen asks before a
-start) and `printer_model_mismatch` (note: shown in the file details only). The screen runs it
+or only `T` macros raised the count; nothing for a one-tool file on a one-tool printer), `nozzle_mismatch` and `nozzle_flow_mismatch`
+(both warn: the screen asks before a start, and the plugin never holds one for them; the flow
+finding warns in both directions, High Flow on a standard nozzle and standard on a High Flow
+one) and `printer_model_mismatch` (note: shown in the file details only). The screen runs it
 as a print-start gate and shows it in the file details; the plugin, when opted in, holds a
 slicer's upload-and-print that would be blocked. Acts on a print: opt-in through
 `plugin_features.fit_check_blocks_autostart`, default off, plugin-only. Switch: Settings >
@@ -552,14 +554,15 @@ Safety & Alerts > Hold slicer prints that do not fit.
 
 | File | Role |
 |------|------|
-| `moonraker-plugin/helix_fitcheck.py` | Pure `machine_limits(settings)`, `check_fit(machine, facts)`, `fit_file_from_record(record)`, `may_autostart(enabled, findings)`, `holds_upload(form_args, print_exts)`; `FitCheck` (upload hook, converter gate, `hold_wanted`, notification) |
+| `moonraker-plugin/helix_fitcheck.py` | Pure `machine_limits(settings)`, `machine_with_live_nozzles(limits, live)`, `nozzle_volume_type(value)`, `check_fit(machine, facts)`, `fit_file_from_record(record)`, `may_autostart(enabled, findings)`, `holds_upload(form_args, print_exts)`; `FitCheck` (upload hook, converter gate, `hold_wanted`, notification) |
 | `moonraker-plugin/helix_file_queue.py` | `UPLOAD_HOLD_S`, `already_started`, `start_or_queue`, `store_without_print`, shared with the .3mf converter |
 | `moonraker-plugin/helix_3mf.py` | `Helix3mfConverter.start_gate` / `hold_wanted`: a converted upload-and-print asks the gate, under the same deadline |
-| `include/fit_check.h`, `src/printer/fit_check.cpp` | The C++ twin: `FitSeverity` (Note, Warn, Block), `fit_machine_from_settings`, `check_fit`, `fit_blocks`, `fit_warns`, `fit_worst`, `fit_machine_for_screen`, `fit_head_facts`, `fit_file_from_sources`, `fit_findings_text`; exception-free, compiled for the K-Touch |
+| `include/fit_check.h`, `src/printer/fit_check.cpp` | The C++ twin: `FitSeverity` (Note, Warn, Block), `fit_machine_from_settings`, `check_fit`, `fit_blocks`, `fit_warns`, `fit_worst`, `fit_machine_for_screen`, `fit_machine_with_live_nozzles`, `fit_nozzle_volume_type`, `fit_head_facts`, `fit_file_from_sources`, `fit_findings_text`; exception-free, compiled for the K-Touch |
 | `include/gcode_wait_line.h#heater_target_line` | The heater target lines the head scan reads (M104/M109/M140/M190/SET_HEATER_TEMPERATURE), beside the wait-line classifier |
 | `tests/fixtures/fit_check/cases.json` | The one table both checkers are held to (limit cases and check cases) |
 | `src/printer/print_start_checks.cpp#gate_fit_check` | The gate, right after `printer_stopping_command` in `default_print_start_gates` |
-| `src/printer/print_start_inputs.cpp#current_fit_machine` | Limits from `PrinterDiscovery::fit_machine()` (parsed from `configfile.settings` at discovery), plus the database model, the filament-system rule |
+| `src/printer/print_start_inputs.cpp#current_fit_machine` | Limits from `PrinterDiscovery::fit_machine()` (parsed from `configfile.settings` at discovery), plus the database model, the filament-system rule, then the nozzles the extruders report (`fit_machine_with_live_nozzles`, from `nozzle_size::inputs_from_state`) and the flow types the user set |
+| `moonraker-plugin/helix_fitcheck.py#machine_with_live_nozzles` | One `query_objects` for every configured extruder's `nozzle_diameter` and `nozzle_volume_type` before an upload is judged; a failed query logs at INFO and leaves the config's nozzles to check |
 | `src/ui/print/ui_print_select_detail_view.cpp#refresh_fit_check` | The detail card, above the filament card: `detail_fit_check_severity` (0 no finding, then one past the worst: 1 note, 2 warn, 3 block) and `detail_fit_check_text` (every finding) |
 
 **Limits.** A delta reads `print_radius` (else `delta_radius`), Z from `minimum_z_position`
@@ -567,13 +570,18 @@ Safety & Alerts > Hold slicer prints that do not fit.
 `position_min` (default 0) / `position_max`, widened by `dual_carriage`. Max temps: the hottest
 `extruder*` `max_temp`, `heater_bed` `max_temp`. Tools: extruders and `gcode_macro t<n>`;
 `tool_count_confirmed` holds when the extruders alone give the count. Nozzles:
-`nozzle_diameter` by extruder number.
+`nozzle_diameter` by extruder number. Where an extruder reports its fitted nozzle (`nozzle_diameter`,
+`nozzle_volume_type`: the Snapmaker U1 firmware only, stock Klipper answers null) that replaces
+the config's diameter and gives a flow type; a printer that reports neither is judged by its config.
 
 **Rules.** The file side checks travel bounds when the record has both ends, else print
 bounds; exactly at a limit passes (epsilon 1e-4), one step over fails; a delta fails only when
 a box edge (not a corner) is past the radius. A tool past a confirmed count blocks; past a
-count only `T` macros raised, it warns (Start Anyway). Nozzles compare per extruder over the
-shorter list (0.005 mm). Models compare by ASCII letters and digits, lowercased, and mismatch
+count only `T` macros raised, it warns (Start Anyway). Nozzle sizes (0.005 mm) and flow types
+compare only for the tools the file uses (every tool when it names none), file tool i with
+extruder i, or with the extruder its lane feeds where tool numbers name lanes; a tool with no
+known extruder, and a flow type unknown on either side, check nothing. All size findings come
+before all flow findings. A printer's own filament remapping at print start is not followed. Models compare by ASCII letters and digits, lowercased, and mismatch
 only when neither contains the other. The file's model is `printer_model`, else Cura's
 `TARGET_MACHINE.NAME`, else `MACHINE_NAME`, in that order on both sides
 (`helix_analysis.header_from_config`, `fit_head_facts`); never a preset name such as
@@ -585,8 +593,9 @@ none, so it never reports `printer_model_mismatch`. The gate asks only for a war
 
 **File facts on the screen.** `fit_file_from_sources(record, head, metadata, preview, tools)`:
 the plugin's record (`FileAnalysisRecord::fit`, parsed from `bounds` / `header`) field by field,
-else the 200 KB head scan (`ScanResult::fit_head`), metadata `first_layer_*_temp` and
-`nozzle_diameter`, and `helix::ui::gcode_viewer_get_model_bounds()` (the full parse box or
+else the 200 KB head scan (`ScanResult::fit_head`), metadata `first_layer_*_temp`,
+`nozzle_diameter_list` (a Snapmaker fork's per-extruder sizes, before the single
+`nozzle_diameter`) and `filament_volume_type` (filament i is taken to print on extruder i), and `helix::ui::gcode_viewer_get_model_bounds()` (the full parse box or
 `LayerIndexStats`). A queued start (`fill_file_context`) has the record and metadata only. The
 detail view asks for the record once per open (`request_fit_record`, from `on_activate`); a
 `pending` reply is ignored and the fallback facts stand until the view is opened again, since

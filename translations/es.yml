@@ -3770,6 +3770,8 @@ translations:
   "Nozzle heater tuned": "Calentador de la boquilla ajustado"
   Nozzle interval: 'Intervalo de la boquilla'
   Nozzle min cannot exceed max: El mínimo de la boquilla no puede superar el máximo
+  'Nozzle not changed: the printer did not confirm it': 'Boquilla sin cambiar: la impresora no lo confirmó'
+  'Nozzle not changed: {}': 'Boquilla sin cambiar: {}'
   Nozzle not reported: 'Boquilla no informada'
   Nozzle offset calibration: Calibración del offset de boquilla
   Nozzle offset calibration complete: Calibración del offset de boquilla completada
@@ -5133,6 +5135,8 @@ translations:
   Slice the file in millimeters.: 'Lamina el archivo en milímetros.'
   Sliced colors: Colores laminados
   Sliced for a Different Setup: 'Laminado para otra configuración'
+  Sliced for a High Flow nozzle on T{}; the printer has a standard one.: 'Laminado para una boquilla High Flow en T{}; la impresora tiene una estándar.'
+  Sliced for a standard nozzle on T{}; the printer has High Flow.: 'Laminado para una boquilla estándar en T{}; la impresora tiene High Flow.'
   Sliced for a {:g} mm nozzle on T{}; the printer has {:g} mm.: 'Laminado para una boquilla de {:g} mm en T{}; la impresora tiene {:g} mm.'
   Sliced for {}, not {}.: 'Laminado para {}, no para {}.'
   Slicer: Laminador

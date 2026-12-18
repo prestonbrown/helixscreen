@@ -106,7 +106,7 @@ them, but nothing reads them and they are not subscribed.
 
 | Klipper object | Fields used | Meaning |
 |----------------|-------------|---------|
-| `extruder`, `extruder1`-`extruder3` | `state`, `park_pin`, `active_pin`, `activating_move`, `extruder_offset`, `switch_count`, `retry_count`, `error_count` | Per-tool toolchanger state (`ExtruderToolState`) |
+| `extruder`, `extruder1`-`extruder3` | `state`, `park_pin`, `active_pin`, `activating_move`, `extruder_offset`, `switch_count`, `retry_count`, `error_count`, `nozzle_diameter`, `nozzle_volume_type` | Per-tool toolchanger state (`ExtruderToolState`); the last two are the head's fitted nozzle (see [Fitted Nozzles](#fitted-nozzles)) |
 | `toolhead` | `extruder` | Which extruder the carriage holds — authority for the active tool |
 | `filament_detect` | `info` (per-channel RFID array), `state` (`[int x4]`) | Spool metadata per channel; `state` is the entrance/tag reading, which reads 0 once filament is fed through to the toolhead — it is not a lane-presence signal |
 | `filament_feed left` / `filament_feed right` | per-`extruder{N}`: `filament_detected`, `channel_state`, `channel_error` | Port/buffer presence, the feed state machine, per-channel errors |
@@ -781,6 +781,12 @@ sides in its query and subscribe, so the rows show from the start.
 What the stock screen sends for its toggle has not been captured; `FEED_AUTO ... AUTO=` is read
 from Snapmaker's open-source `u1-klipper`, where nothing else changes the mode. Not yet run on a U1.
 
+#### Fitted Nozzles
+
+Each head carries a swappable nozzle, and the firmware keeps what is fitted outside `printer.cfg`: a persistent per-extruder file holds the head's `diameter` and `volume_type` (defaults 0.4 and `standard`). `configfile.settings` keeps the config's `nozzle_diameter`, so a printer with a 0.2, two 0.4 High Flow and a 0.6 nozzle reads 0.4 four times there. The extruder objects report the truth: `nozzle_diameter` (mm, a number) and `nozzle_volume_type` (`standard` or `high_flow`); stock Klipper has neither and answers null.
+
+HelixScreen reads both fields from the subscription into `PrinterState`'s per-extruder info, and everything that needs a head's nozzle asks that one reader (`nozzle_size::inputs_from_state`): the Toolhead settings rows, and the file fit check, which prefers the reported nozzle to the config's and compares the file only against the heads it prints with (`fit_machine_with_live_nozzles`, [HelixPrint plugin doc](HELIXPRINT_PLUGIN.md#file-fits-printer-check-fit_check_blocks_autostart-v1)). The flow-type mismatch only warns, in both directions. The firmware's own check (`print_task_config.py`, run only for the `SET_PRINT_TASK_PARAMETERS` command Snapmaker's Orca writes) is stricter: it refuses a used head whose diameter differs (code 14) or whose file flow type differs while the head is not `high_flow` (code 19). The backend keeps its own copy in `ExtruderToolState` only for the runout-other-head check.
+
 #### Changing a Head's Nozzle
 
 The firmware takes a nozzle change through the webhook `control/nozzle_properties` (`_handle_control_nozzle_properties` in `<klipper>/klippy/kinematics/extruder.py`), which Moonraker proxies as `printer.control.nozzle_properties` with `{"extruder": <head>, "diameter": <mm>, "volume_type": "standard" | "high_flow"}`. `diameter` is required even to change only the flow type: without it the handler's `get_float` fails and the call is refused with `float() argument must be a string or a real number, not 'NoneType'`. `volume_type` is optional. It refuses while `print_stats.state` is `printing` or `paused`, and accepts only the diameters 0.2, 0.4, 0.6 and 0.8 and the two flow types, compared exactly. A refusal is not a JSON-RPC error: the reply is a successful one whose result is `{"state": "error", "message": "..."}`, so `{"state": "success"}` is the only answer that means the change was made. Setting 0.2 mm on a head whose loaded filament the firmware will not print through that nozzle clears the head's `print_task_config` filament info (`_set_nozzle_diameter`, `FilamentParameters.is_allow_to_print` in `<klipper>/klippy/extras/filament_parameters.py`: a type starting `PA` or `PC`, TPU, PVA, PEBA, any `-CF` or `-GF` type, or the Glow, Marble, Wood, Starlight and Aero sub-types). The firmware has High Flow parameters only for 0.4 mm: `FilamentParameters` uses the standard table at every other diameter, whatever the flow type says.
@@ -798,6 +804,7 @@ Mock: `MoonrakerClientMock::set_nozzle_properties` keeps the firmware's checks a
 | `src/printer/printer_discovery_parse.cpp` | `filament_detect` detection + registration order (MMU wins over stock U1) |
 | `include/snapmaker_resume.h` + `src/printer/snapmaker_resume.cpp` | Terminal-pause matchers (dirty bed vs runout) and coded-error `msg` extraction |
 | `include/snapmaker_nozzle_offset.h` + `src/printer/snapmaker_nozzle_offset.cpp` | Toolhead offset calibration: capability check, step plan, `Runner` |
+| `include/snapmaker_nozzle_properties.h` + `src/printer/snapmaker_nozzle_properties.cpp` | The per-head nozzle call as pure functions: option text, the params a pick sends (`change_params`), reading the reply (`read_reply`) |
 | `include/ui_snapmaker_nozzle_offset_overlay.h` + `src/ui/calibration/ui_snapmaker_nozzle_offset_overlay.cpp` | The guided flow's overlay, registered by `src/ui/filament/ui_snapmaker_device_flows.cpp` |
 | `include/batch_feed_reconcile.h` | Connect-time cleanup of a firmware batch left in the `doing` state |
 | `include/snapmaker_print_preferences.h` | `PrintPreferences` read/write model for the firmware prefs surfaced as device actions, plus each head's `filament_soft` |
@@ -845,6 +852,9 @@ Mock: `MoonrakerClientMock::set_nozzle_properties` keeps the firmware's checks a
 4. Batch load/unload (both script shapes, the dispatch-id END recovery, and
    `batch_feed_reconcile`) and the per-filament temperature capture are source-derived only -
    none of it has run on the rig yet.
+5. The nozzle change is source-derived and mock-tested only: the reply shape through
+   Moonraker's proxy, the refusal while printing and the extruder status update after a
+   change have not been checked on the rig.
 6. The extruder toolchanger fields (`state`, `park_pin`, `active_pin`, `activating_move`)
    are subscribed from source and mock tests only: no frame sequence across a real tool
    change or park has been captured on the rig.
@@ -894,6 +904,7 @@ All commands are registered in `PrintTaskConfig.__init__` (lines 111–137). Con
 | `INNER_AUTO_REPLENISH_FILAMENT` | `EXTRUDER=<0..3>` | Internal: find a matching head and continue print | n/a (internal, paused only) |
 | `INNER_PRINT_END` | *(none)* | Internal: sets `is_exec_print_end_action=True` | n/a (internal) |
 | webhook `print_task_config/set_print_preferences` | JSON-RPC params | Moonraker endpoint mirroring a subset of prefs | n/a |
+| JSON-RPC `printer.control.nozzle_properties` | `{extruder, diameter \| volume_type}` | A head's fitted nozzle, from the Toolhead settings overlay (`src/printer/ams_backend_snapmaker.cpp#send_nozzle_change`; reply read by `src/printer/snapmaker_nozzle_properties.cpp#read_reply`) | n/a |
 
 #### `SET_PRINT_EXTRUDER_MAP` — the remap primitive
 ```python

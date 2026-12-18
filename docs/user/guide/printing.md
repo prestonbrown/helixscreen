@@ -184,11 +184,15 @@ When you open a file, HelixScreen compares it with your printer's own limits and
 | Heats the nozzle or bed above the printer's limit | The slicer profile asks for more than the printer's heater allows | Blocked |
 | Uses a tool the printer doesn't have | For example T0, T1 and T2 on a two-extruder printer with no filament system | Blocked when the file uses more tools than the printer has extruders. A warning with **Start Anyway** when the file only numbers a tool past the last (T3 alone on a two-extruder printer) or tool macros, not extruders, give the printer's tool count. A single-extruder printer prints any file that uses one tool, whatever its number, since slicers number a one-filament file by its filament slot. Tools are counted from the tool changes the file actually sends, so a multicolor file sliced with manual filament changes (the printer pauses for you to swap filament) prints on a single-extruder printer, as long as the slicer marked each change (OrcaSlicer's **Manual Filament Change** does). A file that changes tools through a macro (such as `SELECT_TOOL`), or only pauses between colors, is judged on the colors it uses. Without the HelixPrint plugin, the screen reads the whole file for its tool changes when the number of filaments alone would stop it, so such a file can take a moment longer to start |
 | Sliced for a different nozzle size | The slicer assumed a 0.6 mm nozzle and the printer is set up for 0.4 mm | Warning, with **Start Anyway** |
+| Sliced for a High Flow nozzle on a standard one | The slicer assumed a High Flow nozzle and the printer reports a standard one | Warning, with **Start Anyway** |
+| Sliced for a standard nozzle on a High Flow one | The slicer assumed a standard nozzle and the printer reports High Flow | Warning, with **Start Anyway** |
 | Sliced for a different printer | The slicer profile names another printer model (not your own preset name) | Shown in the card only; Print is not interrupted |
 
 On a Creality K1, K1C or K1 Max with the CFS upgrade, the CFS takes 5 mm of the bed's Y travel, so the check allows 5 mm less in Y while the CFS is connected.
 
 A blocked file shows **File Does Not Fit This Printer**, naming each problem; re-slice it with a profile made for this printer. A nozzle mismatch alone shows **Sliced for a Different Setup**.
+
+Nozzle checks cover only the toolheads the file prints with. On a printer that reports the nozzle fitted to each toolhead (the Snapmaker U1), the check uses that nozzle's size and flow type instead of the printer's configuration.
 
 How much HelixScreen can see depends on whether the [HelixPrint plugin](helixprint-plugin.md) is installed:
 

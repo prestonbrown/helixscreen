@@ -3770,6 +3770,8 @@ translations:
   "Nozzle heater tuned": "ノズルヒーターを調整しました"
   Nozzle interval: 'ノズルの間隔'
   Nozzle min cannot exceed max: ノズル温度の最小値は最大値を超えられません
+  'Nozzle not changed: the printer did not confirm it': 'ノズルは変更されませんでした：プリンターが確認しませんでした'
+  'Nozzle not changed: {}': 'ノズルは変更されませんでした：{}'
   Nozzle not reported: 'ノズルが報告されていません'
   Nozzle offset calibration: ノズルオフセット キャリブレーション
   Nozzle offset calibration complete: ノズルオフセットのキャリブレーションが完了しました
@@ -5133,6 +5135,8 @@ translations:
   Slice the file in millimeters.: 'ミリ単位でファイルをスライスしてください。'
   Sliced colors: スライスした色
   Sliced for a Different Setup: '別の構成用にスライスされています'
+  Sliced for a High Flow nozzle on T{}; the printer has a standard one.: 'T{}のHigh Flowノズル用にスライスされています。プリンターにはスタンダードノズルが付いています。'
+  Sliced for a standard nozzle on T{}; the printer has High Flow.: 'T{}のスタンダードノズル用にスライスされています。プリンターにはHigh Flowノズルが付いています。'
   Sliced for a {:g} mm nozzle on T{}; the printer has {:g} mm.: '{:g} mmノズル（T{}）用にスライスされています。プリンターは{:g} mmです。'
   Sliced for {}, not {}.: '{}用にスライスされています。{}用ではありません。'
   Slicer: スライサー
