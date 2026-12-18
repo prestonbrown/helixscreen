@@ -72,6 +72,9 @@ struct BootFacts {
     /// retry_start) when this start began: the wait ran out, or the power was cycled during it.
     bool start_wait = false;
     ResetCause reset = ResetCause::Other;
+    /// An NVS write this start failed: counts and one-shot flags may not stick, so nothing is
+    /// retried on their strength.
+    bool store_failed = false;
     /// A last good release is recorded that a reinstall would still offer
     /// (choose_reinstall()), and it is not the version in ota_0.
     bool other_good_release = false;

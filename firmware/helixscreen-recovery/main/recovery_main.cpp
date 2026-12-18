@@ -446,18 +446,23 @@ extern "C" void app_main(void) {
         good && recovery_install::good_failures() < recovery::kGoodRecordAttempts &&
         recovery_install::good_tries() < recovery::kGoodRecordTries &&
         !(facts.image_verifies && recovery::same_version(good->version, app_version(app)));
-    const recovery::Plan plan = recovery::plan(facts);
+    facts.store_failed = recovery_install::write_failed();
+    recovery::Plan plan = recovery::plan(facts);
     recovery_install::store_unconfirmed(plan.unconfirmed);
+    if (recovery_install::write_failed() && !facts.store_failed) {
+        facts.store_failed = true;
+        plan = recovery::plan(facts);
+    }
     ESP_LOGI(kTag,
              "request %d (attempts %d), image %s, state %d, wifi %d, crashes %d, interrupted %d%s, "
-             "reset %d, unconfirmed %d: action %d%s%s; "
+             "reset %d, unconfirmed %d%s: action %d%s%s; "
              "heap %u free, %u largest",
              facts.request_present, facts.request_attempts,
              facts.image_verifies ? "verifies" : "does not verify", static_cast<int>(facts.state),
              facts.wifi_saved, facts.crashes, facts.interrupted,
              facts.retry_granted ? " (retry granted)" : "", static_cast<int>(facts.reset),
-             facts.unconfirmed, static_cast<int>(plan.action),
-             plan.provision_first ? ", WiFi setup first" : "",
+             facts.unconfirmed, facts.store_failed ? ", NVS writes failing" : "",
+             static_cast<int>(plan.action), plan.provision_first ? ", WiFi setup first" : "",
              plan.drop_request ? ", request dropped" : "",
              static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_8BIT)),
              static_cast<unsigned>(heap_caps_get_largest_free_block(MALLOC_CAP_8BIT)));

@@ -96,13 +96,26 @@ uint8_t read_u8(const char* key) {
     return n;
 }
 
+bool s_write_failed = false;
+
+// Logs a failed NVS write and remembers it for write_failed().
+void note_write(const char* key, esp_err_t err) {
+    if (err == ESP_OK)
+        return;
+    s_write_failed = true;
+    ESP_LOGE(kTag, "storing %s failed: %s", key, esp_err_to_name(err));
+}
+
 void write_u8(const char* key, int n) {
     nvs_handle_t h;
-    if (nvs_open(kNamespace, NVS_READWRITE, &h) != ESP_OK)
-        return;
-    nvs_set_u8(h, key, static_cast<uint8_t>(n > 255 ? 255 : n));
-    nvs_commit(h);
-    nvs_close(h);
+    esp_err_t err = nvs_open(kNamespace, NVS_READWRITE, &h);
+    if (err == ESP_OK) {
+        err = nvs_set_u8(h, key, static_cast<uint8_t>(n > 255 ? 255 : n));
+        if (err == ESP_OK)
+            err = nvs_commit(h);
+        nvs_close(h);
+    }
+    note_write(key, err);
 }
 
 // Reads a one-shot flag and clears it.
@@ -167,11 +180,14 @@ bool read_string(const char* key, std::string& out) {
 
 void write_string(const char* key, const std::string& value) {
     nvs_handle_t h;
-    if (nvs_open(kNamespace, NVS_READWRITE, &h) != ESP_OK)
-        return;
-    if (nvs_set_str(h, key, value.c_str()) == ESP_OK)
-        nvs_commit(h);
-    nvs_close(h);
+    esp_err_t err = nvs_open(kNamespace, NVS_READWRITE, &h);
+    if (err == ESP_OK) {
+        err = nvs_set_str(h, key, value.c_str());
+        if (err == ESP_OK)
+            err = nvs_commit(h);
+        nvs_close(h);
+    }
+    note_write(key, err);
 }
 
 std::optional<recovery::InstallRecord> read_record(const char* key) {
@@ -349,6 +365,10 @@ bool record_running(const std::string& running_version) {
     write_u8(kKeyGoodFailures, 0);
     write_u8(kKeyGoodTries, 0);
     return true;
+}
+
+bool write_failed() {
+    return s_write_failed;
 }
 
 int interrupted() {

@@ -256,7 +256,8 @@ host tests (`[ota_update]`, `[recovery_plan]`); the board's side is `components/
   another version (an update whose own start draws more than the supply carries), else waits on the "too weak to start HelixScreen"
   notice (1, 4, then 24 hours, then one more start; a power cycle during the wait, NVS `start_wait`, starts it once
   more at once), and any other reset counts as a failed start. A panic or
-  watchdog reset is always a failed start. The count clears when an install activates or the app hands off.
+  watchdog reset is always a failed start. A failed NVS write is logged, and while one has failed no start is
+  retried on a count or flag that may not have stuck. The count clears when an install activates or the app hands off.
 - Recovery reads a manifest of at most 32 KB (`ota::kMaxRecoveryManifestBytes`, checked for every release by
   `check-esp32-manifest.sh`), only with a declared length and when the heap can hold it while it is parsed.
 - Recovery joins the WiFi network the app saved (NVS `wifi`, `ssid`/`psk`). With none, it opens the

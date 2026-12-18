@@ -597,6 +597,23 @@ TEST_CASE("Recovery plan: a power cycle during the weak-supply wait starts the a
     CHECK(plan(f).action == Action::Reinstall);
 }
 
+TEST_CASE("Recovery plan: a cut start is not retried when NVS will not store the count",
+          "[recovery_plan]") {
+    // The count would never grow: every retry would look like the first.
+    BootFacts f = aborted_start(ResetCause::PowerOn, 0);
+    f.store_failed = true;
+    const Plan cut = plan(f);
+    CHECK(cut.action == Action::Reinstall);
+    CHECK_FALSE(cut.retry_start);
+    f.reset = ResetCause::Brownout;
+    CHECK(plan(f).action == Action::PowerTooWeak);
+    // A grant that cannot be cleared would grant every start.
+    f.reset = ResetCause::Other;
+    f.start_wait = true;
+    f.retry_granted = true;
+    CHECK(plan(f).action != Action::BootMain);
+}
+
 TEST_CASE("Recovery plan: a start that confirmed clears the retries", "[recovery_plan]") {
     for (SlotState s : {SlotState::Valid, SlotState::NoEntry}) {
         BootFacts f = facts(false, true, s, true);
