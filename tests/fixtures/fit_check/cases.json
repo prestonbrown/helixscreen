@@ -2544,6 +2544,67 @@
       "findings": []
     },
     {
+      "name": "a file listing more flow types than the printer reports is judged only where both list one",
+      "machine": {
+        "kinematics": "corexy",
+        "axis_min": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "axis_max": [
+          270.0,
+          270.0,
+          270.0
+        ],
+        "print_radius": null,
+        "max_extruder_temp": 300.0,
+        "max_bed_temp": 100.0,
+        "tool_count": null,
+        "tool_count_confirmed": true,
+        "nozzle_diameters": [
+          0.4,
+          0.4
+        ],
+        "nozzle_volume_types": [
+          "standard",
+          "high_flow"
+        ],
+        "model": ""
+      },
+      "file": {
+        "print": null,
+        "travel": null,
+        "max_hotend_temp": null,
+        "max_bed_temp": null,
+        "tools": [],
+        "nozzle_diameters": [
+          0.4,
+          0.4,
+          0.4,
+          0.4
+        ],
+        "nozzle_volume_types": [
+          "high_flow",
+          "high_flow",
+          "high_flow",
+          "high_flow"
+        ],
+        "printer_model": null
+      },
+      "findings": [
+        {
+          "kind": "nozzle_flow_mismatch",
+          "severity": "warn",
+          "detail": {
+            "tool": 0,
+            "file": "high_flow",
+            "printer": "standard"
+          }
+        }
+      ]
+    },
+    {
       "name": "a nozzle that differs on a tool the file uses warns",
       "machine": {
         "kinematics": "corexy",
