@@ -68,6 +68,32 @@ int power_retry_delay_s(int interrupted) {
 Plan plan(const BootFacts& facts) {
     Plan out;
     const bool intact = slot_intact(facts);
+    const bool confirmed = facts.state == SlotState::Valid || facts.state == SlotState::NoEntry;
+    out.unconfirmed = confirmed ? 0 : facts.unconfirmed;
+    // A whole app whose start a power cut or sag stopped before it confirmed did not fail: start
+    // it again, with no download. Past the retries a start that browned out waits like an install
+    // that keeps dying, and one the power cut otherwise counts as failed.
+    const bool start_cut =
+        !facts.request_present && facts.image_verifies && facts.state == SlotState::Aborted;
+    if (start_cut) {
+        const bool power_cut =
+            facts.reset == ResetCause::PowerOn || facts.reset == ResetCause::Brownout;
+        const bool waited = facts.retry_granted && facts.unconfirmed >= kUnconfirmedRetries;
+        if ((power_cut && facts.unconfirmed < kUnconfirmedRetries) || waited) {
+            out.action = Action::BootMain;
+            out.retry_start = true;
+            out.unconfirmed = facts.unconfirmed + 1;
+            return out;
+        }
+        if (facts.reset == ResetCause::Brownout) {
+            out.action = Action::PowerTooWeak;
+            out.retry_start = true;
+            out.portal_allowed = false;
+            out.power_wait_s =
+                power_retry_delay_s(kInterruptedLimit + facts.unconfirmed - kUnconfirmedRetries);
+            return out;
+        }
+    }
     if (facts.crashes >= kCrashLimit && intact) {
         out.action = Action::BootMain;
         return out;
@@ -75,6 +101,7 @@ Plan plan(const BootFacts& facts) {
     if (facts.interrupted >= kInterruptedLimit && !intact && !facts.retry_granted) {
         out.action = Action::PowerTooWeak;
         out.portal_allowed = false;
+        out.power_wait_s = power_retry_delay_s(facts.interrupted);
         return out;
     }
     out.portal_allowed = !(facts.request_present && intact);

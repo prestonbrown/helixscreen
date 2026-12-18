@@ -43,6 +43,7 @@ constexpr char kKeyGoodTries[] = "good_try";
 constexpr char kKeyInterrupted[] = "interrupted";
 constexpr char kKeyRunning[] = "running";
 constexpr char kKeyRetryGrant[] = "retry_ok";
+constexpr char kKeyUnconfirmed[] = "unconfirmed";
 
 bool fetch_small(const std::string& url, std::size_t cap, std::string& body, std::string& error) {
     esp::EspHttpSource source;
@@ -346,6 +347,15 @@ int interrupted() {
 
 void store_interrupted(int n) {
     write_u8(kKeyInterrupted, n);
+}
+
+int unconfirmed() {
+    return read_u8(kKeyUnconfirmed);
+}
+
+void store_unconfirmed(int n) {
+    if (unconfirmed() != n)
+        write_u8(kKeyUnconfirmed, n);
 }
 
 bool attempt_running() {

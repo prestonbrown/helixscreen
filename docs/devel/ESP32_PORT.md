@@ -245,6 +245,11 @@ host tests (`[ota_update]`, `[recovery_plan]`); the board's side is `components/
   dim "power supply is too weak" notice that retries after 1, 4, then 24 hours; recovery's backlight is a fixed 40%; ota_0 is written header-last, so a cut or refused install never
   leaves a bootable image; the setup portal retries the saved network every 3 minutes and gives up
   after 20. A confirmed app clears any request left in NVS.
+- Every start recovery hands to the app must confirm (about 7 s in), or the bootloader marks it aborted. A start
+  cut by a power-on or brownout reset did not fail: recovery starts the same image again, with no download, up to
+  twice (`recovery::kUnconfirmedRetries`). Past that a brownout waits on the "too weak to start HelixScreen"
+  notice (1, 4, then 24 hours, then one more start), and any other reset counts as a failed start. A panic or
+  watchdog reset is always a failed start. The count clears when an install activates or the app hands off.
 - Recovery reads a manifest of at most 32 KB (`ota::kMaxRecoveryManifestBytes`, checked for every release by
   `check-esp32-manifest.sh`), only with a declared length and when the heap can hold it while it is parsed.
 - Recovery joins the WiFi network the app saved (NVS `wifi`, `ssid`/`psk`). With none, it opens the

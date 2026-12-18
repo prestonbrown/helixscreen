@@ -146,6 +146,18 @@ void show_progress(int percent) {
     restart_after(500);
 }
 
+recovery::ResetCause reset_cause(esp_reset_reason_t reason) {
+    switch (reason) {
+    case ESP_RST_POWERON:
+    case ESP_RST_EXT:
+        return recovery::ResetCause::PowerOn;
+    case ESP_RST_BROWNOUT:
+        return recovery::ResetCause::Brownout;
+    default:
+        return recovery::ResetCause::Other;
+    }
+}
+
 SlotState slot_state(const esp_partition_t* app) {
     esp_ota_img_states_t state;
     if (esp_ota_get_state_partition(app, &state) != ESP_OK)
@@ -218,8 +230,10 @@ ota::ApplyResult install_release(const ota::Release& release, int& http_status) 
     std::string error;
     const ota::ApplyResult result =
         recovery_install::install(release, show_progress, error, http_status);
-    if (result == ota::ApplyResult::Activated)
+    if (result == ota::ApplyResult::Activated) {
+        recovery_install::store_unconfirmed(0);
         return result;
+    }
     ESP_LOGE(kTag, "install %s: %s", release.version.c_str(), error.c_str());
     show("Install failed", "v" + release.version + ": " + error + "\n\nRetrying in a minute.",
          RECOVERY_INK_ERROR);
@@ -356,13 +370,12 @@ void install_requested(const esp::handoff::Request& request, const esp_partition
     restart_after(kRetryMs);
 }
 
-// Every try is another erase and another sag: no WiFi and a dim screen until the wait runs out,
-// then one more attempt. There is no wall clock (no RTC battery, no network time), so the notice
-// counts down, and a power cycle starts the wait again.
-[[noreturn]] void wait_for_power_retry(int interrupted) {
+// Every try is another sag, and an install another erase: no WiFi and a dim screen until the wait
+// runs out, then one more attempt. There is no wall clock (no RTC battery, no network time), so
+// the notice counts down, and a power cycle starts the wait again.
+[[noreturn]] void wait_for_power_retry(int wait_s, bool starting) {
     recovery_display_backlight(kPowerNoticeBacklight);
-    const int64_t wait_s = recovery::power_retry_delay_s(interrupted);
-    const int64_t until_us = esp_timer_get_time() + wait_s * 1000000;
+    const int64_t until_us = esp_timer_get_time() + static_cast<int64_t>(wait_s) * 1000000;
     while (true) {
         const int64_t left_min = (until_us - esp_timer_get_time()) / 60000000;
         if (left_min < 0)
@@ -371,9 +384,9 @@ void install_requested(const esp::handoff::Request& request, const esp_partition
                                                       std::to_string(left_min % 60) + " min"
                                                 : std::to_string(left_min) + " min";
         show("Recovery",
-             "The power supply is too weak to install an update. Use a stronger supply, or "
-             "reinstall over USB.\n\nNext try in " +
-                 left + ".",
+             std::string(starting ? "The power supply is too weak to start HelixScreen. "
+                                  : "The power supply is too weak to install an update. ") +
+                 "Use a stronger supply, or reinstall over USB.\n\nNext try in " + left + ".",
              RECOVERY_INK_ERROR);
         vTaskDelay(pdMS_TO_TICKS(60 * 1000));
     }
@@ -411,15 +424,19 @@ extern "C" void app_main(void) {
     recovery_install::store_interrupted(facts.interrupted);
     recovery_install::set_attempt_running(false);
     facts.retry_granted = recovery_install::take_retry_grant();
+    facts.reset = reset_cause(esp_reset_reason());
+    facts.unconfirmed = recovery_install::unconfirmed();
     const recovery::Plan plan = recovery::plan(facts);
+    recovery_install::store_unconfirmed(plan.unconfirmed);
     ESP_LOGI(kTag,
-             "request %d (attempts %d), image %s, state %d, wifi %d, crashes %d, interrupted %d%s: "
-             "action %d%s%s; "
+             "request %d (attempts %d), image %s, state %d, wifi %d, crashes %d, interrupted %d%s, "
+             "reset %d, unconfirmed %d: action %d%s%s; "
              "heap %u free, %u largest",
              facts.request_present, facts.request_attempts,
              facts.image_verifies ? "verifies" : "does not verify", static_cast<int>(facts.state),
              facts.wifi_saved, facts.crashes, facts.interrupted,
-             facts.retry_granted ? " (retry granted)" : "", static_cast<int>(plan.action),
+             facts.retry_granted ? " (retry granted)" : "", static_cast<int>(facts.reset),
+             facts.unconfirmed, static_cast<int>(plan.action),
              plan.provision_first ? ", WiFi setup first" : "",
              plan.drop_request ? ", request dropped" : "",
              static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_8BIT)),
@@ -427,10 +444,14 @@ extern "C" void app_main(void) {
 
     if (plan.drop_request)
         esp::handoff::clear_request();
-    if (plan.action == Action::BootMain)
+    if (plan.action == Action::BootMain) {
+        if (plan.retry_start)
+            show("Recovery", "HelixScreen restarted before it finished starting. Starting it "
+                             "again...");
         boot_app();
+    }
     if (plan.action == Action::PowerTooWeak)
-        wait_for_power_retry(facts.interrupted);
+        wait_for_power_retry(plan.power_wait_s, plan.retry_start);
     // Marked and counted before WiFi and the download, the two biggest loads: an attempt the board
     // dies in counts as well, whatever the reset reason. clear_request() ends the request's count
     // once the install activates.

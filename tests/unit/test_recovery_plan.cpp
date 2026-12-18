@@ -467,3 +467,85 @@ TEST_CASE("Recovery plan: the wait before another attempt grows to a day", "[rec
     CHECK(power_retry_delay_s(kInterruptedLimit + 2) == 24 * 60 * 60);
     CHECK(power_retry_delay_s(kInterruptedLimit + 9) == 24 * 60 * 60);
 }
+
+namespace {
+
+// A whole app whose start never confirmed: the bootloader marked it aborted at a reset.
+BootFacts aborted_start(ResetCause reset, int unconfirmed) {
+    BootFacts f = facts(false, true, SlotState::Aborted, true);
+    f.reset = reset;
+    f.unconfirmed = unconfirmed;
+    return f;
+}
+
+} // namespace
+
+TEST_CASE("Recovery plan: a start cut by the power is tried again, a crash is not",
+          "[recovery_plan]") {
+    for (ResetCause reset : {ResetCause::PowerOn, ResetCause::Brownout}) {
+        const Plan p = plan(aborted_start(reset, 0));
+        CHECK(p.action == Action::BootMain);
+        CHECK(p.retry_start);
+        CHECK(p.unconfirmed == 1);
+    }
+    // The app's own panic or watchdog: it failed, and the failed path reinstalls.
+    const Plan crash = plan(aborted_start(ResetCause::Other, 0));
+    CHECK(crash.action == Action::Reinstall);
+    CHECK_FALSE(crash.retry_start);
+    CHECK(crash.unconfirmed == 0);
+
+    // An image that does not verify has nothing to start.
+    BootFacts broken = aborted_start(ResetCause::PowerOn, 0);
+    broken.image_verifies = false;
+    CHECK(plan(broken).action == Action::Reinstall);
+}
+
+TEST_CASE("Recovery plan: a start cut by the power is tried twice, then it failed",
+          "[recovery_plan]") {
+    const Plan second = plan(aborted_start(ResetCause::PowerOn, kUnconfirmedRetries - 1));
+    CHECK(second.action == Action::BootMain);
+    CHECK(second.unconfirmed == kUnconfirmedRetries);
+
+    const Plan third = plan(aborted_start(ResetCause::PowerOn, kUnconfirmedRetries));
+    CHECK(third.action == Action::Reinstall);
+    CHECK_FALSE(third.retry_start);
+}
+
+TEST_CASE("Recovery plan: a start that keeps browning out waits, then starts again",
+          "[recovery_plan]") {
+    const Plan wait = plan(aborted_start(ResetCause::Brownout, kUnconfirmedRetries));
+    CHECK(wait.action == Action::PowerTooWeak);
+    CHECK(wait.retry_start);
+    CHECK_FALSE(wait.portal_allowed);
+    CHECK(wait.power_wait_s == 60 * 60);
+
+    // The wait ran out (the restart after it is a software reset): start the app once more.
+    BootFacts granted = aborted_start(ResetCause::Other, kUnconfirmedRetries + 1);
+    granted.retry_granted = true;
+    const Plan again = plan(granted);
+    CHECK(again.action == Action::BootMain);
+    CHECK(again.retry_start);
+    CHECK(again.unconfirmed == kUnconfirmedRetries + 2);
+
+    // Each later brownout waits longer.
+    CHECK(plan(aborted_start(ResetCause::Brownout, kUnconfirmedRetries + 1)).power_wait_s ==
+          4 * 60 * 60);
+    CHECK(plan(aborted_start(ResetCause::Brownout, kUnconfirmedRetries + 5)).power_wait_s ==
+          24 * 60 * 60);
+
+    // Installs that keep dying wait by their own count.
+    BootFacts installs = facts(false, false, SlotState::NoEntry, true);
+    installs.interrupted = kInterruptedLimit + 1;
+    CHECK(plan(installs).power_wait_s == 4 * 60 * 60);
+}
+
+TEST_CASE("Recovery plan: a start that confirmed clears the retries", "[recovery_plan]") {
+    for (SlotState s : {SlotState::Valid, SlotState::NoEntry}) {
+        BootFacts f = facts(false, true, s, true);
+        f.reset = ResetCause::PowerOn;
+        f.unconfirmed = kUnconfirmedRetries;
+        const Plan p = plan(f);
+        CHECK(p.unconfirmed == 0);
+        CHECK_FALSE(p.retry_start);
+    }
+}

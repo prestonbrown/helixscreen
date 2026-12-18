@@ -36,6 +36,11 @@ ota::ApplyResult install(const ota::Release& release, const std::function<void(i
 int interrupted();
 void store_interrupted(int n);
 
+/// Starts of the app cut by the power and tried again since it last confirmed
+/// (recovery::Plan::unconfirmed).
+int unconfirmed();
+void store_unconfirmed(int n);
+
 /// Set while an attempt (WiFi join and download) runs and cleared on every outcome recovery
 /// handles, so one still set at the next start was cut short.
 bool attempt_running();

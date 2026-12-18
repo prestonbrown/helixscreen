@@ -44,6 +44,17 @@ inline constexpr int kGoodRecordTries = 5;
 /// reason) or brownout resets, with no app to boot, before recovery stops trying: each try is
 /// another erase and another sag on a supply that cannot carry the board.
 inline constexpr int kInterruptedLimit = 3;
+/// Starts of a whole app cut by a power-on or brownout reset before it confirmed, started again
+/// before the start counts as failed. The bootloader marks any start that never confirmed
+/// aborted; a panic or watchdog reset is the app's own failure and is never retried.
+inline constexpr int kUnconfirmedRetries = 2;
+
+/// Why the board last reset, as far as the plan cares.
+enum class ResetCause {
+    Other,    ///< software restart, panic, watchdog: the code that ran chose or caused it
+    PowerOn,  ///< power applied or the EN pin pulled (an ESP32-S3 reports both as power-on)
+    Brownout, ///< the supply sagged below the brownout detector
+};
 
 struct BootFacts {
     bool request_present = false; ///< the main app asked for an install
@@ -54,6 +65,8 @@ struct BootFacts {
     int crashes = 0;            ///< recovery's own crash restarts in a row
     int interrupted = 0;        ///< attempts cut short and brownouts since the app last ran
     bool retry_granted = false; ///< a PowerTooWeak wait ran out: one more attempt is allowed
+    ResetCause reset = ResetCause::Other;
+    int unconfirmed = 0; ///< starts cut by the power and tried again since the app last confirmed
 };
 
 /// The stored interrupted count at a start: one more when an attempt was still marked running (the
@@ -76,7 +89,7 @@ enum class Action {
     InstallRequested, ///< install the release the main app asked for
     Reinstall,        ///< ota_0 is missing, broken or failed to start: put a working release back
     BootMain,         ///< ota_0 is fine: select it and restart into it
-    PowerTooWeak,     ///< no app to boot and attempts keep dying: dim, wait power_retry_delay_s()
+    PowerTooWeak,     ///< attempts or starts keep dying: dim, wait power_wait_s, try once more
 };
 
 struct Plan {
@@ -90,6 +103,14 @@ struct Plan {
     /// asked for an install is intact: it has its own setup, so recovery counts a failed attempt
     /// and boots it rather than wait on a portal.
     bool portal_allowed = true;
+    /// The action is about starting the app, not installing one: BootMain starts again an app
+    /// whose start the power cut, PowerTooWeak waits because such starts keep browning out.
+    bool retry_start = false;
+    /// The unconfirmed count to store: one more for each start tried again, zero once the app
+    /// confirmed (otadata VALID, or blank after it handed off).
+    int unconfirmed = 0;
+    /// How long PowerTooWeak waits, in seconds.
+    int power_wait_s = 0;
 };
 
 Plan plan(const BootFacts& facts);
