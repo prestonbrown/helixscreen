@@ -10,8 +10,9 @@
 #                     the raw capture, for diagnostics
 #
 # Force sources, first that answers wins:
-#   prtouch    stock Creality K2: the nozzle MCU's own pressure commands on the
-#              channel prtouch_v3 configured, through handles built here
+#   prtouch    the K2's nozzle MCU pressure channel: on stock Creality firmware
+#              through handles built here on the channel prtouch_v3 configured;
+#              on Jacobean's Kalico through [prtouch]'s own commands
 #   load_cell  upstream Klipper / Kalico [load_cell]
 #
 # Installed and kept current by the HelixPrint Moonraker plugin. Method and
@@ -97,6 +98,20 @@ def profile_from_settings(settings, own):
             "wipe": ["BOX_NOZZLE_CLEAN"], "park": ["BOX_MOVE_TO_SAFE_POS"],
             "preflight": "creality_cfs",
         }, None
+    wbx, wby = _num(box.get("wastebin_pos_x", "")), _num(box.get("wastebin_pos_y", ""))
+    if wbx is not None and wby is not None:
+        # Jacobean's box.py: purge over its wastebin, clear of the wiping pad
+        # to its right. BOX_LOAD on the slot already at the head only starts
+        # the CFS feeding it, as a print does.
+        pad = _num(box.get("clean_pad_left_x", "")) or (wbx + 21.)
+        return {
+            "name": "jacobean_cfs", "purge": (wbx, wby),
+            "wiggle": (wbx, min(wbx + 14., pad - 5.)), "speed": 40.,
+            "goto": ["BOX_GO_TO_WASTEBIN"],
+            "feed_start": ["BOX_LOAD SLOT={slot}"], "feed_stop": [],
+            "wipe": ["NOZZLE_CLEAN"], "park": [],
+            "preflight": "jacobean_cfs",
+        }, None
     px, py = _num(own.get("purge_x", "")), _num(own.get("purge_y", ""))
     if px is None or py is None:
         return None, "no purge position: set purge_x and purge_y in [helix_pa_gauge]"
@@ -114,12 +129,17 @@ def profile_from_settings(settings, own):
 def preflight(profile, status_of):
     """Why the routine cannot start now, or None. `status_of(name)` returns a
     printer object's status dict, or None."""
-    if profile.get("preflight") != "creality_cfs":
+    if profile.get("preflight") not in ("creality_cfs", "jacobean_cfs"):
         return None
     # The K2 keeps initialising its closed-loop motors after Klipper reports
     # ready; a homing move in that window breaks the motor bus.
     if not (status_of("motor_control") or {}).get("motor_ready"):
         return "the motors are still initialising, try again in a moment"
+    if profile["preflight"] == "jacobean_cfs":
+        # BOX_LOAD on a slot that is not at the head would feed it there.
+        if _jacobean_slot_at_head(status_of("box") or {}) is None:
+            return "no CFS slot is loaded to the nozzle: load the filament through the CFS first"
+        return None
     # With no lane on record BOX_START_PRINT feeds nothing, and the extruder
     # grinds the filament against the box's take-up within seconds.
     box = status_of("box") or {}
@@ -128,6 +148,26 @@ def preflight(profile, status_of):
     if not any(f not in (None, "", "None") for f in known):
         return "the CFS has no lane on record as loaded: load the filament through the CFS first"
     return None
+
+
+def _jacobean_slot_at_head(box):
+    """The slot box.py has loaded to the nozzle, with filament at the
+    printhead sensor, or None."""
+    slot = box.get("loaded_slot")
+    if not isinstance(slot, int) or slot < 0 or not box.get("filament_detected"):
+        return None
+    for entry in box.get("slots") or []:
+        if isinstance(entry, dict) and entry.get("index") == slot:
+            return slot if entry.get("loaded") else None
+    return None
+
+
+def feed_start_gcode(profile, status_of):
+    """The profile's feed commands with the loaded slot filled in."""
+    slot = None
+    if profile.get("preflight") == "jacobean_cfs":
+        slot = _jacobean_slot_at_head(status_of("box") or {})
+    return [line.format(slot=slot) for line in profile["feed_start"]]
 
 
 def warmup_gcode(profile, slow=2.0, fast=12.0):
@@ -208,13 +248,32 @@ class PaCache:
 # --- force sources ----------------------------------------------------------
 
 class PrtouchSource:
-    """Creality's nozzle MCU, read in 64-sample windows that carry MCU ticks.
+    """The K2's nozzle MCU, read in 64-sample windows that carry MCU ticks.
     Only HELIX_PA_CALIBRATE and the log commands sample, and G-code runs one
     command at a time, so a probe never shares the channel with us."""
     name = "prtouch"
 
     def __init__(self, printer):
-        pres = getattr(printer.lookup_object("prtouch_v3", None), "pres", None)
+        if not self._from_kalico(printer.lookup_object("prtouch", None)):
+            self._from_stock(printer.lookup_object("prtouch_v3", None))
+        self.reactor = printer.get_reactor()
+        self.timer = None
+        self.sink = None
+        self.streaming = False
+
+    def _from_kalico(self, prtouch):
+        """Jacobean's [prtouch] keeps a handler registered for ack_prtouch on
+        this channel, and a query for that reply removes it when it returns,
+        so start and stop go out through its own commands without waiting."""
+        cmds = [getattr(prtouch, name, None) for name in (
+            "pres_oid", "pres_mcu", "start_pres_cmd", "read_pres_cmd", "stop_pres_cmd")]
+        if any(c is None for c in cmds):
+            return False
+        self.oid, self.mcu, self.start_cmd, self.read_cmd, self.stop_cmd = cmds
+        return True
+
+    def _from_stock(self, prtouch_v3):
+        pres = getattr(prtouch_v3, "pres", None)
         self.oid = getattr(pres, "oid", None)
         self.mcu = getattr(pres, "mcu", None)
         if self.oid is None or self.mcu is None:
@@ -224,10 +283,6 @@ class PrtouchSource:
         self.start_cmd = q(START_FMT, ACK_FMT, oid=self.oid, cq=cq)
         self.read_cmd = q(READ_FMT, READ_RESP_FMT, oid=self.oid, cq=cq)
         self.stop_cmd = q(STOP_FMT, ACK_FMT, oid=self.oid, cq=cq)
-        self.reactor = printer.get_reactor()
-        self.timer = None
-        self.sink = None
-        self.streaming = False
 
     def print_time(self):
         return self.mcu.estimated_print_time(self.reactor.monotonic())
@@ -516,7 +571,7 @@ class HelixPaGauge:
             homed = toolhead.get_status(self.reactor.monotonic())["homed_axes"]
             prepare = [] if "xyz" in homed else ["G28"]
             prepare += self.profile["goto"] + ["M109 S%d" % temp]
-            prepare += self.profile["feed_start"] + warmup_gcode(self.profile)
+            prepare += feed_start_gcode(self.profile, status_of) + warmup_gcode(self.profile)
             self._run(prepare)
             self._run(sweep_gcode(self.profile, self.ks))
             result = self._fit("helix_pa")

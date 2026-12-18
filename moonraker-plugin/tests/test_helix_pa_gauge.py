@@ -78,6 +78,15 @@ class FakeMcu:
     def alloc_command_queue(self):
         return object()
 
+    def seconds_to_clock(self, seconds):
+        return int(seconds * 1e6)
+
+    def clock32_to_clock64(self, clock):
+        return clock
+
+    def clock_to_print_time(self, clock):
+        return clock / 1e6
+
     def lookup_query_command(self, msgformat, respformat, oid=None, cq=None, **_):
         self.lookups.append((msgformat.split()[0], respformat.split()[0], oid))
         return SimpleNamespace(send=lambda args: {})
@@ -252,6 +261,129 @@ def test_creality_preflight_needs_the_cfs_to_know_the_loaded_lane():
 def test_generic_profile_has_no_preflight():
     profile, _ = gauge.profile_from_settings({}, {"purge_x": "5", "purge_y": "5"})
     assert gauge.preflight(profile, _statuses()) is None
+
+
+# --- Jacobean's K2 firmware (Kalico, community box.py) ---------------------
+
+JACOBEAN_BOX = {
+    "wastebin_pos_x": 133.0, "wastebin_pos_y": 378.0,
+    "clean_pad_left_x": 154.0, "clean_pad_right_x": 166.0, "clean_pad_front_y": 367.0,
+}
+
+
+class FakeSendCmd:
+    def __init__(self, log, name):
+        self.log, self.name = log, name
+
+    def send(self, args=()):
+        self.log.append((self.name, list(args)))
+        return {}
+
+
+def _jacobean_prtouch(mcu=None, log=None):
+    log = [] if log is None else log
+    return SimpleNamespace(
+        pres_oid=7, pres_mcu=mcu or FakeMcu(),
+        start_pres_cmd=FakeSendCmd(log, "start"), stop_pres_cmd=FakeSendCmd(log, "stop"),
+        read_pres_cmd=FakeSendCmd(log, "read"))
+
+
+def test_jacobean_k2_is_available_through_its_prtouch_commands():
+    mcu = FakeMcu()
+    companion = _ready({
+        "prtouch": _jacobean_prtouch(mcu),
+        "motion_report": _motion_report(),
+        "configfile": _configfile({"box": JACOBEAN_BOX}),
+    })
+    status = companion.get_status(0.)
+    assert status["available"], status["reason"]
+    assert status["source"] == "prtouch"
+    assert status["profile"] == "jacobean_cfs"
+    # A query of our own for ack_prtouch would replace the handler prtouch
+    # registered for that reply, and Z homing would then wait for an ack it
+    # never sees.
+    assert mcu.lookups == []
+
+
+def test_jacobean_source_streams_with_the_prtouch_commands():
+    log = []
+    printer = FakePrinter({"prtouch": _jacobean_prtouch(log=log)})
+    source = gauge.PrtouchSource(printer)
+    source._start()
+    source._read_window()
+    source._stop()
+    assert [name for name, _ in log] == ["start", "read", "stop"]
+    assert all(args[0] == 7 for _, args in log)
+
+
+def test_a_prtouch_without_a_pressure_channel_is_no_source():
+    status = _ready({
+        "prtouch": SimpleNamespace(pres_oid=7),
+        "motion_report": _motion_report(),
+        "configfile": _configfile({"box": JACOBEAN_BOX}),
+    }).get_status(0.)
+    assert not status["available"]
+    assert "no nozzle force sensor" in status["reason"]
+
+
+def test_jacobean_profile_purges_at_the_wastebin_clear_of_the_pad():
+    profile, reason = gauge.profile_from_settings({"box": JACOBEAN_BOX}, {})
+    assert reason is None
+    assert profile["name"] == "jacobean_cfs"
+    assert profile["purge"] == (133.0, 378.0)
+    xa, xb = profile["wiggle"]
+    assert xa == 133.0 and xb < 154.0
+    assert profile["goto"] == ["BOX_GO_TO_WASTEBIN"]
+    assert profile["wipe"] == ["NOZZLE_CLEAN"]
+
+
+def test_jacobean_wiggle_stops_short_of_a_close_pad():
+    box = dict(JACOBEAN_BOX, clean_pad_left_x=145.0)
+    profile, _ = gauge.profile_from_settings({"box": box}, {})
+    assert profile["wiggle"][1] <= 140.0
+
+
+def _jacobean_box(loaded_slot, detected, slot_loaded=True):
+    slots = [{"index": i, "loaded": slot_loaded and i == loaded_slot} for i in range(4)]
+    return {"api_version": 1, "loaded_slot": loaded_slot, "filament_detected": detected,
+            "slots": slots}
+
+
+def test_jacobean_feed_starts_tracking_on_the_loaded_slot():
+    profile, _ = gauge.profile_from_settings({"box": JACOBEAN_BOX}, {})
+    status = _statuses(motor_control={"motor_ready": True}, box=_jacobean_box(1, True))
+    assert gauge.feed_start_gcode(profile, status) == ["BOX_LOAD SLOT=1"]
+
+
+def test_stock_feed_start_is_the_profile_command():
+    profile, _ = gauge.profile_from_settings({"box": K2_BOX}, {})
+    assert gauge.feed_start_gcode(profile, _statuses()) == ["BOX_START_PRINT"]
+
+
+def test_jacobean_preflight_passes_with_filament_at_the_head():
+    profile, _ = gauge.profile_from_settings({"box": JACOBEAN_BOX}, {})
+    status = _statuses(motor_control={"motor_ready": True}, box=_jacobean_box(0, True))
+    assert gauge.preflight(profile, status) is None
+
+
+@pytest.mark.parametrize("box", [
+    _jacobean_box(-1, False),
+    _jacobean_box(0, False),
+    _jacobean_box(-1, True),
+    _jacobean_box(0, True, slot_loaded=False),
+])
+def test_jacobean_preflight_needs_a_loaded_slot_at_the_head(box):
+    # BOX_LOAD on a slot that is not at the head feeds it there, a load the
+    # user did not ask the calibration for.
+    profile, _ = gauge.profile_from_settings({"box": JACOBEAN_BOX}, {})
+    status = _statuses(motor_control={"motor_ready": True}, box=box)
+    assert "load" in gauge.preflight(profile, status)
+
+
+def test_jacobean_preflight_waits_for_motor_init():
+    profile, _ = gauge.profile_from_settings({"box": JACOBEAN_BOX}, {})
+    status = _statuses(motor_control={"motor_ready": False}, box=_jacobean_box(0, True))
+    assert "motors" in gauge.preflight(profile, status)
 
 
 # --- sweep G-code -----------------------------------------------------------
