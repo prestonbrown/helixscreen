@@ -18,6 +18,7 @@
 #include <atomic>
 #include <chrono>
 #include <cstdio>
+#include <limits>
 #include <mutex>
 #include <string_view>
 
@@ -271,7 +272,11 @@ std::string upgrade_request(const DaemonEndpoint& endpoint) {
 }
 
 /// One masked client frame; the mask comes from the shared random source.
+/// Empty when the payload is too large for the frame builder.
 std::string client_frame(std::string_view payload, enum ws_opcode opcode) {
+    if (payload.size() > static_cast<size_t>(std::numeric_limits<int>::max() / 2)) {
+        return {};
+    }
     char mask[4];
     helix::fill_random_bytes(reinterpret_cast<unsigned char*>(mask), sizeof(mask));
     std::string frame(
@@ -427,7 +432,11 @@ DaemonSendResult send_daemon_frame(const DaemonEndpoint& endpoint, const std::st
         head != DaemonSendResult::Delivered) {
         return head;
     }
-    if (!send_all(sock.fd(), client_frame(payload, WS_OPCODE_TEXT), deadline)) {
+    const std::string frame = client_frame(payload, WS_OPCODE_TEXT);
+    if (frame.empty()) {
+        return DaemonSendResult::SendFailed; // nothing went out
+    }
+    if (!send_all(sock.fd(), frame, deadline)) {
         return send_failure();
     }
     close_politely(sock.fd(), deadline);
