@@ -16,6 +16,8 @@ const char* const kTag = "handoff";
 constexpr char kNamespace[] = "recovery";
 constexpr char kKeyChannel[] = "req_chan";
 constexpr char kKeyVersion[] = "req_ver";
+constexpr char kKeySha256[] = "req_sha";
+constexpr char kKeySize[] = "req_size";
 constexpr char kKeyDowngrade[] = "req_down";
 constexpr char kKeySavedChannel[] = "channel";
 
@@ -59,6 +61,10 @@ bool write_request(const Request& request) {
     if (err == ESP_OK)
         err = nvs_set_str(h, kKeyVersion, request.version.c_str());
     if (err == ESP_OK)
+        err = nvs_set_str(h, kKeySha256, request.sha256.c_str());
+    if (err == ESP_OK)
+        err = nvs_set_u64(h, kKeySize, request.size);
+    if (err == ESP_OK)
         err = nvs_set_u8(h, kKeyDowngrade, request.allow_downgrade ? 1 : 0);
     if (err == ESP_OK)
         err = nvs_set_str(h, kKeySavedChannel, request.channel.c_str());
@@ -76,8 +82,10 @@ std::optional<Request> read_request() {
         return std::nullopt;
     Request r;
     uint8_t down = 0;
-    const bool ok =
-        read_string(h, kKeyChannel, r.channel) && read_string(h, kKeyVersion, r.version);
+    const bool ok = read_string(h, kKeyChannel, r.channel) &&
+                    read_string(h, kKeyVersion, r.version) &&
+                    read_string(h, kKeySha256, r.sha256) &&
+                    nvs_get_u64(h, kKeySize, &r.size) == ESP_OK && r.size > 0;
     nvs_get_u8(h, kKeyDowngrade, &down);
     nvs_close(h);
     if (!ok)
@@ -92,6 +100,8 @@ void clear_request() {
         return;
     nvs_erase_key(h, kKeyChannel);
     nvs_erase_key(h, kKeyVersion);
+    nvs_erase_key(h, kKeySha256);
+    nvs_erase_key(h, kKeySize);
     nvs_erase_key(h, kKeyDowngrade);
     nvs_commit(h);
     nvs_close(h);

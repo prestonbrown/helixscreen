@@ -3,6 +3,7 @@
 #include "system/recovery_plan.h"
 
 #include "core/text_io.h"
+#include "version.h"
 
 #include <algorithm>
 
@@ -78,6 +79,14 @@ std::optional<InstallRecord> decode_record(std::string_view text) {
     return r;
 }
 
+namespace {
+
+std::optional<version::Version> parsed(std::string_view v) {
+    return v.empty() ? std::nullopt : version::parse_version(std::string(v));
+}
+
+} // namespace
+
 ReinstallChoice choose_reinstall(const std::optional<InstallRecord>& good,
                                  std::string_view failed_version,
                                  const std::vector<ChannelHead>& heads, int same_version_retries) {
@@ -86,8 +95,19 @@ ReinstallChoice choose_reinstall(const std::optional<InstallRecord>& good,
         out.source = ReinstallSource::GoodRecord;
         return out;
     }
+    std::optional<version::Version> floor = good ? parsed(good->version) : std::nullopt;
+    if (const auto failed = parsed(failed_version); failed && (!floor || *floor < *failed))
+        floor = failed;
+    const auto eligible = [&](const ChannelHead& head) {
+        if (!head.version)
+            return false;
+        if (!floor)
+            return true;
+        const auto v = parsed(*head.version);
+        return v && *v >= *floor;
+    };
     for (const ChannelHead& head : heads) {
-        if (head.version && *head.version != failed_version) {
+        if (eligible(head) && *head.version != failed_version) {
             out.source = ReinstallSource::Channel;
             out.channel = head.channel;
             return out;
@@ -96,13 +116,19 @@ ReinstallChoice choose_reinstall(const std::optional<InstallRecord>& good,
     if (same_version_retries > 0)
         return out;
     for (const ChannelHead& head : heads) {
-        if (head.version) {
+        if (eligible(head)) {
             out.source = ReinstallSource::Channel;
             out.channel = head.channel;
             return out;
         }
     }
     return out;
+}
+
+bool served_is_requested(const ota::Release& served, std::string_view version,
+                         std::string_view sha256, std::uint64_t size) {
+    return !version.empty() && served.version == version && served.app.sha256 == sha256 &&
+           served.app.size == size;
 }
 
 std::vector<std::string> reinstall_channels(std::string_view saved) {

@@ -176,8 +176,9 @@ bool install_release(const ota::Release& release) {
     return false;
 }
 
-// The release the HelixScreen app asked for. Returns when the request is void (the channel no
-// longer offers an update), so the caller decides what ota_0 needs.
+// The release the HelixScreen app asked for, and only that image: the channel must still serve the
+// version, sha256 and size the request pins. Returns when the request is void (the channel serves
+// something else, or no update), so the caller decides what ota_0 needs.
 void install_requested(const esp::handoff::Request& request, const esp_partition_t* app,
                        bool app_verifies) {
     const std::string running = app_verifies ? app_version(app) : std::string("0.0.0");
@@ -199,7 +200,13 @@ void install_requested(const esp::handoff::Request& request, const esp_partition
         show("Updating HelixScreen", error + "\n\nRetrying in a minute.", RECOVERY_INK_ERROR);
         restart_after(kRetryMs);
     }
-    if (sel->verdict == ota::Verdict::Available) {
+    if (sel->verdict == ota::Verdict::Available &&
+        !recovery::served_is_requested(sel->release, request.version, request.sha256,
+                                       request.size)) {
+        error = request.channel + " serves v" + sel->release.version + " (" +
+                sel->release.app.sha256.substr(0, 12) + "), not the requested v" + request.version +
+                " (" + request.sha256.substr(0, 12) + ")";
+    } else if (sel->verdict == ota::Verdict::Available) {
         if (install_release(sel->release)) {
             esp::handoff::clear_request();
             boot_app();

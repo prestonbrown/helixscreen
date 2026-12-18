@@ -66,7 +66,8 @@ WiFi comes before any download: with no saved network, recovery runs the setup p
 **Reinstall** picks, in order: the last release recovery installed that the main app then
 confirmed (its signed-manifest entry is kept in NVS), unless that is the version that just failed;
 else the newest release on the saved channel, unless it is the version that failed; else the newest
-on `stable`. The version that just failed is retried once (a hash-checked rewrite repairs corrupt
+on `stable`. A channel's release is taken only at or above the floor, the newer of the last good
+and the failed version (see Threats). The version that just failed is retried once (a hash-checked rewrite repairs corrupt
 flash); after that recovery shows "Update failed. Reflash over USB" with the failed version and
 keeps retrying hourly.
 
@@ -81,10 +82,11 @@ The main app cannot write ota_0: it runs from it (`esp_ota_begin` refuses the ru
 
 1. The main app checks the channel as today (`select_release`, signed manifest), refusing while a
    print holds the printer or while its own image is still unconfirmed.
-2. It writes the install request to NVS (namespace `recovery`: channel, version, downgrade allowed),
-   then `esp_ota_set_boot_partition(factory)` and restarts.
+2. It writes the install request to NVS (namespace `recovery`: channel, version, the image's
+   sha256 and size, downgrade allowed), then `esp_ota_set_boot_partition(factory)` and restarts.
 3. Recovery fetches the channel manifest again and verifies its signature itself (it never trusts
-   what the main app read), checks the served version is the requested one, streams the image into
+   what the main app read), checks the served release is exactly the requested one (version,
+   sha256 and size: `recovery::served_is_requested`) and voids the request otherwise, streams the image into
    ota_0 through `apply_image` (size and sha256 checked before ota_0 becomes bootable), records the
    entry, clears the request, selects ota_0 and restarts.
 4. The new app boots PENDING_VERIFY, fetches its storage image through the existing asset recovery
@@ -198,13 +200,51 @@ can come over WiFi.
 2. Bench tests 1-7 on Preston's K-Touch.
 3. Release notes and the user doc section; then beta.1.
 
+## Threats
+
+Recovery talks to the network in two places: the download over plain HTTP, and the setup portal.
+
+- **Who can reach it.** The download is outbound only; anyone on the LAN path (or the mirror) can
+  answer it. The portal is an open SoftAP that exists only while recovery has no working network;
+  anyone in WiFi range can open it then. It has no authentication, and none is possible on a
+  screen with no input: what it can do is set the network recovery joins.
+- **Tampering.** Every manifest must carry a valid minisign signature for its channel
+  (`release_signature::verify_channel_manifest`, the main app's keys), and every image must match the
+  manifest's sha256 and size before ota_0 becomes bootable. A forged image or manifest is refused.
+- **Replay.** A signed manifest never expires, so a LAN attacker can serve an older, validly signed
+  manifest and its image. Defences:
+  - An install the main app asked for is pinned: the request carries the version, sha256 and size
+    the app chose, and recovery installs only a served release matching all three. Anything else
+    voids the request; the device boots the app it has.
+  - The served release must also pass `select_release` against the version in ota_0 under the
+    request's downgrade policy: older is refused unless the user confirmed a downgrade in the app.
+  - An automatic reinstall takes an older release only from the last good record, whose sha256 is
+    pinned in NVS from a manifest that verified when it was installed. From a channel it takes only
+    a release at or above the floor, the newer of the last good and the failed version
+    (`recovery::choose_reinstall`). Recovery has no input, so there is no user-chosen reinstall of
+    an older release on the device; that is a USB flash.
+  - Not covered: a board with no good record and no readable version in ota_0 (a USB-flashed app
+    whose image then broke) takes the newest release the channels serve, which a replay can make an
+    older signed one. The status screen shows the version it installs.
+- **Size and depth limits, before anything is written.** The manifest is read to at most 256 KB
+  and its signature to 1 KB, refused by declared length and again while reading. The image entry
+  must fit ota_0 (`Verdict::TooLarge`); the response must declare exactly the manifest's size
+  (`require_declared_length`, `LengthMismatch`) before ota_0 is begun; a body running past it is
+  `TooLong`. The portal's form body is at most 512 bytes; the SSID 32 and password 64 bytes; every
+  scanned SSID is HTML-escaped into the page.
+- **DNS rebinding and origin.** Recovery serves nothing on the LAN, so a browser on the LAN has
+  nothing to rebind to. The portal answers only on its own SoftAP.
+- **Revert.** Recovery stores only WiFi credentials (`wifi`/`ssid`,`psk`, the main app's own keys)
+  and its records in NVS namespace `recovery`; a USB flash of any release restores the device.
+
 ## Decisions for Preston
 
 - **D1. Plain HTTP with signed manifests, not HTTPS, in recovery.** The brief said HTTPS. Recommend
   plain HTTP: the main updater already relies on the minisign signature plus sha256, which HTTPS
   adds nothing to; a TLS stack and CA bundle cost ~0.6 MB; and a CA bundle frozen in a partition
   that is never updated would stop working when the mirror's certificate chain changes, years into
-  the device's life.
+  the device's life. Plain HTTP leaves replay open; recovery pins the image the app asked
+  for and floors automatic reinstalls (see Threats).
 - **D2. Recovery is never updated over the air in 1.2.** Recommend not now. The main app could
   rewrite it (it is not running), but a cut mid-write leaves a device whose only fallback is broken;
   revisit if recovery ever needs a fix in the field.

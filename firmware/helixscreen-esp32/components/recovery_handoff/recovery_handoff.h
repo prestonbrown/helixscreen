@@ -4,11 +4,13 @@
 // The K-Touch has one app slot (ota_0) and a recovery app in `factory`. The app cannot write the
 // slot it runs from, so an update is handed to recovery: the app leaves an install request in NVS,
 // selects `factory` and restarts, and recovery installs the release and selects ota_0 again.
-// Recovery re-reads and re-verifies the signed channel manifest itself; the request only says
-// which channel and version to take.
+// Recovery re-reads and re-verifies the signed channel manifest itself and installs only the image
+// the request pins (version, sha256 and size), so a replayed or newer manifest cannot substitute
+// another release.
 
 #include "esp_partition.h"
 
+#include <cstdint>
 #include <optional>
 #include <string>
 
@@ -17,6 +19,8 @@ namespace helix::esp::handoff {
 struct Request {
     std::string channel; ///< "stable", "beta" or "dev"
     std::string version; ///< the version the app selected, "1.2.0"
+    std::string sha256;  ///< its image's sha256 in the manifest the app verified
+    std::uint64_t size = 0;
     bool allow_downgrade = false;
 };
 

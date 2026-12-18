@@ -84,9 +84,19 @@ struct ReinstallChoice {
 /// @p heads serving another version. With nothing else to offer, the failed version itself is
 /// installed once more (a hash-checked rewrite repairs flash that went bad), and only while
 /// @p same_version_retries is 0.
+///
+/// A channel's release is taken only at or above the floor: the newer of @p good's version and
+/// @p failed_version, where each parses. Over plain HTTP a replayed old manifest still verifies,
+/// so an older release comes back only from @p good, whose sha256 is pinned in NVS.
 ReinstallChoice choose_reinstall(const std::optional<InstallRecord>& good,
                                  std::string_view failed_version,
                                  const std::vector<ChannelHead>& heads, int same_version_retries);
+
+/// Whether @p served, from a manifest that verified, is exactly the image the HelixScreen app
+/// asked for: @p version, with @p sha256 and @p size. Anything else served in its place (a
+/// replayed older manifest, or a release published since the app checked) is not installed.
+bool served_is_requested(const ota::Release& served, std::string_view version,
+                         std::string_view sha256, std::uint64_t size);
 
 /// The channels a reinstall asks, in order: @p saved first, then stable, then beta, each once.
 std::vector<std::string> reinstall_channels(std::string_view saved);

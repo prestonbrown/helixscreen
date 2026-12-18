@@ -15,7 +15,8 @@ namespace helix::recovery_install {
 
 /// Reads @p channel's signed manifest and selects its release for this board's single-slot
 /// layout, as the HelixScreen app does: against @p installed_version under @p policy. A reinstall
-/// passes "0.0.0" and AllowConfirmed, so whatever the channel serves is taken. Nothing, with
+/// passes "0.0.0" and AllowConfirmed to learn what each channel serves, and
+/// recovery::choose_reinstall() refuses a release below the last good or failed one. Nothing, with
 /// @p error, when the manifest or its signature could not be fetched.
 std::optional<ota::Selection> select_from_channel(const std::string& channel,
                                                   const std::string& installed_version,

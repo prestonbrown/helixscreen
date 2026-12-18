@@ -99,16 +99,56 @@ TEST_CASE("Recovery plan: a reinstall prefers the last good release", "[recovery
     const ReinstallChoice good = choose_reinstall(record("1.2.0"), "1.3.0", heads, 0);
     CHECK(good.source == ReinstallSource::GoodRecord);
 
-    // The good record is the version that failed: take the first channel serving another.
-    const ReinstallChoice other = choose_reinstall(record("1.3.0"), "1.3.0", heads, 0);
+    // The good record is the version that failed: take the first channel serving a newer one.
+    const ReinstallChoice other =
+        choose_reinstall(record("1.3.0"), "1.3.0", {{"beta", "1.3.1"}, {"stable", "1.2.0"}}, 0);
     CHECK(other.source == ReinstallSource::Channel);
-    CHECK(other.channel == "stable");
+    CHECK(other.channel == "beta");
 
     // No record, and a channel serving nothing usable is skipped.
     const ReinstallChoice skip =
-        choose_reinstall(std::nullopt, "1.3.0", {{"beta", std::nullopt}, {"stable", "1.2.0"}}, 0);
+        choose_reinstall(std::nullopt, "1.3.0", {{"beta", std::nullopt}, {"stable", "1.3.1"}}, 0);
     CHECK(skip.source == ReinstallSource::Channel);
     CHECK(skip.channel == "stable");
+}
+
+TEST_CASE("Recovery plan: a channel release below the last good or failed version is refused",
+          "[recovery_plan]") {
+    // stable's 1.2.0 is older than the good 1.3.0 that failed: only 1.3.0 again, once.
+    const std::vector<ChannelHead> heads = {{"beta", "1.3.0"}, {"stable", "1.2.0"}};
+    const ReinstallChoice retry = choose_reinstall(record("1.3.0"), "1.3.0", heads, 0);
+    CHECK(retry.source == ReinstallSource::Channel);
+    CHECK(retry.channel == "beta");
+    CHECK(choose_reinstall(record("1.3.0"), "1.3.0", heads, 1).source == ReinstallSource::GiveUp);
+
+    // No record: the failed version is the floor.
+    CHECK(choose_reinstall(std::nullopt, "1.3.0", {{"stable", "1.2.0"}}, 0).source ==
+          ReinstallSource::GiveUp);
+
+    // ota_0 does not verify, so nothing failed: the good record's version is the floor.
+    const ReinstallChoice newer =
+        choose_reinstall(record("1.3.0"), "", {{"stable", "1.2.9"}, {"beta", "1.3.0"}}, 0);
+    CHECK(newer.source == ReinstallSource::GoodRecord);
+    CHECK(choose_reinstall(std::nullopt, "", {{"stable", "1.2.9"}}, 0).source ==
+          ReinstallSource::Channel);
+
+    // A served version that does not parse is below any floor.
+    CHECK(choose_reinstall(std::nullopt, "1.3.0", {{"dev", "nightly"}}, 0).source ==
+          ReinstallSource::GiveUp);
+}
+
+TEST_CASE("Recovery plan: only the exact image the app asked for is installed", "[recovery_plan]") {
+    helix::ota::Release served;
+    served.version = "1.3.0";
+    served.app = record("1.3.0").image;
+    const std::string sha = served.app.sha256;
+    const std::uint64_t size = served.app.size;
+
+    CHECK(served_is_requested(served, "1.3.0", sha, size));
+    CHECK_FALSE(served_is_requested(served, "1.3.1", sha, size));
+    CHECK_FALSE(served_is_requested(served, "1.3.0", std::string(64, 'd'), size));
+    CHECK_FALSE(served_is_requested(served, "1.3.0", sha, size + 1));
+    CHECK_FALSE(served_is_requested(served, "", sha, size));
 }
 
 TEST_CASE("Recovery plan: the failed version is retried once, then recovery gives up",

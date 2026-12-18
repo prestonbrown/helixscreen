@@ -151,6 +151,8 @@ void run_update(const char* channel) {
     helix::esp::handoff::Request request;
     request.channel = channel;
     request.version = rel.version;
+    request.sha256 = rel.app.sha256;
+    request.size = rel.app.size;
     request.allow_downgrade = sel.downgrade;
     if (!helix::esp::handoff::write_request(request) || !helix::esp::handoff::select_recovery()) {
         spdlog::error("[OTA] could not hand {} to the recovery app", rel.version);
