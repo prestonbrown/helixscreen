@@ -15,7 +15,9 @@ void ota_health_set_assets_ready(bool ready);
 // run, which calls this again; or the recovery rolls it back after its bounded tries
 // (asset_recovery_esp.h). No restart comes between: the bootloader marks a still-pending image
 // aborted on the next boot.
-void ota_health_confirm(void);
+// @p restart_follows: the caller restarts right after, before the UI could show anything. An
+// update recovery gave back is then left in NVS, with its request, for the next boot to report.
+void ota_health_confirm(bool restart_follows);
 
 // Call before the UI starts. A start the bootloader has not seen confirmed lights the panel no
 // brighter than the supply-reset cap until ota_health_confirm() confirms it: a sag as the panel

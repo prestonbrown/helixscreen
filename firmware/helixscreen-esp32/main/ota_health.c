@@ -35,7 +35,7 @@ void ota_health_hold_backlight_until_confirmed(void) {
     }
 }
 
-void ota_health_confirm(void) {
+void ota_health_confirm(bool restart_follows) {
     const esp_partition_t* running = esp_ota_get_running_partition();
     const esp_app_desc_t* desc = esp_app_get_description();
     ESP_LOGI(TAG, "running slot=%s version=%s", running->label, desc->version);
@@ -46,8 +46,10 @@ void ota_health_confirm(void) {
     // boot's internal-RAM gates have passed.
     if (s_assets_ready) {
         asset_recovery_forget_history();
-        ota_update_take_unserved();
-        recovery_handoff_clear_request();
+        if (!restart_follows) {
+            ota_update_take_unserved();
+            recovery_handoff_clear_request();
+        }
     }
     if (!running_image_pending()) {
         return;

@@ -766,7 +766,7 @@ static void* ui_thread_main(void* arg) {
 
     ota_update_set_screen_hook(lvgl_glue_set_update_screen);
     s_ui_build();
-    ota_health_confirm();
+    ota_health_confirm(false);
     serial_snapshot_start();
     ESP_LOGI(TAG, "ui: render loop");
     int64_t underrun_log_us = esp_timer_get_time();

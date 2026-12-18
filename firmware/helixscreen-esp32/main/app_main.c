@@ -68,11 +68,12 @@ static void mount_storage(void) {
 // before the confirm would hand the bootloader a still-pending image, which it marks aborted,
 // booting the previous slot. Once confirmed, restart: this run brought WiFi up and down before
 // the shell, and the internal RAM it left fragmented can refuse the connect thread's stack,
-// which nothing in this run recovers from. The next boot finds the assets matching.
+// which nothing in this run recovers from. The next boot finds the assets matching, and reports
+// an update recovery gave back: this run restarts before it could.
 static void continue_boot_after_assets(void) {
     mount_storage();
     app_boot_ui();
-    ota_health_confirm();
+    ota_health_confirm(true);
     ESP_LOGI(TAG, "assets installed and the app confirmed; restarting into a clean boot");
     esp_restart();
 }
@@ -97,6 +98,9 @@ void app_main(void) {
         // No settings are read here to keep a run of supply resets in, so any supply reset
         // caps the screen that brings WiFi up for the download.
         board_display_set_ceiling(app_boot_supply_ceiling_without_streak());
+        // An update's first start, the heaviest: its WiFi and asset writes run with the panel
+        // held at the supply cap until continue_boot_after_assets() confirms it.
+        ota_health_hold_backlight_until_confirmed();
         lvgl_glue_start(asset_recovery_ui, asset_recovery_tick);
         return;
     }
