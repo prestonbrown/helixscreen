@@ -271,6 +271,7 @@
   <translation tag="A spool&apos;s own price in Spoolman is used when it has one. These prices cover every other spool." it="Si usa il prezzo della bobina in Spoolman quando ne ha uno. Questi prezzi valgono per ogni altra bobina."/>
   <translation tag="A steady hum at {:.0f} Hz sits on the belts&apos; note (a fan?). Turn fans off for the clearest reading." it="Un ronzio costante a {:.0f} Hz cade sulla nota delle cinghie (una ventola?). Spegni le ventole per una lettura più chiara."/>
   <translation tag="A system that feeds several filaments to the toolhead, shown with its slot count. Manage the slots on the filament system screen." it="Un sistema che alimenta più filamenti alla testina, mostrato con il numero di slot. Gestisci gli slot nella schermata del sistema filamento."/>
+  <translation tag="A tag read opens the lane picker on this screen. Off: another screen or the web page picks." it="Un tag letto apre la scelta della corsia su questo schermo. Spento: sceglie un altro schermo o la pagina web."/>
   <translation tag="A target of {1} °C was asked for, outside this heater&apos;s allowed range of {2} to {3} °C. Slicer start G-code for a hotter filament usually asks for it." it="È stata richiesta una temperatura di {1} °C, fuori dall&apos;intervallo consentito per questo riscaldatore da {2} a {3} °C. Di solito la richiede il G-code iniziale dello slicer per un filamento più caldo."/>
   <translation tag="A temperature reading went outside its valid range." it="Una lettura di temperatura è uscita dal suo intervallo valido."/>
   <translation tag="A temperature sensor read a value outside its configured minimum or maximum, so the firmware stopped every heater to be safe." it="Un sensore di temperatura ha letto un valore fuori dal minimo o dal massimo configurato, quindi il firmware ha fermato tutti i riscaldatori per sicurezza."/>
@@ -2473,6 +2474,7 @@
   <translation tag="Hold anywhere to cancel" it="Tieni premuto ovunque per annullare"/>
   <translation tag="Hold slicer prints that do not fit" it="Trattieni le stampe dello slicer non adatte"/>
   <translation tag="Hold the chamber light on after a pause, error or cancel" it="Tieni accesa la luce della camera dopo una pausa, un errore o un annullamento"/>
+  <translation tag="Hold the spool&apos;s tag to the reader" it="Avvicina il tag della bobina al lettore"/>
   <translation tag="Hold to stop" it="Tieni premuto per fermare"/>
   <translation tag="Hold {} fully on the head. The latch locks onto it and it becomes the mounted tool." it="Tieni {} completamente sulla testina. Il fermo si blocca e diventa lo strumento montato."/>
   <translation tag="Holding nozzle at {} to purge previous filament." it="Mantenimento ugello a {} per spurgare il filamento precedente."/>
@@ -3499,6 +3501,7 @@
   <translation tag="No prints this week" it="Nessuna stampa questa settimana"/>
   <translation tag="No prints yet" it="Nessuna stampa"/>
   <translation tag="No profiles available" it="Nessun profilo disponibile"/>
+  <translation tag="No reader found" it="Nessun lettore trovato"/>
   <translation tag="No reply from the gateway or the internet" it="Nessuna risposta dal gateway o da Internet"/>
   <translation tag="No sensor fitted for this distance" it="Nessun sensore montato per questa distanza"/>
   <translation tag="No sensors detected" it="Nessun sensore rilevato"/>
@@ -3874,6 +3877,8 @@
   <translation tag="Pick Color" it="Scegli colore"/>
   <translation tag="Pick a lane that holds filament." it="Scegli una corsia che contiene filamento."/>
   <translation tag="Pick how HelixScreen behaves. You can change any of these later in Settings." it="Scegli come si comporta HelixScreen. Puoi cambiare tutto più tardi in Impostazioni."/>
+  <translation tag="Pick lane" it="Scegli corsia"/>
+  <translation tag="Pick the Lane Here" it="Scegli la corsia qui"/>
   <translation tag="Pick the best band" it="Scegli la fascia migliore"/>
   <translation tag="Pick the material below" it="Scegli il materiale qui sotto"/>
   <translation tag="Pick up" it="Monta"/>
@@ -4296,6 +4301,7 @@
   <translation tag="Re-syncs Happy Hare&apos;s tracked state with the hardware." it="Risincronizza lo stato tracciato di Happy Hare con l&apos;hardware."/>
   <translation tag="Re-test" it="Ritesta"/>
   <translation tag="Reaches {:g} mm from the center, past this printer&apos;s {:g} mm radius." it="Arriva a {:g} mm dal centro, oltre il raggio di {:g} mm di questa stampante."/>
+  <translation tag="Reader error: {}" it="Errore del lettore: {}"/>
   <translation tag="Reading a slot&apos;s RFID tag moves filament, and the toolhead is still loaded." it="La lettura del tag RFID di uno slot muove il filamento, e la testina è ancora carica."/>
   <translation tag="Reading the current settings..." it="Lettura delle impostazioni attuali..."/>
   <translation tag="Readings don&apos;t repeat" it="Le letture non si ripetono"/>
@@ -4739,6 +4745,7 @@
   <translation tag="Scan Label" it="Scansiona etichetta"/>
   <translation tag="Scan QR Code" it="Scansiona codice QR"/>
   <translation tag="Scan Spool QR Code" it="Scansiona codice QR bobina"/>
+  <translation tag="Scan Spool Tag" it="Scansiona tag bobina"/>
   <translation tag="Scan and select a Bluetooth printer first" it="Prima scansiona e seleziona una stampante Bluetooth"/>
   <translation tag="Scan for Printers" it="Cerca stampanti"/>
   <translation tag="Scan the code with your phone&apos;s camera to join &quot;{}&quot;, or join it from any phone or computer. The setup page opens by itself." it="Scansiona il codice con la fotocamera del telefono per collegarti a &quot;{}&quot;, oppure collegati da qualsiasi telefono o computer. La pagina di configurazione si apre da sola."/>
@@ -4747,6 +4754,7 @@
   <translation tag="Scanner" it="Scanner"/>
   <translation tag="Scanner bonded but didn&apos;t attach as a keyboard. Try turning the scanner off and on, then tap Pair again. If that fails, add ClassicBondedOnly=false to /etc/bluetooth/input.conf." it="Scanner associato ma non collegato come tastiera. Prova a spegnere e riaccendere lo scanner, poi tocca di nuovo Pair. Se non funziona, aggiungi ClassicBondedOnly=false a /etc/bluetooth/input.conf."/>
   <translation tag="Scanning for networks..." it="Scansione reti..."/>
+  <translation tag="Scanning is off" it="La scansione è disattivata"/>
   <translation tag="Scanning..." it="Scansione..."/>
   <translation tag="Score: 0" it="Punteggio: 0"/>
   <translation tag="Score: {}" it="Punteggio: {}"/>
@@ -4880,6 +4888,7 @@
   <translation tag="Set and watch the chamber temperature" it="Imposta e monitora la temperatura camera"/>
   <translation tag="Set and watch the nozzle temperature" it="Imposta e monitora la temperatura ugello"/>
   <translation tag="Set both heights" it="Imposta entrambe le altezze"/>
+  <translation tag="Set by tag reader" it="Impostato dal lettore di tag"/>
   <translation tag="Set duration between 1 and {} minutes" it="Imposta una durata tra 1 e {} minuti"/>
   <translation tag="Set how bright the screen is and when it rests. You can change any of these later in Settings." it="Scegli la luminosità dello schermo e quando va a riposo. Puoi cambiare tutto più tardi in Impostazioni."/>
   <translation tag="Set local timezone for time display" it="Imposta fuso orario locale per l&apos;ora"/>
@@ -5053,15 +5062,18 @@
   <translation tag="Spool Info" it="Info bobina"/>
   <translation tag="Spool Not Found" it="Bobina non trovata"/>
   <translation tag="Spool Size" it="Dimensione bobina"/>
+  <translation tag="Spool Tag Reader" it="Lettore tag bobina"/>
   <translation tag="Spool Weight (g)" it="Peso bobina (g)"/>
   <translation tag="Spool archived" it="Bobina archiviata"/>
   <translation tag="Spool created successfully" it="Bobina creata con successo"/>
   <translation tag="Spool deleted" it="Bobina eliminata"/>
+  <translation tag="Spool detected: {}" it="Bobina rilevata: {}"/>
   <translation tag="Spool is empty, archive it in Spoolman" it="La bobina è vuota, archiviala in Spoolman"/>
   <translation tag="Spool menu" it="Menu della bobina"/>
   <translation tag="Spool motor" it="Motore bobina"/>
   <translation tag="Spool saved" it="Bobina salvata"/>
   <translation tag="Spool switching per tool and lane" it="Cambio bobina per strumento e corsia"/>
+  <translation tag="Spool tag read: {}" it="Tag della bobina letto: {}"/>
   <translation tag="Spool wt (g)" it="Peso bobina (g)"/>
   <translation tag="Spool {}" it="Bobina {}"/>
   <translation tag="Spoolman" it="Spoolman"/>

@@ -241,6 +241,16 @@ TEST_CASE("Spool tags: a source speaks to this build only at contract major 1", 
     CHECK_FALSE(st::active(st::ScanState{}));
 }
 
+TEST_CASE("Spool tags: this screen serves the source's object only once its contract reads",
+          "[spool_tags]") {
+    const auto live = state_of({{"contract", "1.0"}});
+    CHECK(st::handles_object(live, kObject));
+    CHECK_FALSE(st::handles_object(live, "ff_vds"));
+    // Present but not speaking a contract this build reads: the source's plugin keeps it.
+    CHECK_FALSE(st::handles_object(state_of({{"contract", "2.0"}}), kObject));
+    CHECK_FALSE(st::handles_object(st::ScanState{}, kObject));
+}
+
 TEST_CASE("Spool tags: a printer subscribes the source's object only when it has one",
           "[spool_tags]") {
     const auto hw = discovery_with({"toolhead", "lanetag_klipper", "lane_tags lanetag_klipper"});

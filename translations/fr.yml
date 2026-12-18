@@ -349,6 +349,7 @@ translations:
   A steady hum at {:.0f} Hz sits on the belts' note (a fan?). Turn fans off for the clearest reading.: 'Un bourdonnement constant à {:.0f} Hz tombe sur la note des courroies (un ventilateur ?). Coupez les ventilateurs pour une mesure plus nette.'
   ? A system that feeds several filaments to the toolhead, shown with its slot count. Manage the slots on the filament system screen.
   : 'Un système qui alimente plusieurs filaments vers la tête d''outil, affiché avec son nombre de slots. Gérez les slots sur l''écran du système de filament.'
+  'A tag read opens the lane picker on this screen. Off: another screen or the web page picks.': 'Une étiquette lue ouvre le choix de la voie sur cet écran. Désactivé : un autre écran ou la page web choisit.'
   ? A target of {1} °C was asked for, outside this heater's allowed range of {2} to {3} °C. Slicer start G-code for a hotter filament usually asks for it.
   : Une consigne de {1} °C a été demandée, hors de la plage autorisée de ce chauffage ({2} à {3} °C). C'est généralement le G-code de démarrage du trancheur pour un filament plus chaud qui la demande.
   A temperature reading went outside its valid range.: 'Une mesure de température est sortie de sa plage valide.'
@@ -2614,6 +2615,7 @@ translations:
   Hold anywhere to cancel: Maintenez n'importe où pour annuler
   Hold slicer prints that do not fit: 'Retenir les impressions du trancheur qui ne conviennent pas'
   Hold the chamber light on after a pause, error or cancel: "Garder l'éclairage de chambre allumé après une pause, une erreur ou une annulation"
+  Hold the spool's tag to the reader: 'Approchez l''étiquette de la bobine du lecteur'
   Hold to stop: Maintenez pour arrêter
   Hold {} fully on the head. The latch locks onto it and it becomes the mounted tool.: Maintenez {} bien en place sur la tête. Le verrou se ferme dessus et il devient l'outil monté.
   Holding nozzle at {} to purge previous filament.: Maintien de la buse à {} pour purger le filament précédent.
@@ -3645,6 +3647,7 @@ translations:
   No prints this week: Aucune impression cette semaine
   No prints yet: Aucune impression
   No profiles available: Aucun profil disponible
+  No reader found: 'Aucun lecteur trouvé'
   No reply from the gateway or the internet: "Aucune réponse de la passerelle ni d'Internet"
   No sensor fitted for this distance: "Aucun capteur installé pour cette distance"
   No sensors detected: Aucun capteur détecté
@@ -4031,6 +4034,8 @@ translations:
   Pick Color: Choisir la couleur
   Pick a lane that holds filament.: 'Choisissez une voie qui contient du filament.'
   Pick how HelixScreen behaves. You can change any of these later in Settings.: 'Choisissez le comportement de HelixScreen. Vous pourrez tout modifier plus tard dans Paramètres.'
+  Pick lane: 'Choisir la voie'
+  Pick the Lane Here: 'Choisir la voie ici'
   Pick the best band: Choisir la meilleure bande
   Pick the material below: Choisissez le matériau ci-dessous
   Pick up: 'Monter'
@@ -4452,6 +4457,7 @@ translations:
   Re-syncs Happy Hare's tracked state with the hardware.: Resynchronise l'état suivi par Happy Hare avec le matériel.
   Re-test: Retester
   Reaches {:g} mm from the center, past this printer's {:g} mm radius.: 'Atteint {:g} mm du centre, au-delà du rayon de {:g} mm de cette imprimante.'
+  'Reader error: {}': 'Erreur du lecteur : {}'
   Reading a slot's RFID tag moves filament, and the toolhead is still loaded.: La lecture de l'étiquette RFID d'un slot déplace le filament, et la tête d'outil est encore chargée.
   Reading the current settings...: 'Lecture des paramètres actuels...'
   Readings don't repeat: "Les mesures ne se répètent pas"
@@ -4899,6 +4905,7 @@ translations:
   Scan Label: Scanner l'étiquette
   Scan QR Code: Scanner le QR code
   Scan Spool QR Code: Scanner le QR code de la bobine
+  Scan Spool Tag: 'Scanner l''étiquette de bobine'
   Scan and select a Bluetooth printer first: Scannez et sélectionnez d'abord une imprimante Bluetooth
   Scan for Printers: Rechercher des imprimantes
   ? Scan the code with your phone's camera to join "{}", or join it from any phone or computer. The setup page opens by itself.
@@ -4909,6 +4916,7 @@ translations:
   ? Scanner bonded but didn't attach as a keyboard. Try turning the scanner off and on, then tap Pair again. If that fails, add ClassicBondedOnly=false to /etc/bluetooth/input.conf.
   : Le scanner est apparié, mais ne s'est pas connecté en tant que clavier. Éteignez puis rallumez le scanner, puis appuyez à nouveau sur Pair. Si cela échoue, ajoutez ClassicBondedOnly=false à /etc/bluetooth/input.conf.
   Scanning for networks...: Recherche de réseaux...
+  Scanning is off: 'La lecture est désactivée'
   Scanning...: Recherche...
   'Score: 0': 'Score : 0'
   'Score: {}': 'Score : {}'
@@ -5044,6 +5052,7 @@ translations:
   Set and watch the chamber temperature: Régler et suivre la température de l'enceinte
   Set and watch the nozzle temperature: Régler et suivre la température de la buse
   Set both heights: "Définissez les deux hauteurs"
+  Set by tag reader: "Réglé par le lecteur d'étiquettes"
   Set duration between 1 and {} minutes: 'Définissez une durée entre 1 et {} minutes'
   Set how bright the screen is and when it rests. You can change any of these later in Settings.: 'Choisissez la luminosité de l''écran et quand il se met en veille. Vous pourrez tout modifier plus tard dans Paramètres.'
   Set local timezone for time display: Définir le fuseau horaire local pour l'affichage
@@ -5220,15 +5229,18 @@ translations:
   Spool Info: Info bobine
   Spool Not Found: 'Bobine introuvable'
   Spool Size: Taille de bobine
+  Spool Tag Reader: 'Lecteur d''étiquettes de bobine'
   Spool Weight (g): Poids de la bobine (g)
   Spool archived: Bobine archivée
   Spool created successfully: Bobine créée avec succès
   Spool deleted: Bobine supprimée
+  'Spool detected: {}': 'Bobine détectée : {}'
   Spool is empty, archive it in Spoolman: 'La bobine est vide, l''archiver dans Spoolman'
   Spool menu: 'Menu de la bobine'
   Spool motor: Moteur de bobine
   Spool saved: Bobine enregistrée
   Spool switching per tool and lane: 'Changement de bobine par outil et voie'
+  'Spool tag read: {}': 'Étiquette de bobine lue : {}'
   Spool wt (g): Poids bobine (g)
   Spoolman: Spoolman
   Spoolman Details: 'Détails Spoolman'

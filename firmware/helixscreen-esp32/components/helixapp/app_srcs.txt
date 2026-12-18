@@ -102,6 +102,7 @@ src/core/static_panel_registry.cpp
 src/core/static_subject_registry.cpp
 src/core/subject.cpp
 src/application/subject_initializer.cpp
+src/application/spool_tag_service.cpp
 src/core/color_utils.cpp
 src/printer/device_display_name.cpp
 src/core/format_utils.cpp
@@ -177,6 +178,8 @@ src/printer/firmware_activity.cpp
 src/printer/firmware_lane_writer.cpp
 src/printer/ad5x_status_parse.cpp
 src/printer/spool_tag_providers.cpp
+src/printer/spool_tag_controller.cpp
+src/printer/native_objects.cpp
 src/printer/zmod_direct_feed.cpp
 src/printer/ams_backend_afc.cpp
 src/printer/ams_backend_afc_config_files.cpp
@@ -733,6 +736,8 @@ src/ui/filament/ui_filament_path_plan.cpp
 src/ui/filament/ui_filament_path_topology.cpp
 src/ui/filament/ui_filament_runout_handler.cpp
 src/ui/filament/ui_filament_slot_picker.cpp
+src/ui/filament/ui_spool_tag_pick_modal.cpp
+src/ui/filament/ui_spool_tag_prompt.cpp
 src/core/gcode_filename.cpp
 src/core/gcode_params.cpp
 src/settings/display_format.cpp

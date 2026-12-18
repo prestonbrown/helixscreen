@@ -92,6 +92,10 @@ void SpoolmanOverlay::init_subjects() {
 
 void SpoolmanOverlay::register_callbacks() {
     register_xml_callbacks({
+        {"on_spool_tag_pick_here_changed",
+         [](lv_event_t* e) {
+             SettingsManager::instance().set_spool_tag_pick_here(event_checked(e));
+         }},
         {"on_ams_spoolman_sync_toggled",
          [](lv_event_t* e) {
              const bool is_checked = event_checked(e);

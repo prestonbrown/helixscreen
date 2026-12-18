@@ -7,6 +7,8 @@
 #include "printer_discovery.h"
 #include "utf8_validation.h"
 
+#include <spdlog/fmt/fmt.h>
+
 #include <algorithm>
 #include <cctype>
 #include <cmath>
@@ -284,6 +286,10 @@ bool active(const ScanState& state) {
     return row(state) != nullptr && contract_supported(state.contract);
 }
 
+bool handles_object(const ScanState& state, std::string_view object) {
+    return active(state) && object == row(state)->object;
+}
+
 nlohmann::json required_status_objects(const PrinterDiscovery& hw) {
     nlohmann::json out = nlohmann::json::object();
     for (const auto& p : kProviders) {
@@ -360,6 +366,59 @@ nlohmann::json rescan_params(std::optional<int> slot) {
 
 nlohmann::json empty_params() {
     return nlohmann::json::object();
+}
+
+PickPlan plan_pick(const ScanState& state, const std::string& lane) {
+    if (lane.empty() || !state.choices) {
+        return {};
+    }
+    for (const auto& choice : state.choices->slots) {
+        if (choice.lane == lane) {
+            return {true, choice.slot};
+        }
+    }
+    return {};
+}
+
+ams::TagReading tag_reading_from(const Scan& scan) {
+    ams::TagReading r;
+    if (!scan.material.empty()) {
+        r.material = scan.material;
+    }
+    r.color_rgb = scan.color_rgb;
+    r.spoolman_id = scan.spoolman_id;
+    if (!scan.filament) {
+        return r;
+    }
+    const ScanFilament& f = *scan.filament;
+    if (!f.brand.empty()) {
+        r.brand = f.brand;
+    }
+    if (!f.name.empty()) {
+        r.product_name = f.name;
+    }
+    if (scan.color_rgb && !f.extra_colors.empty()) {
+        r.multi_color_hexes = fmt::format("#{:06X}", *scan.color_rgb);
+        for (const uint32_t c : f.extra_colors) {
+            r.multi_color_hexes += fmt::format(",#{:06X}", c);
+        }
+    }
+    r.nozzle_temp_min = f.nozzle_min_c;
+    r.nozzle_temp_max = f.nozzle_max_c;
+    r.bed_temp = f.bed_c;
+    r.total_weight_g = f.weight_g;
+    return r;
+}
+
+std::optional<ams::TagReading> assigned_tag_reading(const SlotInfo& slot,
+                                                    const std::optional<Scan>& scan) {
+    if (!scan || slot.status == SlotStatus::EMPTY) {
+        return std::nullopt;
+    }
+    if (slot.spoolman_id != scan->spoolman_id.value_or(0)) {
+        return std::nullopt;
+    }
+    return tag_reading_from(*scan);
 }
 
 std::string clean_text(std::string_view text) {

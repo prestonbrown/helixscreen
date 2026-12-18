@@ -271,6 +271,7 @@
   <translation tag="A spool&apos;s own price in Spoolman is used when it has one. These prices cover every other spool." zh="Spoolman 中的料盘有自己的价格时使用该价格。其他料盘使用这些价格。"/>
   <translation tag="A steady hum at {:.0f} Hz sits on the belts&apos; note (a fan?). Turn fans off for the clearest reading." zh="{:.0f} Hz 的持续嗡鸣与皮带的音调重合（风扇？）。关闭风扇可获得最清晰的读数。"/>
   <translation tag="A system that feeds several filaments to the toolhead, shown with its slot count. Manage the slots on the filament system screen." zh="向工具头供应多种耗材的系统,显示槽位数量。在耗材系统界面管理槽位。"/>
+  <translation tag="A tag read opens the lane picker on this screen. Off: another screen or the web page picks." zh="读取标签后在此屏幕上打开耗材通道选择。关闭：由其他屏幕或网页选择。"/>
   <translation tag="A target of {1} °C was asked for, outside this heater&apos;s allowed range of {2} to {3} °C. Slicer start G-code for a hotter filament usually asks for it." zh="请求的目标温度为 {1} °C，超出该加热器允许的 {2} 至 {3} °C 范围。通常是为更高温耗材准备的切片起始 G-code 发出的请求。"/>
   <translation tag="A temperature reading went outside its valid range." zh="温度读数超出有效范围。"/>
   <translation tag="A temperature sensor read a value outside its configured minimum or maximum, so the firmware stopped every heater to be safe." zh="温度传感器读数超出其配置的最小值或最大值，为安全起见，固件已停止所有加热器。"/>
@@ -2473,6 +2474,7 @@
   <translation tag="Hold anywhere to cancel" zh="长按任意位置取消"/>
   <translation tag="Hold slicer prints that do not fit" zh="暂缓不适合的切片软件打印"/>
   <translation tag="Hold the chamber light on after a pause, error or cancel" zh="暂停、出错或取消后保持腔体灯常亮"/>
+  <translation tag="Hold the spool&apos;s tag to the reader" zh="请将料盘标签靠近读卡器"/>
   <translation tag="Hold to stop" zh="长按停止"/>
   <translation tag="Hold {} fully on the head. The latch locks onto it and it becomes the mounted tool." zh="将{}完全按在打印头上。锁定装置会锁住它，它将成为已安装的工具。"/>
   <translation tag="Holding nozzle at {} to purge previous filament." zh="将喷嘴保持在 {} 以清洗之前的耗材。"/>
@@ -3499,6 +3501,7 @@
   <translation tag="No prints this week" zh="本周暂无打印"/>
   <translation tag="No prints yet" zh="暂无打印记录"/>
   <translation tag="No profiles available" zh="无可用配置"/>
+  <translation tag="No reader found" zh="未找到读卡器"/>
   <translation tag="No reply from the gateway or the internet" zh="网关和互联网均无响应"/>
   <translation tag="No sensor fitted for this distance" zh="未安装此距离的传感器"/>
   <translation tag="No sensors detected" zh="未检测到传感器"/>
@@ -3874,6 +3877,8 @@
   <translation tag="Pick Color" zh="选择颜色"/>
   <translation tag="Pick a lane that holds filament." zh="请选择装有耗材的耗材通道。"/>
   <translation tag="Pick how HelixScreen behaves. You can change any of these later in Settings." zh="选择 HelixScreen 的行为方式。以后可在“设置”中更改。"/>
+  <translation tag="Pick lane" zh="选择耗材通道"/>
+  <translation tag="Pick the Lane Here" zh="在此选择耗材通道"/>
   <translation tag="Pick the best band" zh="选择最佳区段"/>
   <translation tag="Pick the material below" zh="请在下方选择材料"/>
   <translation tag="Pick up" zh="装上"/>
@@ -4296,6 +4301,7 @@
   <translation tag="Re-syncs Happy Hare&apos;s tracked state with the hardware." zh="将 Happy Hare 跟踪的状态与硬件重新同步。"/>
   <translation tag="Re-test" zh="重新测试"/>
   <translation tag="Reaches {:g} mm from the center, past this printer&apos;s {:g} mm radius." zh="距中心 {:g} mm，超出此打印机 {:g} mm 的半径。"/>
+  <translation tag="Reader error: {}" zh="读卡器错误：{}"/>
   <translation tag="Reading a slot&apos;s RFID tag moves filament, and the toolhead is still loaded." zh="读取槽位的 RFID 标签需要移动耗材，而工具头仍处于加载状态。"/>
   <translation tag="Reading the current settings..." zh="正在读取当前设置..."/>
   <translation tag="Readings don&apos;t repeat" zh="读数无法重复"/>
@@ -4739,6 +4745,7 @@
   <translation tag="Scan Label" zh="扫描标签"/>
   <translation tag="Scan QR Code" zh="扫描 QR 码"/>
   <translation tag="Scan Spool QR Code" zh="扫描料盘 QR 码"/>
+  <translation tag="Scan Spool Tag" zh="扫描料盘标签"/>
   <translation tag="Scan and select a Bluetooth printer first" zh="请先扫描并选择蓝牙打印机"/>
   <translation tag="Scan for Printers" zh="扫描打印机"/>
   <translation tag="Scan the code with your phone&apos;s camera to join &quot;{}&quot;, or join it from any phone or computer. The setup page opens by itself." zh="用手机相机扫描二维码加入“{}”，或从任意手机或计算机加入。设置页面会自动打开。"/>
@@ -4747,6 +4754,7 @@
   <translation tag="Scanner" zh="扫描器"/>
   <translation tag="Scanner bonded but didn&apos;t attach as a keyboard. Try turning the scanner off and on, then tap Pair again. If that fails, add ClassicBondedOnly=false to /etc/bluetooth/input.conf." zh="扫描器已绑定但未作为键盘连接。请尝试关闭再开启扫描器，然后再次点击 Pair。如果仍然失败，请在 /etc/bluetooth/input.conf 中添加 ClassicBondedOnly=false。"/>
   <translation tag="Scanning for networks..." zh="正在扫描网络..."/>
+  <translation tag="Scanning is off" zh="扫描已关闭"/>
   <translation tag="Scanning..." zh="正在扫描..."/>
   <translation tag="Score: 0" zh="得分: 0"/>
   <translation tag="Score: {}" zh="得分：{}"/>
@@ -4880,6 +4888,7 @@
   <translation tag="Set and watch the chamber temperature" zh="设置并监控腔体温度"/>
   <translation tag="Set and watch the nozzle temperature" zh="设置并监控喷嘴温度"/>
   <translation tag="Set both heights" zh="设置两个高度"/>
+  <translation tag="Set by tag reader" zh="由标签读取器设置"/>
   <translation tag="Set duration between 1 and {} minutes" zh="请设置 1 到 {} 分钟之间的时长"/>
   <translation tag="Set how bright the screen is and when it rests. You can change any of these later in Settings." zh="设置屏幕亮度以及何时休眠。以后可在“设置”中更改。"/>
   <translation tag="Set local timezone for time display" zh="设置本地时区以显示时间"/>
@@ -5053,15 +5062,18 @@
   <translation tag="Spool Info" zh="料盘信息"/>
   <translation tag="Spool Not Found" zh="找不到料盘"/>
   <translation tag="Spool Size" zh="料盘尺寸"/>
+  <translation tag="Spool Tag Reader" zh="料盘标签读卡器"/>
   <translation tag="Spool Weight (g)" zh="料盘重量（克）"/>
   <translation tag="Spool archived" zh="料盘已归档"/>
   <translation tag="Spool created successfully" zh="料盘创建成功"/>
   <translation tag="Spool deleted" zh="料盘已删除"/>
+  <translation tag="Spool detected: {}" zh="检测到料盘：{}"/>
   <translation tag="Spool is empty, archive it in Spoolman" zh="料盘已空，在 Spoolman 中归档"/>
   <translation tag="Spool menu" zh="料盘操作"/>
   <translation tag="Spool motor" zh="料盘电机"/>
   <translation tag="Spool saved" zh="料盘已保存"/>
   <translation tag="Spool switching per tool and lane" zh="按工具和耗材通道切换料盘"/>
+  <translation tag="Spool tag read: {}" zh="已读取料盘标签：{}"/>
   <translation tag="Spool wt (g)" zh="料盘重量 (g)"/>
   <translation tag="Spool {}" zh="料盘 {}"/>
   <translation tag="Spoolman" zh="Spoolman"/>

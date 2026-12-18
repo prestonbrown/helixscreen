@@ -9,6 +9,7 @@
 // Everything a source publishes comes off a sticker anyone can write, so every text,
 // color, temperature and id is checked here, before it reaches a subject or a lane record.
 
+#include "ams_tag_reading.h"
 #include "json_fwd.h"
 #include "lane_tags.h"
 
@@ -165,6 +166,10 @@ enum class Call {
 /// the contract it publishes is supported. Anything else leaves the source to its own UI.
 [[nodiscard]] bool active(const ScanState& state);
 
+/// Whether @p object is the Klipper object of the source @p state is active for: this
+/// screen then does that source's job, and a plugin for it stands down.
+[[nodiscard]] bool handles_object(const ScanState& state, std::string_view object);
+
 /// {object: null} for every row this printer's object list matches; empty on the rest.
 [[nodiscard]] nlohmann::json required_status_objects(const PrinterDiscovery& hw);
 
@@ -199,6 +204,29 @@ bool apply(ScanState& state, const nlohmann::json& status);
 
 /// Params for the calls that take none (Cancel, Prompt, CreateSpool).
 [[nodiscard]] nlohmann::json empty_params();
+
+/// Who applies a pending scan to the lane a person picked.
+struct PickPlan {
+    /// The source assigns: it drives this filament system and offers the lane.
+    bool source_assigns = false;
+    /// The source's slot number to assign, when it does.
+    int slot = 0;
+};
+
+/// The source assigns when its offer names @p lane (the lane name the backend's tag reader
+/// uses for the picked slot); otherwise this screen commits the scan itself and reports it
+/// consumed. A lane the source left unnamed never matches.
+[[nodiscard]] PickPlan plan_pick(const ScanState& state, const std::string& lane);
+
+/// What @p scan states about the spool, as a tag reading a slot can be reset to. The
+/// Spoolman id is the source's lookup, not a field the slot shows.
+[[nodiscard]] ams::TagReading tag_reading_from(const Scan& scan);
+
+/// The tag reading a slot's editor shows for @p scan, the scan last assigned to it, while
+/// the slot still holds that spool: nullopt when no scan went there, the slot is empty, or
+/// its Spoolman link names another spool than the scan's.
+[[nodiscard]] std::optional<ams::TagReading> assigned_tag_reading(const SlotInfo& slot,
+                                                                  const std::optional<Scan>& scan);
 
 /// @p text as kept from a tag: cut to kMaxTextBytes at a character boundary, control
 /// characters dropped, and empty when that kept part holds an ill-formed UTF-8 sequence

@@ -61,6 +61,7 @@
 #include "sensor_manager.h"
 #include "sensor_state.h"
 #include "signal_macro_names.h"
+#include "spool_tag_providers.h"
 #include "standalone_dryer_providers.h"
 #include "stepper_resonance_calibration.h"
 #include "system/platform_tls.h"
@@ -1813,6 +1814,9 @@ json MoonrakerDiscoverySequence::build_subscription_objects(const PrinterDiscove
     // Standalone dryers read natively (their field lists, not whole objects).
     subscription_objects = helix::merge_subscription_objects(
         subscription_objects, helix::standalone_dryer::required_status_objects(hw));
+    // A spool tag source's whole object.
+    subscription_objects = helix::merge_subscription_objects(
+        subscription_objects, helix::spool_tags::required_status_objects(hw));
 
     // Power-loss recovery and the structured pause cause: each module owns
     // which fields its firmwares need, including fields on the core objects

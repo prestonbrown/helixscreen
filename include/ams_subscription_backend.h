@@ -393,13 +393,6 @@ class AmsSubscriptionBackend : public AmsBackend {
     void handle_status_update(const nlohmann::json& notification,
                               helix::ReactorClock::LocalClock::time_point arrived);
 
-    /// The name a tag reader reports @p slot_index's lane by (SPEC.md §2.4:
-    /// lanes named as the producer names them); empty when the lane has none.
-    /// Called without mutex_. Defaults to lane_name().
-    [[nodiscard]] virtual std::string tag_lane_name(int slot_index) const {
-        return lane_name(slot_index);
-    }
-
     /// Klipper's eventtime (reactor clock, seconds) of the frame handle_status()
     /// is reading; 0 for a frame that carries none, such as the subscription's
     /// first snapshot.

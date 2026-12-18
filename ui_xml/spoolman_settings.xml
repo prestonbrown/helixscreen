@@ -155,6 +155,16 @@
       <!-- ================================================================== -->
       <setting_group name="group_devices">
         <setting_group_header title="DEVICES"/>
+        <setting_info_row name="row_spool_tag_reader"
+                          label="Spool Tag Reader" icon="nfc_variant" bind_value="spool_tags_reader">
+          <bind_flag_if_eq subject="spool_tags_available" flag="hidden" ref_value="0"/>
+        </setting_info_row>
+        <setting_toggle_row name="row_spool_tag_pick_here"
+                            label="Pick the Lane Here" icon="nfc_variant"
+                            description="A tag read opens the lane picker on this screen. Off: another screen or the web page picks."
+                            subject="spool_tag_pick_here" callback="on_spool_tag_pick_here_changed">
+          <bind_flag_if cond="spool_tags_available eq 0 or spool_tags_slot_reader eq 1" flag="hidden"/>
+        </setting_toggle_row>
         <setting_action_row name="row_label_printer"
                             label="Label Printer" icon="print" description="Configure label printer and auto-discovery"
                             callback="on_spoolman_label_printer_clicked">

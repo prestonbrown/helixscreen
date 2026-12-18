@@ -271,6 +271,7 @@
   <translation tag="A spool&apos;s own price in Spoolman is used when it has one. These prices cover every other spool." de="Der eigene Preis einer Spule in Spoolman wird verwendet, wenn sie einen hat. Diese Preise gelten für jede andere Spule."/>
   <translation tag="A steady hum at {:.0f} Hz sits on the belts&apos; note (a fan?). Turn fans off for the clearest reading." de="Ein gleichmäßiges Brummen bei {:.0f} Hz liegt auf dem Ton der Riemen (ein Lüfter?). Schalten Sie die Lüfter aus, um das klarste Ergebnis zu erhalten."/>
   <translation tag="A system that feeds several filaments to the toolhead, shown with its slot count. Manage the slots on the filament system screen." de="Ein System, das mehrere Filamente zum Werkzeugkopf führt, angezeigt mit der Slot-Anzahl. Verwalte die Slots im Filamentsystem-Bildschirm."/>
+  <translation tag="A tag read opens the lane picker on this screen. Off: another screen or the web page picks." de="Ein gelesener Tag öffnet die Spurauswahl auf diesem Bildschirm. Aus: Ein anderer Bildschirm oder die Webseite wählt."/>
   <translation tag="A target of {1} °C was asked for, outside this heater&apos;s allowed range of {2} to {3} °C. Slicer start G-code for a hotter filament usually asks for it." de="Es wurde eine Zieltemperatur von {1} °C angefordert, außerhalb des zulässigen Bereichs dieser Heizung von {2} bis {3} °C. Meist fordert der Start-G-Code des Slicers sie für ein heißeres Filament an."/>
   <translation tag="A temperature reading went outside its valid range." de="Ein Temperaturwert lag außerhalb seines gültigen Bereichs."/>
   <translation tag="A temperature sensor read a value outside its configured minimum or maximum, so the firmware stopped every heater to be safe." de="Ein Temperatursensor hat einen Wert außerhalb seines konfigurierten Minimums oder Maximums gemessen, daher hat die Firmware zur Sicherheit alle Heizungen abgeschaltet."/>
@@ -2473,6 +2474,7 @@
   <translation tag="Hold anywhere to cancel" de="Zum Abbrechen an beliebiger Stelle gedrückt halten"/>
   <translation tag="Hold slicer prints that do not fit" de="Slicer-Drucke zurückhalten, die nicht passen"/>
   <translation tag="Hold the chamber light on after a pause, error or cancel" de="Kammerlicht nach Pause, Fehler oder Abbruch eingeschaltet lassen"/>
+  <translation tag="Hold the spool&apos;s tag to the reader" de="Halte den Tag der Spule an das Lesegerät"/>
   <translation tag="Hold to stop" de="Zum Stoppen gedrückt halten"/>
   <translation tag="Hold {} fully on the head. The latch locks onto it and it becomes the mounted tool." de="Halten Sie {} vollständig an den Werkzeugkopf. Die Verriegelung rastet ein und es wird zum montierten Werkzeug."/>
   <translation tag="Holding nozzle at {} to purge previous filament." de="Düse wird bei {} gehalten, um vorheriges Filament auszuspülen."/>
@@ -3499,6 +3501,7 @@
   <translation tag="No prints this week" de="Keine Drucke diese Woche"/>
   <translation tag="No prints yet" de="Noch keine Drucke"/>
   <translation tag="No profiles available" de="Keine Profile verfügbar"/>
+  <translation tag="No reader found" de="Kein Lesegerät gefunden"/>
   <translation tag="No reply from the gateway or the internet" de="Keine Antwort vom Gateway oder aus dem Internet"/>
   <translation tag="No sensor fitted for this distance" de="Für diese Strecke ist kein Sensor verbaut"/>
   <translation tag="No sensors detected" de="Keine Sensoren erkannt"/>
@@ -3874,6 +3877,8 @@
   <translation tag="Pick Color" de="Farbe wählen"/>
   <translation tag="Pick a lane that holds filament." de="Wählen Sie eine Spur mit Filament."/>
   <translation tag="Pick how HelixScreen behaves. You can change any of these later in Settings." de="Wähle, wie sich HelixScreen verhält. Du kannst alles später in den Einstellungen ändern."/>
+  <translation tag="Pick lane" de="Spur wählen"/>
+  <translation tag="Pick the Lane Here" de="Spur hier wählen"/>
   <translation tag="Pick the best band" de="Besten Bereich wählen"/>
   <translation tag="Pick the material below" de="Wähle unten das Material"/>
   <translation tag="Pick up" de="Montieren"/>
@@ -4296,6 +4301,7 @@
   <translation tag="Re-syncs Happy Hare&apos;s tracked state with the hardware." de="Synchronisiert den von Happy Hare erfassten Status erneut mit der Hardware."/>
   <translation tag="Re-test" de="Erneut testen"/>
   <translation tag="Reaches {:g} mm from the center, past this printer&apos;s {:g} mm radius." de="Reicht {:g} mm von der Mitte, über den Radius von {:g} mm dieses Druckers hinaus."/>
+  <translation tag="Reader error: {}" de="Lesegerät-Fehler: {}"/>
   <translation tag="Reading a slot&apos;s RFID tag moves filament, and the toolhead is still loaded." de="Das Lesen des RFID-Tags eines Slots bewegt Filament, und der Werkzeugkopf ist noch geladen."/>
   <translation tag="Reading the current settings..." de="Aktuelle Einstellungen werden gelesen..."/>
   <translation tag="Readings don&apos;t repeat" de="Messwerte wiederholen sich nicht"/>
@@ -4739,6 +4745,7 @@
   <translation tag="Scan Label" de="Etikett scannen"/>
   <translation tag="Scan QR Code" de="QR-Code scannen"/>
   <translation tag="Scan Spool QR Code" de="Spulen-QR-Code scannen"/>
+  <translation tag="Scan Spool Tag" de="Spulen-Tag scannen"/>
   <translation tag="Scan and select a Bluetooth printer first" de="Zuerst Bluetooth-Drucker suchen und auswählen"/>
   <translation tag="Scan for Printers" de="Nach Druckern suchen"/>
   <translation tag="Scan the code with your phone&apos;s camera to join &quot;{}&quot;, or join it from any phone or computer. The setup page opens by itself." de="Code mit der Handykamera scannen, um „{}&quot; beizutreten, oder von einem beliebigen Handy oder Computer aus beitreten. Die Einrichtungsseite öffnet sich von selbst."/>
@@ -4747,6 +4754,7 @@
   <translation tag="Scanner" de="Scanner"/>
   <translation tag="Scanner bonded but didn&apos;t attach as a keyboard. Try turning the scanner off and on, then tap Pair again. If that fails, add ClassicBondedOnly=false to /etc/bluetooth/input.conf." de="Scanner gekoppelt, aber nicht als Tastatur verbunden. Schalten Sie den Scanner aus und wieder ein und tippen Sie dann erneut auf Pair. Wenn das fehlschlägt, fügen Sie ClassicBondedOnly=false zu /etc/bluetooth/input.conf hinzu."/>
   <translation tag="Scanning for networks..." de="Suche nach Netzwerken..."/>
+  <translation tag="Scanning is off" de="Scannen ist aus"/>
   <translation tag="Scanning..." de="Suche..."/>
   <translation tag="Score: 0" de="Punkte: 0"/>
   <translation tag="Score: {}" de="Punkte: {}"/>
@@ -4880,6 +4888,7 @@
   <translation tag="Set and watch the chamber temperature" de="Kammertemperatur setzen und verfolgen"/>
   <translation tag="Set and watch the nozzle temperature" de="Düsentemperatur setzen und verfolgen"/>
   <translation tag="Set both heights" de="Beide Höhen festlegen"/>
+  <translation tag="Set by tag reader" de="Vom Tag-Leser gesetzt"/>
   <translation tag="Set duration between 1 and {} minutes" de="Stellen Sie eine Dauer zwischen 1 und {} Minuten ein"/>
   <translation tag="Set how bright the screen is and when it rests. You can change any of these later in Settings." de="Lege fest, wie hell der Bildschirm ist und wann er ruht. Du kannst alles später in den Einstellungen ändern."/>
   <translation tag="Set local timezone for time display" de="Lokale Zeitzone für Zeitanzeige festlegen"/>
@@ -5053,15 +5062,18 @@
   <translation tag="Spool Info" de="Spuleninfo"/>
   <translation tag="Spool Not Found" de="Spule nicht gefunden"/>
   <translation tag="Spool Size" de="Spulengröße"/>
+  <translation tag="Spool Tag Reader" de="Spulen-Tag-Lesegerät"/>
   <translation tag="Spool Weight (g)" de="Spulengewicht (g)"/>
   <translation tag="Spool archived" de="Spule archiviert"/>
   <translation tag="Spool created successfully" de="Spule erfolgreich erstellt"/>
   <translation tag="Spool deleted" de="Spule gelöscht"/>
+  <translation tag="Spool detected: {}" de="Spule erkannt: {}"/>
   <translation tag="Spool is empty, archive it in Spoolman" de="Spule ist leer, in Spoolman archivieren"/>
   <translation tag="Spool menu" de="Spulenmenü"/>
   <translation tag="Spool motor" de="Spulenmotor"/>
   <translation tag="Spool saved" de="Spule gespeichert"/>
   <translation tag="Spool switching per tool and lane" de="Spulenwechsel pro Werkzeug und Spur"/>
+  <translation tag="Spool tag read: {}" de="Spulen-Tag gelesen: {}"/>
   <translation tag="Spool wt (g)" de="Spulengewicht (g)"/>
   <translation tag="Spool {}" de="Spule {}"/>
   <translation tag="Spoolman" de="Spoolman"/>

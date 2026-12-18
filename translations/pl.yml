@@ -305,6 +305,7 @@ translations:
   A steady hum at {:.0f} Hz sits on the belts' note (a fan?). Turn fans off for the clearest reading.: 'Stały szum {:.0f} Hz leży na dźwięku pasków (wentylator?). Wyłącz wentylatory, aby odczyt był jak najczystszy.'
   ? A system that feeds several filaments to the toolhead, shown with its slot count. Manage the slots on the filament system screen.
   : System podający kilka filamentów do głowicy, z liczbą slotów. Slotami zarządzasz na ekranie systemu filamentu.
+  'A tag read opens the lane picker on this screen. Off: another screen or the web page picks.': 'Odczytany tag otwiera wybór toru na tym ekranie. Wył.: wybiera inny ekran lub strona WWW.'
   ? A target of {1} °C was asked for, outside this heater's allowed range of {2} to {3} °C. Slicer start G-code for a hotter filament usually asks for it.
   : Zażądano temperatury {1} °C, poza dozwolonym zakresem tej grzałki od {2} do {3} °C. Zwykle robi to początkowy G-code slicera dla gorętszego filamentu.
   A temperature reading went outside its valid range.: Odczyt temperatury wyszedł poza prawidłowy zakres.
@@ -2610,6 +2611,7 @@ translations:
   Hold anywhere to cancel: Przytrzymaj gdziekolwiek, aby anulować
   Hold slicer prints that do not fit: Wstrzymuj wydruki ze slicera, które się nie mieszczą
   Hold the chamber light on after a pause, error or cancel: "Pozostaw oświetlenie komory włączone po pauzie, błędzie lub anulowaniu"
+  Hold the spool's tag to the reader: 'Przyłóż tag szpuli do czytnika'
   Hold to stop: 'Przytrzymaj, aby zatrzymać'
   Hold {} fully on the head. The latch locks onto it and it becomes the mounted tool.: Przytrzymaj {} dociśnięte do głowicy. Zatrzask je zablokuje i stanie się zamontowanym narzędziem.
   Holding nozzle at {} to purge previous filament.: Dysza trzyma {}, aby wypłukać poprzedni filament.
@@ -3709,6 +3711,7 @@ translations:
   No prints this week: Brak wydruków w tym tygodniu
   No prints yet: Jeszcze brak wydruków
   No profiles available: Brak dostępnych profili
+  No reader found: 'Nie znaleziono czytnika'
   No reply from the gateway or the internet: "Brak odpowiedzi od bramy i z internetu"
   No sensor fitted for this distance: Brak czujnika dla tego dystansu
   No sensors detected: Nie wykryto czujników
@@ -4099,6 +4102,8 @@ translations:
   Pick Color: Wybierz kolor
   Pick a lane that holds filament.: 'Wybierz tor z filamentem.'
   Pick how HelixScreen behaves. You can change any of these later in Settings.: Wybierz, jak zachowuje się HelixScreen. Każde z tych ustawień zmienisz później w Ustawieniach.
+  Pick lane: 'Wybierz tor'
+  Pick the Lane Here: 'Wybierz tor tutaj'
   Pick the best band: Wybierz najlepsze pasmo
   Pick the material below: Wybierz materiał poniżej
   Pick up: Pobierz
@@ -4528,6 +4533,7 @@ translations:
   Re-syncs Happy Hare's tracked state with the hardware.: Synchronizuje stan śledzony przez Happy Hare ze sprzętem.
   Re-test: Testuj ponownie
   Reaches {:g} mm from the center, past this printer's {:g} mm radius.: Sięga {:g} mm od środka, poza promień {:g} mm tej drukarki.
+  'Reader error: {}': 'Błąd czytnika: {}'
   Reading a slot's RFID tag moves filament, and the toolhead is still loaded.: Odczyt tagu RFID slotu przesuwa filament, a głowica nadal jest załadowana.
   Reading the current settings...: Odczyt bieżących ustawień...
   Readings don't repeat: Odczyty się nie powtarzają
@@ -4982,6 +4988,7 @@ translations:
   Scan Label: Skanuj etykietę
   Scan QR Code: Skanuj kod QR
   Scan Spool QR Code: Skanuj kod QR szpuli
+  Scan Spool Tag: 'Skanuj tag szpuli'
   Scan and select a Bluetooth printer first: Najpierw wyszukaj i wybierz drukarkę Bluetooth
   Scan for Printers: Szukaj drukarek
   ? Scan the code with your phone's camera to join "{}", or join it from any phone or computer. The setup page opens by itself.
@@ -4992,6 +4999,7 @@ translations:
   ? Scanner bonded but didn't attach as a keyboard. Try turning the scanner off and on, then tap Pair again. If that fails, add ClassicBondedOnly=false to /etc/bluetooth/input.conf.
   : Skaner sparowany, ale nie podłączył się jako klawiatura. Wyłącz i włącz skaner, potem dotknij Paruj ponownie. Jeśli to nie pomoże, dodaj ClassicBondedOnly=false do /etc/bluetooth/input.conf.
   Scanning for networks...: Wyszukiwanie sieci...
+  Scanning is off: 'Skanowanie jest wyłączone'
   Scanning...: Skanowanie...
   'Score: 0': 'Wynik: 0'
   'Score: {}': 'Wynik: {}'
@@ -5127,6 +5135,7 @@ translations:
   Set and watch the chamber temperature: Ustawiaj i obserwuj temperaturę komory
   Set and watch the nozzle temperature: Ustawiaj i obserwuj temperaturę dyszy
   Set both heights: Ustaw obie wysokości
+  Set by tag reader: 'Ustawione przez czytnik tagów'
   Set duration between 1 and {} minutes: Ustaw czas od 1 do {} minut
   Set how bright the screen is and when it rests. You can change any of these later in Settings.: Ustaw jasność ekranu i kiedy ma się wygaszać. Każde z tych ustawień zmienisz później w Ustawieniach.
   Set local timezone for time display: Ustaw lokalną strefę czasową wyświetlania czasu
@@ -5303,15 +5312,18 @@ translations:
   Spool Info: Informacje o szpuli
   Spool Not Found: Nie znaleziono szpuli
   Spool Size: Rozmiar szpuli
+  Spool Tag Reader: 'Czytnik tagów szpul'
   Spool Weight (g): Waga szpuli (g)
   Spool archived: Szpula zarchiwizowana
   Spool created successfully: Szpula utworzona
   Spool deleted: Szpula usunięta
+  'Spool detected: {}': 'Wykryto szpulę: {}'
   Spool is empty, archive it in Spoolman: Szpula pusta, zarchiwizuj ją w Spoolman
   Spool menu: Menu szpuli
   Spool motor: Silnik szpuli
   Spool saved: Szpula zapisana
   Spool switching per tool and lane: Przełączanie szpul na narzędzie i tor
+  'Spool tag read: {}': 'Odczytano tag szpuli: {}'
   Spool wt (g): Waga szp. (g)
   Spoolman: Spoolman
   Spoolman Details: Szczegóły Spoolman

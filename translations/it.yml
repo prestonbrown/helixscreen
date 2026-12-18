@@ -307,6 +307,7 @@ translations:
   A steady hum at {:.0f} Hz sits on the belts' note (a fan?). Turn fans off for the clearest reading.: 'Un ronzio costante a {:.0f} Hz cade sulla nota delle cinghie (una ventola?). Spegni le ventole per una lettura più chiara.'
   ? A system that feeds several filaments to the toolhead, shown with its slot count. Manage the slots on the filament system screen.
   : 'Un sistema che alimenta più filamenti alla testina, mostrato con il numero di slot. Gestisci gli slot nella schermata del sistema filamento.'
+  'A tag read opens the lane picker on this screen. Off: another screen or the web page picks.': 'Un tag letto apre la scelta della corsia su questo schermo. Spento: sceglie un altro schermo o la pagina web.'
   ? A target of {1} °C was asked for, outside this heater's allowed range of {2} to {3} °C. Slicer start G-code for a hotter filament usually asks for it.
   : È stata richiesta una temperatura di {1} °C, fuori dall'intervallo consentito per questo riscaldatore da {2} a {3} °C. Di solito la richiede il G-code iniziale dello slicer per un filamento più caldo.
   A temperature reading went outside its valid range.: 'Una lettura di temperatura è uscita dal suo intervallo valido.'
@@ -2592,6 +2593,7 @@ translations:
   Hold anywhere to cancel: Tieni premuto ovunque per annullare
   Hold slicer prints that do not fit: 'Trattieni le stampe dello slicer non adatte'
   Hold the chamber light on after a pause, error or cancel: "Tieni accesa la luce della camera dopo una pausa, un errore o un annullamento"
+  Hold the spool's tag to the reader: 'Avvicina il tag della bobina al lettore'
   Hold to stop: Tieni premuto per fermare
   Hold {} fully on the head. The latch locks onto it and it becomes the mounted tool.: Tieni {} completamente sulla testina. Il fermo si blocca e diventa lo strumento montato.
   Holding nozzle at {} to purge previous filament.: Mantenimento ugello a {} per spurgare il filamento precedente.
@@ -3630,6 +3632,7 @@ translations:
   No prints this week: Nessuna stampa questa settimana
   No prints yet: Nessuna stampa
   No profiles available: Nessun profilo disponibile
+  No reader found: 'Nessun lettore trovato'
   No reply from the gateway or the internet: "Nessuna risposta dal gateway o da Internet"
   No sensor fitted for this distance: "Nessun sensore montato per questa distanza"
   No sensors detected: Nessun sensore rilevato
@@ -4019,6 +4022,8 @@ translations:
   Pick Color: Scegli colore
   Pick a lane that holds filament.: 'Scegli una corsia che contiene filamento.'
   Pick how HelixScreen behaves. You can change any of these later in Settings.: 'Scegli come si comporta HelixScreen. Puoi cambiare tutto più tardi in Impostazioni.'
+  Pick lane: 'Scegli corsia'
+  Pick the Lane Here: 'Scegli la corsia qui'
   Pick the best band: Scegli la fascia migliore
   Pick the material below: Scegli il materiale qui sotto
   Pick up: 'Monta'
@@ -4445,6 +4450,7 @@ translations:
   Re-syncs Happy Hare's tracked state with the hardware.: Risincronizza lo stato tracciato di Happy Hare con l'hardware.
   Re-test: Ritesta
   Reaches {:g} mm from the center, past this printer's {:g} mm radius.: 'Arriva a {:g} mm dal centro, oltre il raggio di {:g} mm di questa stampante.'
+  'Reader error: {}': 'Errore del lettore: {}'
   Reading a slot's RFID tag moves filament, and the toolhead is still loaded.: La lettura del tag RFID di uno slot muove il filamento, e la testina è ancora carica.
   Reading the current settings...: 'Lettura delle impostazioni attuali...'
   Readings don't repeat: "Le letture non si ripetono"
@@ -4894,6 +4900,7 @@ translations:
   Scan Label: Scansiona etichetta
   Scan QR Code: Scansiona codice QR
   Scan Spool QR Code: Scansiona codice QR bobina
+  Scan Spool Tag: 'Scansiona tag bobina'
   Scan and select a Bluetooth printer first: Prima scansiona e seleziona una stampante Bluetooth
   Scan for Printers: Cerca stampanti
   ? Scan the code with your phone's camera to join "{}", or join it from any phone or computer. The setup page opens by itself.
@@ -4904,6 +4911,7 @@ translations:
   ? Scanner bonded but didn't attach as a keyboard. Try turning the scanner off and on, then tap Pair again. If that fails, add ClassicBondedOnly=false to /etc/bluetooth/input.conf.
   : Scanner associato ma non collegato come tastiera. Prova a spegnere e riaccendere lo scanner, poi tocca di nuovo Pair. Se non funziona, aggiungi ClassicBondedOnly=false a /etc/bluetooth/input.conf.
   Scanning for networks...: Scansione reti...
+  Scanning is off: 'La scansione è disattivata'
   Scanning...: Scansione...
   'Score: 0': 'Punteggio: 0'
   'Score: {}': 'Punteggio: {}'
@@ -5039,6 +5047,7 @@ translations:
   Set and watch the chamber temperature: Imposta e monitora la temperatura camera
   Set and watch the nozzle temperature: Imposta e monitora la temperatura ugello
   Set both heights: "Imposta entrambe le altezze"
+  Set by tag reader: 'Impostato dal lettore di tag'
   Set duration between 1 and {} minutes: 'Imposta una durata tra 1 e {} minuti'
   Set how bright the screen is and when it rests. You can change any of these later in Settings.: 'Scegli la luminosità dello schermo e quando va a riposo. Puoi cambiare tutto più tardi in Impostazioni.'
   Set local timezone for time display: Imposta fuso orario locale per l'ora
@@ -5215,15 +5224,18 @@ translations:
   Spool Info: Info bobina
   Spool Not Found: 'Bobina non trovata'
   Spool Size: Dimensione bobina
+  Spool Tag Reader: 'Lettore tag bobina'
   Spool Weight (g): Peso bobina (g)
   Spool archived: Bobina archiviata
   Spool created successfully: Bobina creata con successo
   Spool deleted: Bobina eliminata
+  'Spool detected: {}': 'Bobina rilevata: {}'
   Spool is empty, archive it in Spoolman: 'La bobina è vuota, archiviala in Spoolman'
   Spool menu: 'Menu della bobina'
   Spool motor: Motore bobina
   Spool saved: Bobina salvata
   Spool switching per tool and lane: 'Cambio bobina per strumento e corsia'
+  'Spool tag read: {}': 'Tag della bobina letto: {}'
   Spool wt (g): Peso bobina (g)
   Spoolman: Spoolman
   Spoolman Details: 'Dettagli Spoolman'

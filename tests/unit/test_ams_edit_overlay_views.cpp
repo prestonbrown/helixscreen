@@ -53,6 +53,7 @@
 #include "printer_capabilities_state.h"
 #include "printer_state.h"
 #include "settings_manager.h"
+#include "spool_tag_controller.h"
 #include "spoolman_manager.h"
 #include "spoolman_slot_saver.h"
 #include "src/ui/panel_widgets/active_spool_widget.h"
@@ -2446,6 +2447,40 @@ TEST_CASE_METHOD(EditorFixture, "Reset to tag restores identity, not just the co
     CHECK_FALSE(access.is_dirty());
 
     close_editor_overlay();
+}
+
+TEST_CASE_METHOD(OverlayConsumerCommitFixture,
+                 "a lane whose backend reads no tag badges the scan assigned to it",
+                 "[ams_edit_overlay][tag][spool_tags]") {
+    auto& overlay = get_ams_edit_overlay();
+    AmsEditOverlayViewTestAccess access(overlay);
+    const SlotInfo lane = backend->get_slot_info(1);
+    REQUIRE(lane.status != SlotStatus::EMPTY);
+    REQUIRE_FALSE(backend->tag_reading(1));
+
+    auto& tags = helix::spool_tags::controller();
+    tags.attach([](const std::string&, const nlohmann::json&,
+                   std::function<void(const nlohmann::json&)> ok,
+                   std::function<void(const std::string&)>) { ok(nlohmann::json::object()); },
+                [](int, const helix::spool_tags::Scan&, auto done) { done(std::nullopt); });
+    nlohmann::json last = {{"uid", "04A1B2C3D4E5F6"}, {"material", lane.material}};
+    if (lane.spoolman_id > 0) {
+        last["spool_id"] = lane.spoolman_id;
+    }
+    tags.update_from_status(
+        {{"lanetag_klipper", {{"contract", "1.0"}, {"pending", true}, {"last", last}}}});
+    REQUIRE(tags.pick(1, "lane1"));
+
+    REQUIRE(overlay.show_for_slot(test_screen(), 1, lane, nullptr, nullptr));
+    UpdateQueue::instance().drain();
+    process_lvgl(10);
+    const bool tagged = access.has_tag();
+    const int material_badge =
+        lv_subject_get_int(lv_xml_get_subject(nullptr, "ams_edit_tag_material"));
+    close_editor_overlay();
+    tags.detach();
+    CHECK(tagged);
+    CHECK(material_badge == 1);
 }
 
 TEST_CASE_METHOD(EditorFixture, "a dropdown pick refreshes the temperature line",

@@ -1,0 +1,220 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#include "spool_tag_service.h"
+
+#include "ui_ams_edit_follow_up.h"
+
+#include "ams_error.h"
+#include "ams_state.h"
+#include "async_lifetime_guard.h"
+#include "core/observer_factory.h"
+#include "core/subject.h"
+#include "core/timer_guard.h"
+#include "core/update_queue.h"
+#include "fallback_sender.h"
+#include "i_moonraker_api.h"
+#include "i_moonraker_client.h"
+#include "json_utils.h"
+#include "settings_manager.h"
+#include "state/subject_macros.h"
+#include "widget_subjects.h"
+
+#include <spdlog/fmt/fmt.h>
+#include <spdlog/spdlog.h>
+
+#include <string>
+
+#include "hv/json.hpp"
+
+namespace helix::spool_tags {
+namespace {
+
+/// How often the lease is checked; it is renewed when kRenewS has passed.
+constexpr uint32_t kTickMs = 10000;
+
+helix::Subject s_available{};
+helix::Subject s_version{};
+helix::Subject s_reader{};
+char s_reader_buf[96] = {};
+helix::Subject s_slot_reader{};
+helix::Subject s_owns_pa{};
+ObserverGuard s_pick_here_observer;
+// The observer's owner argument; the handler uses no instance state.
+int s_anchor = 0;
+helix::WidgetSubjects s_subjects{"SpoolTagSubjects"};
+bool s_bump_pending = false;
+/// Ends with each printer's session, so an answer from an earlier one does nothing.
+AsyncLifetimeGuard s_session;
+helix::ui::LvglTimerGuard s_tick_timer;
+
+void set_int_if_changed(helix::Subject& subject, int value) {
+    if (subject.is_live() && lv_subject_get_int(&subject) != value) {
+        lv_subject_set_int(&subject, value);
+    }
+}
+
+void on_change() {
+    set_int_if_changed(s_available, controller().available() ? 1 : 0);
+    set_int_if_changed(s_slot_reader, controller().state().slot_reader ? 1 : 0);
+    set_int_if_changed(s_owns_pa, controller().owns_pressure_advance() ? 1 : 0);
+    if (s_reader.is_live()) {
+        const std::string text = reader_status_text(controller().state());
+        if (text != lv_subject_get_string(&s_reader)) {
+            lv_subject_set_string(&s_reader, text.c_str());
+        }
+    }
+    if (!s_version.is_live() || s_bump_pending) {
+        return;
+    }
+    s_bump_pending = true;
+    ui::queue_update("spool_tags_version", [] {
+        s_bump_pending = false;
+        if (s_version.is_live()) {
+            lv_subject_set_int(&s_version, lv_subject_get_int(&s_version) + 1);
+        }
+    });
+}
+
+/// Put @p scan into backend slot @p slot_index as a person's edit: the spool it names
+/// linked whole, else what its tag states laid over the slot.
+void apply_scan(IMoonrakerAPI* api, int slot_index, const Scan& scan,
+                std::function<void(std::optional<lane_tags::SpoolRef>)> done) {
+    AmsState& ams = AmsState::instance();
+    AmsBackend* backend = ams.get_backend();
+    if (backend == nullptr) {
+        return;
+    }
+    if (scan.spoolman_id) {
+        const int id = *scan.spoolman_id;
+        const LifetimeToken tok = s_session.token();
+        api->spoolman().get_spoolman_spool(
+            id,
+            [tok, slot_index, id, done](const std::optional<SpoolInfo>& spool) {
+                tok.defer("SpoolTags::link", [slot_index, id, spool, done] {
+                    if (!spool) {
+                        spdlog::warn("[SpoolTags] Spoolman has no spool #{}", id);
+                        return;
+                    }
+                    const auto link = AmsState::instance().link_spool_to_slot(slot_index, *spool,
+                                                                              SlotEditOrigin::User);
+                    if (link.error.success() || link.error.partially_applied) {
+                        helix::ui::offer_edit_follow_up(slot_index, link.original, link.linked);
+                    }
+                    if (!link.error.success()) {
+                        helix::ui::notify_ams_error(link.error);
+                        return;
+                    }
+                    done(lane_tags::SpoolRef{"spoolman", std::to_string(id)});
+                });
+            },
+            [id](const MoonrakerError& err) {
+                spdlog::warn("[SpoolTags] Reading spool #{} failed: {}", id, err.message);
+            });
+        return;
+    }
+    const SlotInfo before = backend->get_slot_info(slot_index);
+    SlotInfo after = ams::place_tagged_spool(before, tag_reading_from(scan));
+    // A tag that names no spool is a different spool in the slot: the old link goes.
+    if (before.spoolman_id > 0) {
+        after.unlink_as_different_filament(before);
+    }
+    const AmsError err = ams.commit_slot_edit(slot_index, before, after, SlotEditOrigin::User);
+    if (err.success() || err.partially_applied) {
+        helix::ui::offer_edit_follow_up(slot_index, before, after);
+    }
+    if (!err.success()) {
+        helix::ui::notify_ams_error(err);
+        return;
+    }
+    done(std::nullopt);
+}
+
+} // namespace
+
+void init_subjects() {
+    s_subjects.ensure_init(
+        [] {
+            UI_MANAGED_SUBJECT_INT(s_available, 0, "spool_tags_available", s_subjects);
+            UI_MANAGED_SUBJECT_INT(s_version, 0, "spool_tags_version", s_subjects);
+            UI_MANAGED_SUBJECT_STRING(s_reader, s_reader_buf, "", "spool_tags_reader", s_subjects);
+            UI_MANAGED_SUBJECT_INT(s_slot_reader, 0, "spool_tags_slot_reader", s_subjects);
+            UI_MANAGED_SUBJECT_INT(s_owns_pa, 0, "spool_tags_owns_pa", s_subjects);
+            controller().set_on_change(on_change);
+            auto& settings = SettingsManager::instance();
+            if (settings.are_subjects_initialized()) {
+                s_pick_here_observer = ui::observe<int>(
+                    settings.subject_spool_tag_pick_here(), &s_anchor,
+                    [](int*, int pick_here) { controller().set_lease_wanted(pick_here != 0); },
+                    settings.get_subjects_lifetime(), ui::Dispatch::Immediate);
+            }
+        },
+        [] { s_bump_pending = false; });
+}
+
+void deinit_subjects() {
+    s_bump_pending = false;
+}
+
+std::string reader_status_text(const ScanState& state) {
+    if (!state.enabled) {
+        return lv_tr("Scanning is off");
+    }
+    if (state.reader_state == "connected") {
+        return state.reader.empty() ? std::string(lv_tr("Connected")) : state.reader;
+    }
+    if (state.reader_state == "error") {
+        return fmt::format(fmt::runtime(lv_tr("Reader error: {}")), state.reader_error);
+    }
+    return lv_tr("No reader found");
+}
+
+lv_subject_t* available_subject() {
+    return s_available.is_live() ? &s_available : nullptr;
+}
+
+lv_subject_t* version_subject() {
+    return s_version.is_live() ? &s_version : nullptr;
+}
+
+SubjectLifetime subjects_lifetime() {
+    return s_subjects.get_subjects_lifetime();
+}
+
+void attach_printer(IMoonrakerAPI& api) {
+    detach_printer();
+    IMoonrakerAPI* a = &api;
+    controller().attach(
+        [a](const std::string& method, const nlohmann::json& params,
+            std::function<void(const nlohmann::json&)> ok,
+            std::function<void(const std::string&)> fail) {
+            const LifetimeToken tok = s_session.token();
+            a->get_client().send_jsonrpc(
+                method, params,
+                [tok, ok](const nlohmann::json& response) {
+                    tok.defer("SpoolTags::rpc", [ok, response] {
+                        const nlohmann::json* result = json_util::find_member(response, "result");
+                        ok(result != nullptr ? *result : nlohmann::json::object());
+                    });
+                },
+                [tok, fail](const MoonrakerError& err) {
+                    const std::string message = err.message;
+                    tok.defer("SpoolTags::rpc_error", [fail, message] { fail(message); });
+                },
+                0, /*silent=*/true);
+        },
+        [a](int slot_index, const Scan& scan,
+            std::function<void(std::optional<lane_tags::SpoolRef>)> done) {
+            apply_scan(a, slot_index, scan, std::move(done));
+        });
+    resolve_fallback_sender_role(s_session.token(), [](FallbackSenderRole role) {
+        controller().set_may_lease(role == FallbackSenderRole::Sender);
+    });
+    s_tick_timer.reset(lv_timer_create([](lv_timer_t*) { controller().tick(); }, kTickMs, nullptr));
+}
+
+void detach_printer() {
+    s_tick_timer.reset();
+    controller().detach();
+    s_session.invalidate();
+}
+
+} // namespace helix::spool_tags

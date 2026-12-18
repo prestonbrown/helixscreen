@@ -302,6 +302,7 @@ translations:
   A steady hum at {:.0f} Hz sits on the belts' note (a fan?). Turn fans off for the clearest reading.: Een constante brom op {:.0f} Hz valt samen met de toon van de riemen (een ventilator?). Zet ventilatoren uit voor de zuiverste meting.
   ? A system that feeds several filaments to the toolhead, shown with its slot count. Manage the slots on the filament system screen.
   : Een systeem dat meerdere filamenten naar de printkop voert, met het aantal slots. Beheer de slots op het scherm filamentsysteem.
+  'A tag read opens the lane picker on this screen. Off: another screen or the web page picks.': 'Een gelezen tag opent de baankeuze op dit scherm. Uit: een ander scherm of de webpagina kiest.'
   ? A target of {1} °C was asked for, outside this heater's allowed range of {2} to {3} °C. Slicer start G-code for a hotter filament usually asks for it.
   : Er werd een doel van {1} °C gevraagd, buiten het toegestane bereik van deze verwarming van {2} tot {3} °C. Meestal vraagt de start-G-code van de slicer dit voor een heter filament.
   A temperature reading went outside its valid range.: Een temperatuurmeting viel buiten het geldige bereik.
@@ -2606,6 +2607,7 @@ translations:
   Hold anywhere to cancel: Houd ergens ingedrukt om te annuleren
   Hold slicer prints that do not fit: Slicerprints die niet passen vasthouden
   Hold the chamber light on after a pause, error or cancel: "Kamerverlichting aan laten na een pauze, fout of annulering"
+  Hold the spool's tag to the reader: 'Houd de tag van de spoel bij de lezer'
   Hold to stop: Ingedrukt houden om te stoppen
   Hold {} fully on the head. The latch locks onto it and it becomes the mounted tool.: Houd {} volledig op de kop. De vergrendeling klikt erop vast en het wordt de gemonteerde tool.
   Holding nozzle at {} to purge previous filament.: Nozzle wordt op {} gehouden om het vorige filament te purgen.
@@ -3715,6 +3717,7 @@ translations:
   No prints this week: Geen prints deze week
   No prints yet: Nog geen prints
   No profiles available: Geen profielen beschikbaar
+  No reader found: 'Geen lezer gevonden'
   No reply from the gateway or the internet: Geen antwoord van de gateway of het internet
   No sensor fitted for this distance: Geen sensor aanwezig voor deze afstand
   No sensors detected: Geen sensoren gedetecteerd
@@ -4105,6 +4108,8 @@ translations:
   Pick Color: Kleur kiezen
   Pick a lane that holds filament.: Kies een baan met filament.
   Pick how HelixScreen behaves. You can change any of these later in Settings.: Kies hoe HelixScreen zich gedraagt. Je kunt dit later allemaal wijzigen in Instellingen.
+  Pick lane: 'Kies baan'
+  Pick the Lane Here: 'Kies de baan hier'
   Pick the best band: Kies de beste band
   Pick the material below: Kies hieronder het materiaal
   Pick up: Oppakken
@@ -4534,6 +4539,7 @@ translations:
   Re-syncs Happy Hare's tracked state with the hardware.: Synchroniseert de door Happy Hare bijgehouden status opnieuw met de hardware.
   Re-test: Opnieuw testen
   Reaches {:g} mm from the center, past this printer's {:g} mm radius.: Reikt {:g} mm vanaf het midden, voorbij de straal van {:g} mm van deze printer.
+  'Reader error: {}': 'Lezerfout: {}'
   Reading a slot's RFID tag moves filament, and the toolhead is still loaded.: Het lezen van de RFID-tag van een slot beweegt filament, en de printkop is nog geladen.
   Reading the current settings...: Huidige instellingen lezen...
   Readings don't repeat: Metingen herhalen zich niet
@@ -4988,6 +4994,7 @@ translations:
   Scan Label: Label scannen
   Scan QR Code: QR-code scannen
   Scan Spool QR Code: QR-code spoel scannen
+  Scan Spool Tag: 'Spoeltag scannen'
   Scan and select a Bluetooth printer first: Scan en kies eerst een Bluetooth-printer
   Scan for Printers: Printers zoeken
   ? Scan the code with your phone's camera to join "{}", or join it from any phone or computer. The setup page opens by itself.
@@ -4998,6 +5005,7 @@ translations:
   ? Scanner bonded but didn't attach as a keyboard. Try turning the scanner off and on, then tap Pair again. If that fails, add ClassicBondedOnly=false to /etc/bluetooth/input.conf.
   : Scanner gekoppeld maar niet als toetsenbord verbonden. Zet de scanner uit en aan en tik opnieuw op Koppelen. Lukt dat niet, voeg dan ClassicBondedOnly=false toe aan /etc/bluetooth/input.conf.
   Scanning for networks...: Netwerken zoeken...
+  Scanning is off: 'Scannen staat uit'
   Scanning...: Zoeken...
   'Score: 0': 'Score: 0'
   'Score: {}': 'Score: {}'
@@ -5133,6 +5141,7 @@ translations:
   Set and watch the chamber temperature: Kamertemperatuur instellen en volgen
   Set and watch the nozzle temperature: Nozzletemperatuur instellen en volgen
   Set both heights: Beide hoogtes instellen
+  Set by tag reader: 'Ingesteld door taglezer'
   Set duration between 1 and {} minutes: Stel een duur in tussen 1 en {} minuten
   Set how bright the screen is and when it rests. You can change any of these later in Settings.: Stel de helderheid van het scherm in en wanneer het rust. Je kunt dit later wijzigen in Instellingen.
   Set local timezone for time display: Lokale tijdzone instellen voor tijdweergave
@@ -5309,15 +5318,18 @@ translations:
   Spool Info: Spoelinfo
   Spool Not Found: Spoel niet gevonden
   Spool Size: Spoelgrootte
+  Spool Tag Reader: 'Spoeltaglezer'
   Spool Weight (g): Spoelgewicht (g)
   Spool archived: Spoel gearchiveerd
   Spool created successfully: Spoel aangemaakt
   Spool deleted: Spoel verwijderd
+  'Spool detected: {}': 'Spoel gedetecteerd: {}'
   Spool is empty, archive it in Spoolman: Spoel is leeg, archiveer hem in Spoolman
   Spool menu: Spoelmenu
   Spool motor: Spoelmotor
   Spool saved: Spoel opgeslagen
   Spool switching per tool and lane: Spoelwissel per tool en baan
+  'Spool tag read: {}': 'Spoeltag gelezen: {}'
   Spool wt (g): Spoelgew. (g)
   Spool {}: Spoel {}
   Spoolman: Spoolman

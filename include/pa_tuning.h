@@ -253,8 +253,9 @@ std::string extruder_for_spool(int spool_id, const std::vector<SpoolOnExtruder>&
 /// slicer that sets PA in its start gcode has already spoken, and an AMS swap
 /// during a print must not override it. Never on an extruder running a
 /// nonlinear model: a saved K is a classic value, and ADVANCE= there would set
-/// linear_advance to it.
+/// linear_advance to it. Never while @p owned_elsewhere: something else on the printer
+/// (a spool tag reader's override) sets PA for the spools it reads.
 bool should_auto_apply_on_activation(bool printing, bool nonlinear_model,
-                                     std::optional<float> saved_k);
+                                     std::optional<float> saved_k, bool owned_elsewhere);
 
 } // namespace helix::pa
