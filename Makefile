@@ -557,17 +557,6 @@ else
     APP_SRCS := $(filter-out $(SRC_DIR)/sound/jz_pwm_sound_backend.cpp,$(APP_SRCS))
 endif
 
-# PCM piped to the rootfs player (aplay) for boards whose binary cannot reach
-# libasound (static musl) but whose userland ships alsa-utils and a card: the
-# Creality K1 series. Probed at runtime, after JzPwm: the player must be
-# executable and /dev/snd must list a playback stream, so a FlashForge board
-# without a card falls through to the M300 gate as before.
-ifneq (,$(filter mips k1 ad5x,$(PLATFORM_TARGET)))
-    PCM_PIPE_CXXFLAGS := -DHELIX_HAS_PCM_PIPE
-else
-    APP_SRCS := $(filter-out $(SRC_DIR)/sound/pcm_pipe_sound_backend.cpp,$(APP_SRCS))
-endif
-
 ifneq ($(ENABLE_MOCKS),yes)
     APP_SRCS := $(filter-out $(wildcard $(SRC_DIR)/mock/*_mock*.cpp $(SRC_DIR)/network/*_mock*.cpp $(SRC_DIR)/platform/usb/*_mock*.cpp),$(APP_SRCS))
     APP_SRCS := $(filter-out $(wildcard $(SRC_DIR)/printer/ams_backend_mock*.cpp),$(APP_SRCS))

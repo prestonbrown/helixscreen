@@ -394,16 +394,6 @@ option that clamps ordinary G-code travel while macros and service moves reach
 `position_max`. Klipper rejects unknown options, so the shipped firmware accepts it, but the
 public CrealityOfficial source does not contain it, and we have not checked its behaviour.
 
-## Sound
-
-The K1 series has no speaker. The board has an ALSA codec (`card 0: icodecsoundcard`,
-`/dev/snd/pcmC0D0p`), and ALSA opens and accepts samples, but nothing is audible
-([#1895](https://github.com/prestonbrown/helixscreen/issues/1895)). The MIPS and K1 builds
-link no ALSA backend: the static musl binary has no libasound. The only sound path they carry
-is the PCM pipe backend (a child `aplay` per sound burst, `docs/devel/SOUND_SYSTEM.md`
-§ Backend Auto-Detection), which probes an executable `aplay` and a playback node under
-`/dev/snd`; `HELIX_PCM_PLAYER` names another player or disables it. Klipper on the K1 has no
-`M300` handler either.
 
 ## Known Limitations
 
