@@ -11,7 +11,7 @@ namespace helix::recovery {
 
 namespace {
 
-std::optional<version::Version> parsed(std::string_view v) {
+std::optional<version::Version> parse_release_version(std::string_view v) {
     return v.empty() ? std::nullopt : version::parse_version(std::string(v));
 }
 
@@ -162,14 +162,14 @@ Plan plan(const BootFacts& facts) {
 }
 
 bool same_version(std::string_view a, std::string_view b) {
-    const auto pa = parsed(a), pb = parsed(b);
+    const auto pa = parse_release_version(a), pb = parse_release_version(b);
     if (pa && pb)
         return *pa == *pb;
     return a == b;
 }
 
 std::optional<std::string> release_version(std::string_view app_version) {
-    const auto v = parsed(app_version);
+    const auto v = parse_release_version(app_version);
     if (!v || app_version.find('+') != std::string_view::npos ||
         (app_version.size() >= 6 && app_version.substr(app_version.size() - 6) == "-dirty") ||
         has_describe_suffix(app_version)) {
@@ -283,7 +283,7 @@ ReinstallChoice choose_reinstall(const ReinstallFacts& facts) {
         facts.good ? std::string_view(facts.good->version) : std::string_view();
     std::optional<version::Version> floor;
     for (std::string_view v : {good_version, failed, std::string_view(facts.floor_version)}) {
-        if (const auto p = parsed(v); p && (!floor || *floor < *p))
+        if (const auto p = parse_release_version(v); p && (!floor || *floor < *p))
             floor = p;
     }
     const auto eligible = [&](const ChannelHead& head) {
@@ -291,7 +291,7 @@ ReinstallChoice choose_reinstall(const ReinstallFacts& facts) {
             return false;
         if (!floor)
             return true;
-        const auto v = parsed(*head.version);
+        const auto v = parse_release_version(*head.version);
         return v && *v >= *floor;
     };
     for (const ChannelHead& head : facts.heads) {
