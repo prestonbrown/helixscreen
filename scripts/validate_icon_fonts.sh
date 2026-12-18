@@ -20,6 +20,10 @@
 #   2 - Script error
 
 set -e
+
+# comm needs its inputs in the order sort wrote them, and uutils' sort and comm
+# disagree on that order under a UTF-8 locale. Byte order is the same for both.
+export LC_ALL=C
 cd "$(dirname "$0")/.."
 
 CODEPOINTS_FILE="include/ui_icon_codepoints.h"
