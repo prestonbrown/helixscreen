@@ -631,6 +631,14 @@ bool provisioning_run_portal() {
     if (!s_ap_netif) {
         s_ap_netif = esp_netif_create_default_wifi_ap();
     }
+    // Before the access point starts, so no phone gets a lease from the old range.
+    const helix::esp::portal::ApAddress where =
+        helix::esp::portal::put_ap_at(s_ap_netif, helix::esp::portal::kSetupIpHostOrder);
+    if (where == helix::esp::portal::ApAddress::Moved) {
+        ESP_LOGI(TAG, "portal: access point %s", helix::esp::portal::ap_address_name(where));
+    } else {
+        ESP_LOGW(TAG, "portal: access point %s", helix::esp::portal::ap_address_name(where));
+    }
     esp_err_t mode_rc = esp_wifi_set_mode(WIFI_MODE_APSTA);
     if (mode_rc != ESP_OK) {
         ESP_LOGE(TAG, "esp_wifi_set_mode(APSTA) failed: %s", esp_err_to_name(mode_rc));
@@ -661,13 +669,6 @@ bool provisioning_run_portal() {
                  esp_err_to_name(start_rc));
     }
 
-    const helix::esp::portal::ApAddress where =
-        helix::esp::portal::put_ap_at(s_ap_netif, helix::esp::portal::kSetupIpHostOrder);
-    if (where == helix::esp::portal::ApAddress::Moved) {
-        ESP_LOGI(TAG, "portal: access point %s", helix::esp::portal::ap_address_name(where));
-    } else {
-        ESP_LOGW(TAG, "portal: access point %s", helix::esp::portal::ap_address_name(where));
-    }
     esp_netif_ip_info_t ip_info{};
     esp_netif_get_ip_info(s_ap_netif, &ip_info);
     char ip_str[16] = {};

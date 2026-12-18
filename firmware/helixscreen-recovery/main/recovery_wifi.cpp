@@ -266,6 +266,14 @@ bool connect_saved(int timeout_ms, std::string& error) {
 bool run_portal(const std::function<void(const PortalStatus&)>& show, int timeout_ms,
                 int saved_retry_ms) {
     const std::string ap_ssid = esp::portal::ap_ssid();
+    // Before the access point starts, so no phone gets a lease from the old range.
+    const esp::portal::ApAddress where =
+        esp::portal::put_ap_at(s_ap_netif, esp::portal::kSetupIpHostOrder);
+    if (where == esp::portal::ApAddress::Moved) {
+        ESP_LOGI(kTag, "access point %s", esp::portal::ap_address_name(where));
+    } else {
+        ESP_LOGW(kTag, "access point %s", esp::portal::ap_address_name(where));
+    }
     esp_wifi_set_mode(WIFI_MODE_APSTA);
     scan();
     wifi_config_t ap = {};
@@ -293,13 +301,6 @@ bool run_portal(const std::function<void(const PortalStatus&)>& show, int timeou
         httpd_register_uri_handler(server, &root);
     } else {
         ESP_LOGE(kTag, "httpd_start failed");
-    }
-    const esp::portal::ApAddress where =
-        esp::portal::put_ap_at(s_ap_netif, esp::portal::kSetupIpHostOrder);
-    if (where == esp::portal::ApAddress::Moved) {
-        ESP_LOGI(kTag, "access point %s", esp::portal::ap_address_name(where));
-    } else {
-        ESP_LOGW(kTag, "access point %s", esp::portal::ap_address_name(where));
     }
     esp_netif_ip_info_t ip = {};
     esp_netif_get_ip_info(s_ap_netif, &ip);
