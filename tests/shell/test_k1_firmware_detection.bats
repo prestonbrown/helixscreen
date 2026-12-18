@@ -106,6 +106,8 @@ write_stock_start_app() {
     write_guppyscreen
     write_stock_start_app
     prepare_k1_install
+    # No previous-UI record names either script, so only the loop can find them.
+    test "${#PREVIOUS_UI_SCRIPT}" -eq 0
 
     run stop_competing_uis
     [ "$status" -eq 0 ]

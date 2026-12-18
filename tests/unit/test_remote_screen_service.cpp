@@ -634,24 +634,24 @@ TEST_CASE_METHOD(WakeTouchFixture, "remote wake gesture never reaches the button
 
     go_idle(dimmed);
 
-    CHECK(touch("down", 140, 130) == 204);
+    REQUIRE(touch("down", 140, 130) == 204);
     CHECK_FALSE(display.is_display_sleeping());
     CHECK_FALSE(display.is_display_dimmed());
     CHECK(pressed == 0);
 
     if (held) {
         lv_tick_inc(1000);
-        CHECK(touch("move", 145, 135) == 204);
+        REQUIRE(touch("move", 145, 135) == 204);
     }
-    CHECK(touch("up", 145, 135) == 204);
+    REQUIRE(touch("up", 145, 135) == 204);
     CHECK(pressed == 0);
     CHECK(clicked == 0);
     CHECK(long_pressed == 0);
 
     // The next touch, once the finger has been up past the chatter window, is ordinary.
     settle_release();
-    CHECK(touch("down", 140, 130) == 204);
-    CHECK(touch("up", 140, 130) == 204);
+    REQUIRE(touch("down", 140, 130) == 204);
+    REQUIRE(touch("up", 140, 130) == 204);
     CHECK(pressed == 1);
     CHECK(clicked == 1);
 
@@ -695,8 +695,8 @@ TEST_CASE_METHOD(TouchFixture, "touch through LVGL: down/up at a button center f
     g_clicks = 0;
     lv_obj_add_event_cb(btn, [](lv_event_t*) { g_clicks.fetch_add(1); }, LV_EVENT_CLICKED, nullptr);
 
-    CHECK(touch("down", 140, 130) == 204);
-    CHECK(touch("up", 140, 130) == 204);
+    REQUIRE(touch("down", 140, 130) == 204);
+    REQUIRE(touch("up", 140, 130) == 204);
     CHECK(g_clicks.load() == 1);
     lv_obj_delete(btn);
 }
@@ -718,11 +718,11 @@ TEST_CASE_METHOD(TouchFixture,
     lv_obj_update_layout(list);
     REQUIRE(lv_obj_get_scroll_y(list) == 0);
 
-    CHECK(touch("down", 150, 250) == 204);
+    REQUIRE(touch("down", 150, 250) == 204);
     for (int y = 240; y >= 60; y -= 20) {
-        CHECK(touch("move", 150, y) == 204);
+        REQUIRE(touch("move", 150, y) == 204);
     }
-    CHECK(touch("up", 150, 60) == 204);
+    REQUIRE(touch("up", 150, 60) == 204);
 
     CHECK(lv_obj_get_scroll_y(list) > 0);
     CHECK(g_clicks.load() == 0);
