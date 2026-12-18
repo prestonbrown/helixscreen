@@ -168,3 +168,21 @@ TEST_CASE("the portal loop gives up on a join that never reports", "[esp32][port
     CHECK(step(JoinPhase::Pending, true, t0 + 60 * kSec, t0 + 59 * kSec, 0, t0) ==
           LoopStep::Continue);
 }
+
+TEST_CASE("a join result from an earlier attempt is not current", "[esp32][portal_page]") {
+    CHECK(join_result_is_current(7, 7));
+    CHECK_FALSE(join_result_is_current(6, 7));
+}
+
+TEST_CASE("a connect request is taken only while the portal's join still stands",
+          "[esp32][portal_page]") {
+    // No portal join armed: Settings > Network and everything else connects freely.
+    CHECK(join_request_allowed(false, false, "", "", "Home", "pw"));
+    // Armed with the page's credentials: that pair connects.
+    CHECK(join_request_allowed(true, true, "Home", "pw", "Home", "pw"));
+    // A request left over from an earlier attempt (other password or network) does not.
+    CHECK_FALSE(join_request_allowed(true, true, "Home", "pw", "Home", "old"));
+    CHECK_FALSE(join_request_allowed(true, true, "Home", "pw", "Other", "pw"));
+    // After a rollback cleared the credentials, even the same pair is refused.
+    CHECK_FALSE(join_request_allowed(true, false, "Home", "pw", "Home", "pw"));
+}

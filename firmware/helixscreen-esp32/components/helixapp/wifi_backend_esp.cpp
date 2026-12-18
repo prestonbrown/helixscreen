@@ -47,6 +47,7 @@
 #include "nvs.h"
 #include "nvs_flash.h"
 #include "nvs_init.h"
+#include "portal_page.h"
 #include "recovery_handoff.h"
 #include "sdkconfig.h"
 #include "wall_clock_esp.h"
@@ -253,6 +254,13 @@ class WifiBackendEsp;
 // exists per process.
 std::atomic<WifiBackendEsp*> s_steering_backend{nullptr};
 
+// The portal's join window (wifi_backend_esp.h). Guarded by s_portal_join_mutex.
+std::mutex s_portal_join_mutex;
+bool s_portal_join_armed = false;
+bool s_portal_join_has_credentials = false;
+std::string s_portal_join_ssid;
+std::string s_portal_join_psk;
+
 class WifiBackendEsp : public WifiBackend {
   public:
     WifiBackendEsp() = default;
@@ -454,6 +462,18 @@ class WifiBackendEsp : public WifiBackend {
         if (ssid.empty() || ssid.size() >= 32 || password.size() >= 64) {
             return WiFiError(WiFiResult::INVALID_PARAMETERS, "SSID/password invalid or too long",
                              "Invalid network name or password");
+        }
+
+        {
+            std::lock_guard<std::mutex> lock(s_portal_join_mutex);
+            if (!helix::esp::portal_page::join_request_allowed(
+                    s_portal_join_armed, s_portal_join_has_credentials, s_portal_join_ssid,
+                    s_portal_join_psk, ssid, password)) {
+                spdlog::info(
+                    "[WifiBackend] esp32: connect to '{}' refused: the portal abandoned it",
+                    helix::redact::ssid(ssid));
+                return WiFiError(WiFiResult::BACKEND_ERROR, "join abandoned", "Join abandoned");
+            }
         }
 
         spdlog::info("[WifiBackend] esp32: connecting to '{}'", helix::redact::ssid(ssid));
@@ -1264,7 +1284,27 @@ class WifiBackendEsp : public WifiBackend {
 
 namespace helix {
 
+void wifi_backend_esp_portal_join_begin(const std::string& ssid, const std::string& psk) {
+    std::lock_guard<std::mutex> lock(s_portal_join_mutex);
+    s_portal_join_armed = true;
+    s_portal_join_has_credentials = true;
+    s_portal_join_ssid = ssid;
+    s_portal_join_psk = psk;
+}
+
+void wifi_backend_esp_portal_join_end() {
+    std::lock_guard<std::mutex> lock(s_portal_join_mutex);
+    s_portal_join_armed = false;
+    s_portal_join_has_credentials = false;
+    s_portal_join_ssid.clear();
+    s_portal_join_psk.clear();
+}
+
 void wifi_backend_esp_abandon_join() {
+    {
+        std::lock_guard<std::mutex> lock(s_portal_join_mutex);
+        s_portal_join_has_credentials = false;
+    }
     wifi_backend_esp_clear_stored_credentials();
     if (WifiBackendEsp* backend = s_steering_backend.load()) {
         backend->abandon_join();
