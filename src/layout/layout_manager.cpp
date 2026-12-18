@@ -57,6 +57,8 @@ std::vector<std::string> LayoutManager::variant_chain() const {
     // so they only need to carry entries that actually differ from portrait.
     case LayoutType::TINY_PORTRAIT:
         return {"tiny_portrait", "portrait"};
+    case LayoutType::MICRO_PORTRAIT:
+        return {"micro_portrait", "portrait"};
     case LayoutType::PORTRAIT:
         return {"portrait"};
     case LayoutType::ULTRAWIDE:
@@ -80,7 +82,11 @@ LayoutType detect_layout_type(int width, int height) {
     int max_dim = std::max(width, height);
 
     if (max_dim <= 480) {
-        return (width >= height) ? LayoutType::TINY : LayoutType::TINY_PORTRAIT;
+        const bool landscape = width >= height;
+        if (std::min(width, height) <= 272) {
+            return landscape ? LayoutType::MICRO : LayoutType::MICRO_PORTRAIT;
+        }
+        return landscape ? LayoutType::TINY : LayoutType::TINY_PORTRAIT;
     }
     if (is_ultrawide_aspect(width, height)) {
         return LayoutType::ULTRAWIDE;
@@ -120,33 +126,42 @@ LayoutType LayoutManager::detect(int width, int height) const {
     return detect_layout_type(width, height);
 }
 
+namespace {
+
+struct LayoutName {
+    LayoutType type;
+    const char* name;
+};
+
+// The one name <-> type table. Names use underscores; the command line spells the
+// hyphenated forms and LayoutManager::set_override() normalizes them.
+constexpr LayoutName kLayoutNames[] = {
+    {LayoutType::STANDARD, "standard"},
+    {LayoutType::ULTRAWIDE, "ultrawide"},
+    {LayoutType::PORTRAIT, "portrait"},
+    {LayoutType::MICRO, "micro"},
+    {LayoutType::MICRO_PORTRAIT, "micro_portrait"},
+    {LayoutType::TINY, "tiny"},
+    {LayoutType::TINY_PORTRAIT, "tiny_portrait"},
+};
+
+} // namespace
+
 const char* LayoutManager::type_to_name(LayoutType type) {
-    switch (type) {
-    case LayoutType::STANDARD:
-        return "standard";
-    case LayoutType::ULTRAWIDE:
-        return "ultrawide";
-    case LayoutType::PORTRAIT:
-        return "portrait";
-    case LayoutType::TINY:
-        return "tiny";
-    case LayoutType::TINY_PORTRAIT:
-        return "tiny_portrait";
+    for (const LayoutName& entry : kLayoutNames) {
+        if (entry.type == type) {
+            return entry.name;
+        }
     }
     return "standard";
 }
 
 LayoutType LayoutManager::name_to_type(const std::string& name) {
-    if (name == "standard")
-        return LayoutType::STANDARD;
-    if (name == "ultrawide")
-        return LayoutType::ULTRAWIDE;
-    if (name == "portrait")
-        return LayoutType::PORTRAIT;
-    if (name == "tiny")
-        return LayoutType::TINY;
-    if (name == "tiny_portrait")
-        return LayoutType::TINY_PORTRAIT;
+    for (const LayoutName& entry : kLayoutNames) {
+        if (name == entry.name) {
+            return entry.type;
+        }
+    }
 
     spdlog::warn("LayoutManager: unknown layout name '{}', defaulting to standard", name);
     return LayoutType::STANDARD;

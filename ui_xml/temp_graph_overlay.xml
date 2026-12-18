@@ -46,6 +46,10 @@
        (mode-driven via inline cond=) and one container-axis pair
        (orientation-driven). -->
   <styles>
+    <!-- overlay_content orientation axis: portrait stacks the graph above the
+         control strips, landscape puts them side by side. -->
+    <style name="tg_content_row" layout="flex" flex_flow="row"/>
+    <style name="tg_content_column" layout="flex" flex_flow="column"/>
     <!-- graph_outer width axis: full when GraphOnly OR portrait, else 66%. -->
     <style name="tg_graph_full" width="100%"/>
     <style name="tg_graph_two_col" width="66%"/>
@@ -101,6 +105,8 @@
                                    style_flex_main_place="space_between" style_pad_gap="#space_md">
       <!-- Disable content when printer not connected or klippy not ready -->
       <bind_state_if_not_eq subject="nav_buttons_enabled" state="disabled" ref_value="1"/>
+      <bind_style_if name="tg_content_column" cond="ui_is_portrait"/>
+      <bind_style_if name="tg_content_row" cond="ui_is_portrait" invert="true"/>
 
       <!-- Left column: Chip row + Temperature Graph -->
       <!-- scrollable="true" is a safety valve, not the design: in every
@@ -112,6 +118,8 @@
         <!-- Width axis: inline cond= (not subject_expr) so this evaluates at
              view creation, after temp_graph_mode is registered. -->
         <bind_style_if name="tg_graph_full" cond="ui_is_portrait or temp_graph_mode eq 0"/>
+        <bind_style_if name="tg_graph_portrait" cond="ui_is_portrait"/>
+        <bind_style_if name="tg_graph_landscape" cond="ui_is_portrait" invert="true"/>
         <bind_style_if name="tg_graph_two_col"
                        cond="ui_is_portrait or temp_graph_mode eq 0 or ui_breakpoint lt 2" invert="true"/>
         <bind_style_if name="tg_graph_two_col_tiny"
@@ -146,6 +154,7 @@
              otherwise — so the inline hidden="true" is just the initial state
              before the binding fires. -->
         <bind_flag_if_not_eq subject="temp_graph_mode" flag="hidden" ref_value="1"/>
+        <bind_style_if name="tg_strip_portrait" cond="ui_is_portrait"/>
         <bind_style_if name="tg_strip_landscape" cond="ui_is_portrait or ui_breakpoint lt 2" invert="true"/>
         <bind_style_if name="tg_strip_landscape_tiny" cond="ui_is_portrait or ui_breakpoint ge 2" invert="true"/>
 
@@ -239,6 +248,7 @@
       <lv_obj name="bed_control_strip"
               style_pad_all="0" scrollable="false" style_border_opa="0" style_pad_gap="#space_sm" hidden="true">
         <bind_flag_if_not_eq subject="temp_graph_mode" flag="hidden" ref_value="2"/>
+        <bind_style_if name="tg_strip_portrait" cond="ui_is_portrait"/>
         <bind_style_if name="tg_strip_landscape" cond="ui_is_portrait or ui_breakpoint lt 2" invert="true"/>
         <bind_style_if name="tg_strip_landscape_tiny" cond="ui_is_portrait or ui_breakpoint ge 2" invert="true"/>
 

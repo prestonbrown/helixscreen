@@ -439,6 +439,7 @@ void theme_manager_deinit();
  * Returns the suffix string used to select responsive variants from globals.xml.
  * Useful for testing and debugging responsive behavior.
  *
+ * @param resolution Screen dimension in pixels, normally responsive_dimension(display)
  * @return one of "_micro", "_tiny", "_small", "_medium", "_large", "_xlarge",
  *         "_xxlarge". The band boundaries are the UI_BREAKPOINT_*_MAX defines in
  *         include/ui_breakpoint.h and are not repeated here. A 480x272 screen
@@ -477,6 +478,16 @@ int theme_border_radius_px(lv_display_t* display, int size_index);
 int theme_button_radius_px(lv_display_t* display, int size_index);
 } // namespace helix
 
+/**
+ * @brief The screen dimension the responsive ladder is keyed on.
+ *
+ * Returns the smaller of the display's horizontal and vertical resolution: the
+ * height on a landscape screen, the width on a portrait one. Portrait layouts
+ * therefore pick the breakpoint of the axis that is actually cramped.
+ *
+ * @param display LVGL display instance, or nullptr for the default display
+ * @return min(horizontal, vertical) resolution, or 600 as a safe fallback
+ */
 int32_t responsive_dimension(lv_display_t* display);
 
 /**
@@ -491,6 +502,8 @@ int32_t responsive_dimension(lv_display_t* display);
  *
  * Feed it to the same breakpoint_for() / theme_manager_get_breakpoint_suffix()
  * the cramped axis uses — the ladder is shared, only the scalar differs.
+ *
+ * @param display LVGL display instance, or nullptr for the default display
  * @return vertical_resolution, or 600 as a safe fallback
  */
 int32_t responsive_vertical_dimension(lv_display_t* display);
@@ -521,6 +534,8 @@ bool theme_manager_token_uses_vertical_axis(const char* base_name);
  * ladder, the tokens theme_manager_token_uses_vertical_axis() names follow the
  * vertical resolution, and everything else follows the cramped axis. Tokens
  * without a complete _small/_medium/_large triplet are skipped.
+ *
+ * @param display LVGL display instance, or nullptr for the default display
  * @return Map of base_name → value (decimal string, as XML consts are stored)
  */
 std::unordered_map<std::string, std::string> theme_manager_resolve_px_tokens(lv_display_t* display);

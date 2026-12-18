@@ -58,6 +58,9 @@ struct CliArgs {
     // Display rotation (passed by watchdog, or CLI override)
     int rotation = 0; // 0, 90, 180, 270 degrees
 
+    /// --layout: a layout name (auto, standard, ultrawide, portrait, micro,
+    /// micro-portrait, tiny, tiny-portrait) overriding screen-size detection.
+    /// Empty when the flag was not given.
     std::string layout;
 
     // Moonraker override (for testing/development)

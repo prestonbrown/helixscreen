@@ -743,3 +743,67 @@ TEST_CASE("contrast_adjusted_text translucent overload holds 4:1 on the delete-p
         CHECK(wcag::contrast(icon, composited) >= 4.0);
     }
 }
+
+// responsive_dimension: the cramped axis keys the breakpoint ladder
+
+namespace {
+
+/// A bufferless display of the given size, deleted with the scope.
+class ScopedDisplay {
+  public:
+    ScopedDisplay(int32_t w, int32_t h) : display_(lv_display_create(w, h)) {}
+    ~ScopedDisplay() {
+        if (display_) {
+            lv_display_delete(display_);
+        }
+    }
+    ScopedDisplay(const ScopedDisplay&) = delete;
+    ScopedDisplay& operator=(const ScopedDisplay&) = delete;
+
+    lv_display_t* get() const {
+        return display_;
+    }
+
+  private:
+    lv_display_t* display_;
+};
+
+} // namespace
+
+TEST_CASE_METHOD(LVGLTestFixture, "responsive_dimension picks the smaller screen axis",
+                 "[theme][breakpoints]") {
+    const struct {
+        int32_t w, h, want;
+    } cases[] = {
+        {800, 480, 480}, {1024, 600, 600}, {480, 800, 480},
+        {320, 480, 320}, {272, 480, 272},  {480, 480, 480},
+    };
+    for (const auto& c : cases) {
+        CAPTURE(c.w, c.h);
+        ScopedDisplay display(c.w, c.h);
+        REQUIRE(display.get() != nullptr);
+        CHECK(responsive_dimension(display.get()) == c.want);
+    }
+
+    // No display named: the default one, which is the fixture's own.
+    CHECK(responsive_dimension(nullptr) == std::min(kTestDisplayWidth, kTestDisplayHeight));
+}
+
+TEST_CASE_METHOD(LVGLTestFixture, "responsive_dimension feeds breakpoint selection",
+                 "[theme][breakpoints]") {
+    const struct {
+        int32_t w, h;
+        const char* want;
+    } cases[] = {
+        {480, 800, "_medium"},
+        {320, 480, "_tiny"},
+        {800, 480, "_medium"},
+    };
+    for (const auto& c : cases) {
+        CAPTURE(c.w, c.h);
+        ScopedDisplay display(c.w, c.h);
+        REQUIRE(display.get() != nullptr);
+        CHECK(std::string(theme_manager_get_breakpoint_suffix(
+                  responsive_dimension(display.get()))) == c.want);
+    }
+}

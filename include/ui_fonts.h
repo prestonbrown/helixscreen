@@ -41,6 +41,7 @@ extern lv_font_t mdi_icons_48; // Status card icons (large displays)
 extern lv_font_t mdi_icons_32; // Status card icons (small displays)
 extern lv_font_t mdi_icons_24; // General UI icons (tiny displays)
 extern lv_font_t mdi_icons_16; // Metadata icons (small inline)
+LV_FONT_DECLARE(mdi_icons_14); // Small inline metadata icons on tiny screens
 
 // Source Code Pro - Monospace (for console/terminal displays)
 LV_FONT_DECLARE(source_code_pro_8);

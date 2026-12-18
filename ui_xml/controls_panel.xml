@@ -624,12 +624,16 @@
                 <ui_button name="btn_qgl_quick"
                            width="0" height="#button_height_sm" style_pad_ver="0" style_text_font="#font_small"
                            flex_grow="1" text="QGL" variant="secondary" hidden="true" moves_machine="true">
+                  <bind_flag_if_eq subject="printer_has_qgl" flag="hidden" ref_value="0"/>
                   <bind_state_if_eq subject="controls_operation_in_progress" state="disabled" ref_value="1"/>
+                  <event_cb trigger="clicked" callback="on_controls_qgl"/>
                 </ui_button>
                 <ui_button name="btn_z_tilt_quick"
                            width="0" height="#button_height_sm" style_pad_ver="0" style_text_font="#font_small"
                            flex_grow="1" text="Z-Tilt" variant="secondary" hidden="true" moves_machine="true">
+                  <bind_flag_if_eq subject="printer_has_z_tilt" flag="hidden" ref_value="0"/>
                   <bind_state_if_eq subject="controls_operation_in_progress" state="disabled" ref_value="1"/>
+                  <event_cb trigger="clicked" callback="on_controls_z_tilt"/>
                 </ui_button>
                 <quick_action_slot button_name="btn_macro_1"
                                    name_subject="macro_1_name" visible_subject="macro_1_visible"

@@ -156,6 +156,10 @@ static const lv_font_t* resolve_base_font(lv_display_t* display) {
     // NOTE: We read the variant directly because base constants are removed to enable
     // responsive overrides (LVGL ignores lv_xml_register_const for existing constants)
 
+    // The cramped axis picks the tier, so a portrait screen reads its width.
+    const int32_t resp_res = responsive_dimension(display);
+    const char* size_suffix = theme_manager_get_breakpoint_suffix(resp_res);
+
     char font_variant_name[64];
     snprintf(font_variant_name, sizeof(font_variant_name), "font_body%s", size_suffix);
     const char* font_body_name = lv_xml_get_const(nullptr, font_variant_name);
@@ -221,9 +225,12 @@ static void publish_changed_subject() {
 /// The breakpoint and orientation subjects, published from the display's geometry.
 static void publish_layout_subjects(lv_display_t* display) {
     {
+        const int32_t resp_res = responsive_dimension(display);
         UiBreakpoint bp = breakpoint_for(resp_res);
 
         publish_int_subject(subjects().breakpoint, to_int(bp), helix::kBreakpointSubjectName);
+        spdlog::debug("[Theme] Registered ui_breakpoint subject: {} (min_dim={})", to_int(bp),
+                      resp_res);
     }
 
     // Vertical companion. ui_breakpoint deliberately keeps the cramped tier --

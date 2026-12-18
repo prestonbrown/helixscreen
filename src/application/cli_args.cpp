@@ -101,6 +101,59 @@ static bool parse_double(const char* str, double& out, const char* name) {
     return true;
 }
 
+namespace {
+
+/// A named screen size for -s/--size.
+struct NamedScreenSize {
+    const char* name;
+    int width;
+    int height;
+};
+
+constexpr NamedScreenSize kNamedScreenSizes[] = {
+    {"micro", UI_SCREEN_MICRO_W, UI_SCREEN_MICRO_H},
+    {"tiny", UI_SCREEN_TINY_W, UI_SCREEN_TINY_H},
+    {"small", UI_SCREEN_SMALL_W, UI_SCREEN_SMALL_H},
+    {"medium", UI_SCREEN_MEDIUM_W, UI_SCREEN_MEDIUM_H},
+    {"large", UI_SCREEN_LARGE_W, UI_SCREEN_LARGE_H},
+    {"xlarge", UI_SCREEN_XLARGE_W, UI_SCREEN_XLARGE_H},
+};
+
+constexpr const char* kDefaultScreenSizeName = "medium";
+
+/// The values --layout accepts. The command line spells the portrait classes with
+/// a hyphen; settings.json and LayoutManager use an underscore (micro_portrait).
+constexpr const char* kCliLayoutNames[] = {"auto",  "standard",       "ultrawide", "portrait",
+                                           "micro", "micro-portrait", "tiny",      "tiny-portrait"};
+
+/// "a, b, c" over a table of names, for help text and error messages.
+template <typename Range, typename NameOf>
+std::string join_names(const Range& range, NameOf name_of) {
+    std::string out;
+    for (const auto& item : range) {
+        if (!out.empty()) {
+            out += ", ";
+        }
+        out += name_of(item);
+    }
+    return out;
+}
+
+std::string screen_size_names() {
+    return join_names(kNamedScreenSizes, [](const NamedScreenSize& n) { return n.name; });
+}
+
+std::string layout_names() {
+    return join_names(kCliLayoutNames, [](const char* n) { return n; });
+}
+
+bool is_cli_layout_name(const char* value) {
+    return std::any_of(std::begin(kCliLayoutNames), std::end(kCliLayoutNames),
+                       [value](const char* name) { return strcmp(value, name) == 0; });
+}
+
+} // namespace
+
 static void print_help(const char* program_name) {
     printf("Usage: %s [options]\n", program_name);
     printf("Options:\n");
@@ -109,6 +162,7 @@ static void print_help(const char* program_name) {
     printf("  --wizard-step <step> Jump to specific wizard step for testing\n");
     printf("  --skip-wizard        Suppress the first-run wizard (implied by --test)\n");
     printf("  --calibrate-touch    Force touch calibration on startup\n");
+    printf("  -s, --size <size>    Screen size: %s (or WxH)\n", screen_size_names().c_str());
     printf("  -d, --display <n>    Display number for window placement (0, 1, 2...)\n");
     printf("  -x, --x-pos <n>      X coordinate for window position\n");
     printf("  -y, --y-pos <n>      Y coordinate for window position\n");
@@ -143,7 +197,7 @@ static void print_help(const char* program_name) {
     printf("  --rotate <degrees>   Display rotation: 0, 90, 180, 270\n");
     printf("  --render-2d          Force the G-code viewer to the 2D layer renderer\n");
     printf("  --render-3d          Force the G-code viewer to the 3D GLES renderer\n");
-    printf("  --layout <type>      Override auto-detected layout (auto, standard, ultrawide, "
+    printf("  --layout <type>      Override auto-detected layout (%s)\n", layout_names().c_str());
     printf("  -h, --help           Show this help message\n");
     printf("  -V, --version        Show version information\n");
     printf("\nTest Mode Options:\n");
@@ -169,11 +223,10 @@ static void print_help(const char* program_name) {
     printf("  --gcode-zoom <n>     Set camera zoom level (positive number)\n");
     printf("  --gcode-debug-colors Enable per-face debug coloring\n");
     printf("\nScreen sizes:\n");
-    printf("  tiny     = %dx%d\n", UI_SCREEN_TINY_W, UI_SCREEN_TINY_H);
-    printf("  small    = %dx%d\n", UI_SCREEN_SMALL_W, UI_SCREEN_SMALL_H);
-    printf("  medium   = %dx%d (default)\n", UI_SCREEN_MEDIUM_W, UI_SCREEN_MEDIUM_H);
-    printf("  large    = %dx%d\n", UI_SCREEN_LARGE_W, UI_SCREEN_LARGE_H);
-    printf("  xlarge   = %dx%d\n", UI_SCREEN_XLARGE_W, UI_SCREEN_XLARGE_H);
+    for (const NamedScreenSize& size : kNamedScreenSizes) {
+        printf("  %-8s = %dx%d%s\n", size.name, size.width, size.height,
+               strcmp(size.name, kDefaultScreenSizeName) == 0 ? " (default)" : "");
+    }
     printf("  WxH      = arbitrary resolution (e.g., -s 1920x1080)\n");
     printf("\nWizard steps:\n");
     printf("  wifi, connection, printer-identify, bed, hotend, fan, led, summary\n");
@@ -240,24 +293,11 @@ static bool parse_camera_arg(const char* camera_str, RuntimeConfig& config) {
 bool parse_screen_size_string(const char* size_str, int& out_width, int& out_height) {
     // Lowercasing also normalises the separator, so 1920X1080 parses.
     const std::string size = helix::text_io::to_lower(size_str);
-    if (size == "micro") {
-        out_width = UI_SCREEN_MICRO_W;
-        out_height = UI_SCREEN_MICRO_H;
-    } else if (size == "tiny") {
-        out_width = UI_SCREEN_TINY_W;
-        out_height = UI_SCREEN_TINY_H;
-    } else if (size == "small") {
-        out_width = UI_SCREEN_SMALL_W;
-        out_height = UI_SCREEN_SMALL_H;
-    } else if (size == "medium") {
-        out_width = UI_SCREEN_MEDIUM_W;
-        out_height = UI_SCREEN_MEDIUM_H;
-    } else if (size == "large") {
-        out_width = UI_SCREEN_LARGE_W;
-        out_height = UI_SCREEN_LARGE_H;
-    } else if (size == "xlarge") {
-        out_width = UI_SCREEN_XLARGE_W;
-        out_height = UI_SCREEN_XLARGE_H;
+    const auto* named = std::find_if(std::begin(kNamedScreenSizes), std::end(kNamedScreenSizes),
+                                     [&size](const NamedScreenSize& n) { return size == n.name; });
+    if (named != std::end(kNamedScreenSizes)) {
+        out_width = named->width;
+        out_height = named->height;
     } else {
         int w = 0, h = 0;
         if (sscanf(size.c_str(), "%dx%d", &w, &h) != 2 || w <= 0 || h <= 0) {
@@ -282,6 +322,7 @@ bool parse_cli_args(int argc, char** argv, CliArgs& args, int& screen_width, int
             const char* size_arg = argv[++i];
             if (!parse_screen_size_string(size_arg, screen_width, screen_height)) {
                 printf("Unknown screen size: %s\n", size_arg);
+                printf("Available sizes: %s (or WxH like 480x400)\n", screen_size_names().c_str());
                 return false;
             }
             args.size_was_explicit = true;
@@ -421,14 +462,12 @@ bool parse_cli_args(int argc, char** argv, CliArgs& args, int& screen_width, int
                 printf("Error: --layout requires an argument\n");
                 return false;
             }
-            // Validate layout value
-            if (strcmp(value, "auto") == 0 || strcmp(value, "standard") == 0 ||
-                strcmp(value, "ultrawide") == 0 || strcmp(value, "portrait") == 0 ||
-                strcmp(value, "tiny") == 0 || strcmp(value, "tiny-portrait") == 0) {
+            if (is_cli_layout_name(value)) {
                 args.layout = value;
                 spdlog::info("[CLI] Layout override: {}", args.layout);
             } else {
                 printf("Error: invalid --layout value: %s\n", value);
+                printf("Valid layouts: %s\n", layout_names().c_str());
                 return false;
             }
         } else if (strcmp(argv[i], "--real-wifi") == 0) {

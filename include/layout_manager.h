@@ -9,13 +9,13 @@ class LayoutManagerTestAccess;
 namespace helix {
 
 enum class LayoutType {
-    STANDARD,  // 4:3 to ~16:9
-    ULTRAWIDE, // >2.5:1 aspect ratio
-    PORTRAIT,  // <0.8:1
-    MICRO,
-    MICRO_PORTRAIT,
-    TINY,         // landscape, max dim <=480
-    TINY_PORTRAIT // portrait, max dim <=480
+    STANDARD,       // 4:3 to ~16:9
+    ULTRAWIDE,      // >2.5:1 aspect ratio
+    PORTRAIT,       // <0.8:1
+    MICRO,          // landscape, max dim <=480 and min dim <=272 (480x272 class)
+    MICRO_PORTRAIT, // portrait, max dim <=480 and min dim <=272
+    TINY,           // landscape, max dim <=480
+    TINY_PORTRAIT   // portrait, max dim <=480
 };
 
 /// Classify a screen geometry into a layout variant.
@@ -84,7 +84,7 @@ class LayoutManager {
     /// base (the top-level "anchors" table in default_layout.json) is always the
     /// final fallback and is not included here. Portrait sub-classes inherit
     /// the shared portrait layer, so TINY_PORTRAIT yields
-    /// {"tiny_portrait", "portrait"}.
+    /// {"tiny_portrait", "portrait"} and MICRO_PORTRAIT {"micro_portrait", "portrait"}.
     ///
     /// PanelWidgetConfig::build_default_grid() picks its anchor table this way,
     /// so a portrait panel cannot end up on anchors authored for a 6-column

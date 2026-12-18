@@ -24,6 +24,7 @@
 
 #include <spdlog/spdlog.h>
 
+#include <algorithm>
 #include <cstdlib>
 #include <cstring>
 #include <string>
@@ -311,6 +312,16 @@ void ToastManager::deinit_subjects() {
 void ToastManager::ensure_stack_container() {
     const int32_t margin = xml_int_const("space_2xl", 24);
     int32_t stack_width = compute_toast_stack_width();
+
+    // The width table is calibrated for landscape. On a portrait screen the width is
+    // the cramped axis, so a wider table entry would run off the left edge: the
+    // stack never exceeds the screen less a margin on each side.
+    if (lv_display_t* disp = lv_display_get_default()) {
+        const int32_t max_width = lv_display_get_horizontal_resolution(disp) - 2 * margin;
+        if (max_width > 0) {
+            stack_width = std::min(stack_width, max_width);
+        }
+    }
 
     if (!toast_stack_) {
         toast_stack_ =
