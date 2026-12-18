@@ -18,15 +18,18 @@ feature cut. ESP32 is not built or shipped on the `release/1.0` line.
 ```mermaid
 flowchart TB
     subgraph boot["app_main (8KB stack, returns)"]
-        M1["storage_mount()<br/>/assets frogfs + /config LittleFS"] --> M2["lvgl_glue_start()"]
+        M2["lvgl_glue_start()"]
     end
     M2 --> UI
     subgraph UI["ui pthread, 40KB internal stack, prio 5"]
-        U1["board_display_init()<br/>RGB panel + 2x32KB bounce (internal DMA)"] --> U2["lv_init, lv_xml_init,<br/>PSRAM shadow, touch"]
-        U2 --> U3["app_boot_ui()<br/>Config, fonts, theme, XML, subjects,<br/>MoonrakerManager, shell (home only)"]
+        U1["board_display_init()<br/>RGB panel + 2x32KB bounce (internal DMA)"] --> U1S["boot splash<br/>embedded PNG, run-length encoded in internal RAM;<br/>panel lit; NVS started"]
+        U1S --> U2["lv_init, lv_xml_init,<br/>PSRAM shadow, touch"]
+        U2 --> U2M["asset image check,<br/>storage_mount(): /assets frogfs + /config LittleFS"]
+        U2M --> U3["app_boot_ui()<br/>Config, fonts, theme, XML, subjects,<br/>MoonrakerManager, shell (home only)"]
         U3 --> U4["ota_health_confirm()"] --> U5["render loop:<br/>lv_timer_handler + app_boot_tick"]
     end
-    U3 -->|last step| NET["app_net pthread, 24KB<br/>WiFi bring-up, portal, exits"]
+    U3 -->|last step, splash still shown| NET["app_net pthread, 24KB<br/>WiFi bring-up, portal, exits"]
+    NET -.->|WiFi start returned:<br/>first frame may replace the splash| U5
     NET -->|WiFi up + thread gone| CONN["connect on UI thread"]
     CONN --> WS["websocket_task, 10KB internal<br/>frames, discovery, callbacks"]
     WS -->|queue_update| U5
@@ -41,8 +44,9 @@ flowchart TB
 
 | Path | Role |
 |------|------|
-| [`firmware/helixscreen-esp32/main/app_main.c`](../../../firmware/helixscreen-esp32/main/app_main.c) | Entry point: mount storage, start the UI pthread, return |
+| [`firmware/helixscreen-esp32/main/app_main.c`](../../../firmware/helixscreen-esp32/main/app_main.c) | Entry point: start the UI pthread and return; its first build step checks the asset image and mounts storage |
 | [`firmware/helixscreen-esp32/main/lvgl_glue.c`](../../../firmware/helixscreen-esp32/main/lvgl_glue.c) | UI thread body, LVGL display and draw buffer, the PSRAM shadow and the vsync presenter, the render loop |
+| [`firmware/helixscreen-esp32/components/helixapp/boot_splash_esp.cpp`](../../../firmware/helixscreen-esp32/components/helixapp/boot_splash_esp.cpp), [`boot_splash.png`](../../../firmware/helixscreen-esp32/components/helixapp/boot_splash.png) | The boot splash, the first thing drawn: a 32-color PNG `scripts/esp32_splash_image.py` makes from the logo, decoded by the app's thumbnail PNG decoder over the ROM inflater |
 | [`firmware/helixscreen-esp32/main/board_display.c`](../../../firmware/helixscreen-esp32/main/board_display.c) | RGB panel config, bounce buffers, backlight; pins and timings in `boards/ktouch.h` |
 | [`firmware/helixscreen-esp32/main/storage_mount.c`](../../../firmware/helixscreen-esp32/main/storage_mount.c), [`ota_health.c`](../../../firmware/helixscreen-esp32/main/ota_health.c), [`serial_snapshot.c`](../../../firmware/helixscreen-esp32/main/serial_snapshot.c), [`touch_input.c`](../../../firmware/helixscreen-esp32/main/touch_input.c) | Mounts, OTA confirm, the serial console, GT911 touch with injected taps |
 | [`firmware/helixscreen-esp32/components/helixapp/app_boot.cpp`](../../../firmware/helixscreen-esp32/components/helixapp/app_boot.cpp) | The firmware's `Application`: boot phases, WiFi and connect thread, printer switch and crash fallbacks, the per-frame tick |
@@ -124,6 +128,8 @@ What must be internal, and why:
 - **The UI thread's 40KB stack** (`firmware/helixscreen-esp32/main/lvgl_glue.c#UI_THREAD_STACK_BYTES`): it writes
   settings to flash, which cannot run from a PSRAM stack.
 - **The two 32KB RGB bounce buffers** and the presenter's 16KB staging band: DMA and the refill ISR read them.
+- **The boot splash, about 21KB run-length encoded** (`components/helixapp/boot_splash_rle.h`), only until the
+  first UI frame replaces it: the refill ISR draws it with the cache off.
 - **The update screen's two 16KB bands**, only while an OTA install or asset recovery is on screen: the refill ISR
   reads them with the cache off.
 - **LVGL's 38.4KB draw buffer** (`firmware/helixscreen-esp32/main/lvgl_glue.c#"static uint8_t s_draw_buf1"`),
@@ -215,8 +221,13 @@ splits the heap for the next one. The order is chosen so the large, unavoidable 
    `src/application/moonraker_manager.cpp#create_client`), panel subjects, the shared session services, then the
    shell (`firmware/helixscreen-esp32/components/helixapp/app_boot.cpp#"void app_boot_ui(void) {"`). The shell and
    the discovery wiring come from `src/application/session_wiring.cpp`, the half desktop and firmware share.
-4. The last step of `app_boot_ui()`, after the home panel is up, starts `app_net`
-   (`firmware/helixscreen-esp32/components/helixapp/app_boot.cpp#app_net_start`). WiFi's own internal allocations
+4. The last step of `app_boot_ui()`, after the home panel is built and while the splash is still shown, starts
+   `app_net` (`firmware/helixscreen-esp32/components/helixapp/app_boot.cpp#app_net_start`). The first UI frame
+   waits until WiFi's start has returned, at most 1 s (`boot_present_gate.h`): WiFi's start reads flash with the
+   cache off, which starves a panel refill that reads the framebuffer; the splash is drawn from internal RAM and
+   does not need it. Every other boot-time
+   flash access (NVS start, settings, the thumbnail cache directory, the asset-recovery history) also runs before
+   the first frame. WiFi's own internal allocations
    come after every UI gate has passed, and the hardware bring-up is gated
    (`wifi_backend_esp_allow_hardware_bringup()`) so a `WiFiManager` constructed earlier by a widget cannot start
    the radio on the wrong stack.
@@ -238,7 +249,9 @@ The panel scans out one RGB565 framebuffer in PSRAM through two internal bounce 
 owns it and refills the bounce buffers from an IRAM-safe ISR (`firmware/helixscreen-esp32/main/lvgl_glue.c#on_bounce_empty`),
 which skips the copy while flash is written and the cache is off. While an update screen is up (an OTA install or the
 asset recovery, `lvgl_glue_set_update_screen`), the refill reads a 2-bit band of it from internal RAM instead, so the
-panel holds steady through every flash write. Two framebuffers with a pointer flip is
+panel holds steady through every flash write. The boot splash is drawn the same way, from runs of palette colors in
+internal RAM, until the first UI frame: the presenter fills the whole framebuffer while nothing reads it, and the
+refill switches to it at a frame top, so the panel goes from a whole splash frame to a whole UI frame. Two framebuffers with a pointer flip is
 ruled out on this hardware: with bounce buffers the driver loses track of which buffer feeds scan-out and the panel
 drops into its colour-cycling test pattern. Direct PSRAM scan-out without bounce buffers desyncs under redraw
 bandwidth. So tearing is solved in software (`main/lvgl_glue.c`, its header comment is the full account):
@@ -275,8 +288,9 @@ sleeps, since nothing could wake it. A rise of more than a quarter of the backli
 200ms (`firmware/helixscreen-esp32/main/backlight_ramp.h`): lighting it in one step dips the board's 5V far enough
 to drop the USB serial bridge.
 
-At boot the backlight stays dark until the presenter puts the first frame on the panel
-(`firmware/helixscreen-esp32/main/board_display.c#board_display_reveal`). On a supply too weak for the backlight at
+At boot the backlight stays dark until the boot splash is on the panel
+(`firmware/helixscreen-esp32/main/board_display.c#board_display_reveal`), and lights at the supply cap after any
+supply reset, since no setting is read yet. On a supply too weak for the backlight at
 full, the board resets each time it gets there. Two brownout or RTC-watchdog resets in a row cap the backlight at
 40% for the session and raise a "Power supply too weak for full brightness" notice. A minute up uncapped clears
 the count; a capped board stays capped until a power-on

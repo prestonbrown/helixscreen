@@ -25,7 +25,7 @@ void board_display_set_ceiling(uint8_t percent);
 void board_display_hold(uint8_t percent);
 void board_display_release_hold(void);
 
-// Lights the backlight at the last level set (100 if none), once the first frame is
+// Lights the backlight at the last level set (100 if none), once the boot splash is
 // on the panel. Later calls do nothing. Any task.
 void board_display_reveal(void);
 
