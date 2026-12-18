@@ -14,15 +14,11 @@
 #include <lvgl.h>
 #include <memory>
 
-// =============================================================================
 // Static Members
-// =============================================================================
 
 bool DebugBundleModal::callbacks_registered_ = false;
 
-// =============================================================================
 // Constructor / Destructor
-// =============================================================================
 
 DebugBundleModal::DebugBundleModal() {
     spdlog::debug("[DebugBundleModal] Constructed");
@@ -33,9 +29,7 @@ DebugBundleModal::~DebugBundleModal() {
     spdlog::trace("[DebugBundleModal] Destroyed");
 }
 
-// =============================================================================
 // Public API
-// =============================================================================
 
 bool DebugBundleModal::show_modal(lv_obj_t* parent) {
     register_callbacks();
@@ -64,9 +58,7 @@ bool DebugBundleModal::show_owned() {
     return true;
 }
 
-// =============================================================================
 // Lifecycle Hooks
-// =============================================================================
 
 void DebugBundleModal::on_show() {
     spdlog::debug("[DebugBundleModal] on_show");
@@ -85,9 +77,7 @@ void DebugBundleModal::on_hide() {
     // entry goes (#1382).
 }
 
-// =============================================================================
 // Subject Management
-// =============================================================================
 
 void DebugBundleModal::init_subjects() {
     if (subjects_initialized_) {
@@ -119,9 +109,7 @@ void DebugBundleModal::deinit_subjects() {
     subjects_initialized_ = false;
 }
 
-// =============================================================================
 // Callback Registration
-// =============================================================================
 
 void DebugBundleModal::register_callbacks() {
     if (callbacks_registered_) {
@@ -136,9 +124,7 @@ void DebugBundleModal::register_callbacks() {
     callbacks_registered_ = true;
 }
 
-// =============================================================================
 // Static Event Callbacks
-// =============================================================================
 
 void DebugBundleModal::on_upload_cb(lv_event_t* e) {
     if (auto* self = Modal::from_event<DebugBundleModal>(e)) {
@@ -164,9 +150,7 @@ void DebugBundleModal::on_close_cb(lv_event_t* e) {
     }
 }
 
-// =============================================================================
 // Instance Event Handlers
-// =============================================================================
 
 void DebugBundleModal::handle_upload() {
     spdlog::info("[DebugBundleModal] Upload clicked");

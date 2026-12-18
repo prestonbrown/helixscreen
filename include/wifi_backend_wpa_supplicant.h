@@ -99,9 +99,7 @@ std::optional<int> priority_to_lead(const std::vector<std::pair<std::string, int
 } // namespace helix::wifi::detail
 
 #ifndef __APPLE__
-// ============================================================================
 // Linux Implementation: Full wpa_supplicant integration
-// ============================================================================
 
 #include "hv/EventLoop.h"
 #include "hv/EventLoopThread.h"
@@ -292,9 +290,7 @@ class WifiBackendWpaSupplicant : public WifiBackend, private hv::EventLoopThread
      */
     ~WifiBackendWpaSupplicant();
 
-    // ========================================================================
     // WifiBackend Interface Implementation
-    // ========================================================================
 
     /**
      * @brief Initialize and start wpa_supplicant backend
@@ -345,9 +341,7 @@ class WifiBackendWpaSupplicant : public WifiBackend, private hv::EventLoopThread
      */
     std::string send_command(const std::string& cmd);
 
-    // ========================================================================
     // Clean Abstraction API - Hides wpa_supplicant ugliness
-    // ========================================================================
 
     WiFiError trigger_scan() override;
     WiFiError get_scan_results(std::vector<WiFiNetwork>& networks) override;
@@ -377,9 +371,7 @@ class WifiBackendWpaSupplicant : public WifiBackend, private hv::EventLoopThread
     WiFiError set_country(const std::string& code) override;
 
   private:
-    // ========================================================================
     // System Validation and Permission Checking
-    // ========================================================================
 
     /**
      * @brief Check system prerequisites before starting backend
@@ -409,9 +401,7 @@ class WifiBackendWpaSupplicant : public WifiBackend, private hv::EventLoopThread
      */
     WiFiError check_wifi_hardware();
 
-    // ========================================================================
     // wpa_supplicant Communication
-    // ========================================================================
 
     /**
      * @brief Initialize wpa_supplicant connection (runs in event loop thread)

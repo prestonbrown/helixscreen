@@ -111,7 +111,7 @@ class NetworkSettingsOverlay : public OverlayBase {
                                            const NetworkTester::TestResult& result);
 
     //
-    // === OverlayBase Interface ===
+    // OverlayBase Interface
     //
 
     /**
@@ -179,7 +179,7 @@ class NetworkSettingsOverlay : public OverlayBase {
     void cleanup() override;
 
     //
-    // === Public API ===
+    // Public API
     //
 
     /**
@@ -414,9 +414,7 @@ class NetworkSettingsOverlay : public OverlayBase {
     void handle_password_connect_clicked();
 };
 
-// ============================================================================
 // Global Instance Access
-// ============================================================================
 
 /// The process-wide NetworkSettingsOverlay, built on first use.
 inline NetworkSettingsOverlay& get_network_settings_overlay() {

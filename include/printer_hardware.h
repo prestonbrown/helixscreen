@@ -53,9 +53,7 @@ class PrinterHardware {
                     const std::vector<std::string>& sensors, const std::vector<std::string>& fans,
                     const std::vector<std::string>& leds);
 
-    // ========================================================================
     // Heater Guessing
-    // ========================================================================
 
     /**
      * @brief Guess the most likely bed heater
@@ -85,9 +83,7 @@ class PrinterHardware {
      */
     std::string guess_hotend_heater() const;
 
-    // ========================================================================
     // Sensor Guessing
-    // ========================================================================
 
     /**
      * @brief Guess the most likely bed temperature sensor
@@ -110,9 +106,7 @@ class PrinterHardware {
      */
     std::string guess_hotend_sensor() const;
 
-    // ========================================================================
     // Fan Guessing
-    // ========================================================================
 
     /**
      * @brief Guess the most likely hotend/heater fan
@@ -203,9 +197,7 @@ class PrinterHardware {
      */
     std::string guess_aux_fan() const;
 
-    // ========================================================================
     // LED Guessing
-    // ========================================================================
 
     /**
      * @brief Guess the most likely main LED strip (case/chamber lighting)
@@ -226,9 +218,7 @@ class PrinterHardware {
      */
     std::string guess_main_led_strip() const;
 
-    // ========================================================================
     // Filament Sensor Guessing
-    // ========================================================================
 
     /**
      * @brief Guess the most likely runout sensor from available sensors

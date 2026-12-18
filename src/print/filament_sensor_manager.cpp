@@ -137,9 +137,7 @@ struct ToastSuppressionTerms {
 
 } // namespace
 
-// ============================================================================
 // Singleton
-// ============================================================================
 
 FilamentSensorManager::Options FilamentSensorManager::make_options() {
     Options o;
@@ -184,9 +182,7 @@ FilamentSensorManager& FilamentSensorManager::instance() {
 FilamentSensorManager::FilamentSensorManager()
     : SensorManager(make_options()), startup_time_(std::chrono::steady_clock::now()) {}
 
-// ============================================================================
 // Discovery and Config
-// ============================================================================
 
 void FilamentSensorManager::on_entries_changed() {
     // A sensor missing from this discovery keeps its reading for a later
@@ -382,9 +378,7 @@ bool FilamentSensorManager::is_master_enabled() const {
     return master_enabled_;
 }
 
-// ============================================================================
 // Bypass runout arming
-// ============================================================================
 
 int FilamentSensorManager::arm_runout_sensors_for_bypass(IMoonrakerAPI* api) {
     if (!api) {
@@ -509,9 +503,7 @@ void FilamentSensorManager::send_firmware_sensor_enable(IMoonrakerAPI* api,
         0, /*silent=*/true, nullptr, /*caller_surfaces_errors=*/false);
 }
 
-// ============================================================================
 // State Queries
-// ============================================================================
 
 bool FilamentSensorManager::is_filament_detected(FilamentSensorRole role) const {
     std::lock_guard<std::recursive_mutex> lock(mutex());
@@ -1059,9 +1051,7 @@ uint32_t FilamentSensorManager::config_signature() const {
     return h.value();
 }
 
-// ============================================================================
 // State Updates
-// ============================================================================
 
 void FilamentSensorManager::update_from_status(const json& status) {
     // Suppress toast notifications for initial state at startup
@@ -1413,9 +1403,7 @@ void FilamentSensorManager::set_state_change_callback(StateChangeCallback callba
     state_change_callback_ = std::move(callback);
 }
 
-// ============================================================================
 // LVGL Subjects
-// ============================================================================
 
 bool FilamentSensorManager::parse_status(const nlohmann::json& /*status*/) {
     return false;
@@ -1574,9 +1562,7 @@ bool FilamentSensorManager::is_in_startup_grace_period() const {
     return (now - startup_time_) < app_constants::startup::kSensorStabilizationPeriod;
 }
 
-// ============================================================================
 // Private Helpers
-// ============================================================================
 
 void FilamentSensorManager::set_runout_explained(std::optional<int> lane) {
     std::lock_guard<std::recursive_mutex> lock(mutex());

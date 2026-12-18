@@ -125,7 +125,7 @@ lv_obj_t* resolve_actionable(lv_obj_t* target, lv_obj_t** descended_to,
     return target;
 }
 
-// --- readable path locators ---------------------------------------------
+// readable path locators
 
 bool parse_indexed_name(const std::string& token, std::string& out_name, int& out_index) {
     if (token.size() < 4 || token.back() != ']') { // "a[0]" is the shortest form

@@ -178,7 +178,7 @@ class ChangeHostModal : public Modal {
     void on_hide() override;
 
   private:
-    // === Subjects for XML binding ===
+    // Subjects for XML binding
     SubjectManager subjects_;
     helix::Subject host_ip_subject_{};
     helix::Subject host_port_subject_{};
@@ -208,22 +208,22 @@ class ChangeHostModal : public Modal {
     /// Test Connection; never touches the live client.
     helix::MoonrakerConnectionTest connection_test_;
 
-    // === Printer discovery (mDNS + LAN sweep) while the modal is open ===
+    // Printer discovery (mDNS + LAN sweep) while the modal is open
     std::unique_ptr<helix::IMdnsDiscovery> discovery_;
     helix::DiscoveredPrinterDropdown discovered_;
     /// Separate from lifetime_, which every Test Connection invalidates.
     helix::AsyncLifetimeGuard discovery_lifetime_;
 
-    // === Completion callback ===
+    // Completion callback
     CompletionCallback completion_callback_;
     AddCallback add_callback_;
 
-    // === Input change observers (reset validation on edit) ===
+    // Input change observers (reset validation on edit)
     ObserverGuard host_ip_observer_;
     ObserverGuard host_port_observer_;
     ObserverGuard api_key_observer_;
 
-    // === Internal methods ===
+    // Internal methods
     void init_subjects();
     void deinit_subjects();
     void handle_test_connection();
@@ -249,11 +249,11 @@ class ChangeHostModal : public Modal {
     lv_obj_t* printer_dropdown();
     static void on_input_changed_cb(lv_observer_t* observer, lv_subject_t* subject);
 
-    // === Static callback registration ===
+    // Static callback registration
     static void register_callbacks();
     static bool callbacks_registered_;
 
-    // === Static callbacks ===
+    // Static callbacks
     static void on_test_connection_cb(lv_event_t* e);
     static void on_save_cb(lv_event_t* e);
     static void on_cancel_cb(lv_event_t* e);

@@ -1105,9 +1105,7 @@ static void draw_legend_cb(lv_event_t* e) {
     }
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
 // Shared plot geometry — one definition for every draw hook
-// ─────────────────────────────────────────────────────────────────────────────
 
 // The chart's plot rectangle in absolute screen coordinates: the area inside
 // the widget's padding that every hook interpolates data positions across.

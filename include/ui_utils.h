@@ -14,9 +14,7 @@
 #include <cstdint>
 #include <string_view>
 
-// ============================================================================
 // Responsive Layout Utilities
-// ============================================================================
 
 /**
  * @brief Get responsive padding for content areas below headers
@@ -39,9 +37,7 @@ int32_t ui_get_header_content_padding();
  */
 int32_t ui_get_responsive_header_height(int32_t screen_height);
 
-// ============================================================================
 // LED Icon Utilities
-// ============================================================================
 
 /**
  * @brief Get lightbulb icon name for LED brightness level
@@ -55,9 +51,7 @@ int32_t ui_get_responsive_header_height(int32_t screen_height);
  */
 const char* ui_brightness_to_lightbulb_icon(int brightness);
 
-// ============================================================================
 // List/Empty State Visibility
-// ============================================================================
 
 namespace helix::ui {
 
@@ -79,9 +73,7 @@ inline void toggle_list_empty_state(lv_obj_t* list, lv_obj_t* empty_state, bool 
         lv_obj_set_hidden(empty_state, has_items);
 }
 
-// ============================================================================
 // Object Lifecycle Utilities
-// ============================================================================
 
 /**
  * @brief Safely delete an LVGL object, guarding against shutdown race conditions
@@ -502,9 +494,7 @@ inline void end_press(lv_event_t* e) {
     end_press(indev ? indev : lv_indev_active());
 }
 
-// ============================================================================
 // Recursive Widget Flag Utilities
-// ============================================================================
 
 /**
  * @brief Recursively set EVENT_BUBBLE on every descendant of obj, so touch
@@ -605,9 +595,7 @@ inline void clear_pressed_state_recursive(lv_obj_t* obj) {
  */
 void reset_input_within(lv_obj_t* subtree);
 
-// ============================================================================
 // Owned user_data strings
-// ============================================================================
 
 /**
  * @brief Attach an owned copy of @p s to @p obj's user_data, freed on LV_EVENT_DELETE

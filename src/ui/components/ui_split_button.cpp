@@ -410,7 +410,7 @@ void* ui_split_button_create(lv_xml_parser_state_t* state, const char** attrs) {
     // Allocate user data (stored on main_btn child, not sb — see get_data())
     auto* data = new SplitButtonData{};
 
-    // --- Main button area (clickable lv_obj, flex_grow=1) ---
+    // Main button area (clickable lv_obj, flex_grow=1)
     // Using lv_obj instead of lv_button to avoid button's content-based min sizing
     data->main_btn = lv_obj_create(sb);
     lv_obj_set_user_data(data->main_btn, data); // Store data here (sb's user_data is for callers)
@@ -445,7 +445,7 @@ void* ui_split_button_create(lv_xml_parser_state_t* state, const char** attrs) {
 
     lv_obj_add_event_cb(data->main_btn, main_btn_clicked_cb, LV_EVENT_CLICKED, nullptr);
 
-    // --- Divider ---
+    // Divider
     lv_obj_t* divider = lv_obj_create(sb);
     lv_obj_set_size(divider, 1, lv_pct(60));
     lv_obj_set_style_bg_opa(divider, LV_OPA_30, LV_PART_MAIN);
@@ -457,7 +457,7 @@ void* ui_split_button_create(lv_xml_parser_state_t* state, const char** attrs) {
     lv_obj_set_scrollable(divider, false);
     lv_obj_set_clickable(divider, false);
 
-    // --- Arrow button (ghost, covers full area right of divider) ---
+    // Arrow button (ghost, covers full area right of divider)
     data->arrow_btn = lv_obj_create(sb);
     lv_obj_set_clickable(data->arrow_btn, true);
     lv_obj_set_style_bg_opa(data->arrow_btn, LV_OPA_TRANSP, LV_PART_MAIN);
@@ -482,7 +482,7 @@ void* ui_split_button_create(lv_xml_parser_state_t* state, const char** attrs) {
 
     lv_obj_add_event_cb(data->arrow_btn, arrow_btn_clicked_cb, LV_EVENT_CLICKED, nullptr);
 
-    // --- Hidden dropdown (zero-height, full-width for popup list positioning) ---
+    // Hidden dropdown (zero-height, full-width for popup list positioning)
     data->dropdown = lv_dropdown_create(sb);
     lv_obj_set_size(data->dropdown, LV_SIZE_CONTENT, 0);
     lv_obj_set_style_opa(data->dropdown, LV_OPA_TRANSP, LV_PART_MAIN);

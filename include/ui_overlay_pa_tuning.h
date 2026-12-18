@@ -155,7 +155,7 @@ class PaTuningOverlay : public OverlayBase {
                                   const std::string& active_extruder);
 
     //
-    // === Test seams ===
+    // Test seams
     //
     helix::pa::TuningSession& session_for_test() {
         return session_;
@@ -256,7 +256,7 @@ class PaTuningOverlay : public OverlayBase {
     /// The pick's band and value rows.
     void refresh_pick_values();
 
-    // --- setup ---
+    // setup
     void refresh_setup();
     void refresh_presets();
     void set_kind(helix::pa::ExtruderKind kind);
@@ -306,7 +306,7 @@ class PaTuningOverlay : public OverlayBase {
     /// Remove the generated file from the printer, so it cannot be reprinted.
     void delete_tower_file();
 
-    // --- run ---
+    // run
     void begin_observing();
     void stop_observing();
     void on_print_state(PrintJobState state);
@@ -321,7 +321,7 @@ class PaTuningOverlay : public OverlayBase {
     void end_test();
     void refresh_running();
 
-    // --- pick / result ---
+    // pick / result
     /// Fill the band rows; the running log reads newest first, the picker lowest first.
     void refresh_bands(bool newest_first = false);
     void select_band(int index);

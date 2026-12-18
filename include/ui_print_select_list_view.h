@@ -89,7 +89,7 @@ class PrintSelectListView : public ContainerDeleteNet {
     PrintSelectListView(PrintSelectListView&&) = delete;
     PrintSelectListView& operator=(PrintSelectListView&&) = delete;
 
-    // === Configuration ===
+    // Configuration
 
     static constexpr int kPoolSize = 40;                ///< Fixed pool of list row widgets
     static constexpr int kBufferRows = 2;               ///< Extra rows above/below viewport
@@ -98,7 +98,7 @@ class PrintSelectListView : public ContainerDeleteNet {
     static constexpr int32_t kSlideOffsetY = 15;        ///< Initial Y offset for slide animation
     static constexpr size_t kMaxAnimatedRows = 10;      ///< Max rows to animate at once
 
-    // === Setup ===
+    // Setup
 
     /**
      * @brief Initialize the list view with container and callbacks
@@ -115,7 +115,7 @@ class PrintSelectListView : public ContainerDeleteNet {
      */
     void cleanup();
 
-    // === Population ===
+    // Population
 
     /**
      * @brief Populate view with file list
@@ -146,7 +146,7 @@ class PrintSelectListView : public ContainerDeleteNet {
      */
     void animate_entrance();
 
-    // === State Queries ===
+    // State Queries
 
     [[nodiscard]] bool is_initialized() const {
         return !list_pool_.empty();
@@ -158,34 +158,34 @@ class PrintSelectListView : public ContainerDeleteNet {
     }
 
   private:
-    // === Widget References ===
+    // Widget References
     lv_obj_t* container_ = nullptr;
     lv_obj_t* leading_spacer_ = nullptr;
     lv_obj_t* trailing_spacer_ = nullptr;
 
-    // === Pool State ===
+    // Pool State
     std::vector<lv_obj_t*> list_pool_;
     std::vector<ssize_t> list_pool_indices_;
     std::vector<std::unique_ptr<ListRowWidgetData>> list_data_pool_;
 
-    // === Visible Range ===
+    // Visible Range
     int visible_start_ = -1;
     int visible_end_ = -1;
     int total_items_ = 0;
 
-    // === Cached Dimensions (set once after first layout) ===
+    // Cached Dimensions (set once after first layout)
     int cached_row_height_ = 0;
     int cached_row_gap_ = 0;
 
-    // === Cached Spacer Heights (avoid redundant lv_obj_set_height → relayout) ===
+    // Cached Spacer Heights (avoid redundant lv_obj_set_height → relayout)
     int last_leading_height_ = -1;
     int last_trailing_height_ = -1;
 
-    // === Callbacks ===
+    // Callbacks
     FileClickCallback on_file_click_;
     MetadataFetchCallback on_metadata_fetch_;
 
-    // === Internal Methods ===
+    // Internal Methods
     void init_pool();
     void configure_row(lv_obj_t* row, size_t pool_index, size_t file_index,
                        const PrintFileData& file);
@@ -198,7 +198,7 @@ class PrintSelectListView : public ContainerDeleteNet {
     /// dangle; it must not outlive the tree (prestonbrown/helixscreen#1396).
     void on_netted_container_destroyed() override;
 
-    // === Static Callbacks ===
+    // Static Callbacks
     static void on_row_clicked(lv_event_t* e);
 };
 

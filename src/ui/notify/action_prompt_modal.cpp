@@ -247,9 +247,7 @@ ButtonRowLayout choose_button_row_layout(const ButtonRowMeasure& m) {
     return {};
 }
 
-// ============================================================================
 // Construction / Destruction
-// ============================================================================
 
 ActionPromptModal::ActionPromptModal() {
     init_prompt_subjects();
@@ -261,9 +259,7 @@ ActionPromptModal::~ActionPromptModal() {
     // Note: No spdlog here - logger may be destroyed before us during shutdown [L010]
 }
 
-// ============================================================================
 // Public API
-// ============================================================================
 
 void ActionPromptModal::set_gcode_callback(GcodeCallback callback) {
     gcode_callback_ = std::move(callback);
@@ -305,9 +301,7 @@ void ActionPromptModal::publish_fault_path() {
     fault_path_.publish(text);
 }
 
-// ============================================================================
 // Modal Hooks
-// ============================================================================
 
 void ActionPromptModal::on_show() {
     button_sent_gcode_ = false;
@@ -326,9 +320,7 @@ void ActionPromptModal::on_hide() {
     }
 }
 
-// ============================================================================
 // Content Population
-// ============================================================================
 
 void ActionPromptModal::populate_content() {
     if (!dialog_) {
@@ -657,9 +649,7 @@ void ActionPromptModal::clear_dynamic_content() {
     created_buttons_.clear();
 }
 
-// ============================================================================
 // Event Handler
-// ============================================================================
 
 void ActionPromptModal::handle_button_click(const std::string& gcode) {
     // An empty gcode is a dismiss affordance: close, send nothing (#1172).
@@ -679,9 +669,7 @@ void ActionPromptModal::handle_button_click(const std::string& gcode) {
     hide(ModalCloseReason::ButtonPress);
 }
 
-// ============================================================================
 // Static Callbacks
-// ============================================================================
 
 void ActionPromptModal::on_button_cb(lv_event_t* e) {
     // The modal whose dialog holds the button; nullptr once it is closing, so a
@@ -712,9 +700,7 @@ void ActionPromptModal::on_button_cb(lv_event_t* e) {
     modal->handle_button_click(gcode);
 }
 
-// ============================================================================
 // Failure reporting
-// ============================================================================
 
 void report_action_prompt_gcode_failure(const std::string& error_message) {
     // Same presentation as every other failed macro in the UI (ui_panel_controls,

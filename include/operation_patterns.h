@@ -66,21 +66,21 @@ struct OperationKeyword {
  */
 // clang-format off
 inline const OperationKeyword kOperationKeywords[] = {
-    // === Bed Mesh ===
+    // Bed Mesh
     // Matches BED_MESH_CALIBRATE, BED_MESH_PROFILE, AUTO_BED_LEVEL, etc.
     {"BED_MESH",             OperationCategory::BED_MESH, "SKIP_BED_MESH",     false},
     {"AUTO_BED_LEVEL",       OperationCategory::BED_MESH, "SKIP_BED_MESH",     false},
     {"G29",                  OperationCategory::BED_MESH, "SKIP_BED_MESH",     true},
 
-    // === Quad Gantry Level ===
+    // Quad Gantry Level
     {"QUAD_GANTRY_LEVEL",    OperationCategory::QGL,          "SKIP_QGL",          false},
     {"QGL",                  OperationCategory::QGL,          "SKIP_QGL",          false},
 
-    // === Z Tilt ===
+    // Z Tilt
     {"Z_TILT_ADJUST",        OperationCategory::Z_TILT,       "SKIP_Z_TILT",       false},
     {"Z_TILT",               OperationCategory::Z_TILT,       "SKIP_Z_TILT",       false},
 
-    // === Nozzle Cleaning ===
+    // Nozzle Cleaning
     // Substring matching: _CLEAN_NOZZLE matches CLEAN_NOZZLE, etc.
     {"CLEAN_NOZZLE",         OperationCategory::NOZZLE_CLEAN, "SKIP_NOZZLE_CLEAN", false},
     {"NOZZLE_CLEAN",         OperationCategory::NOZZLE_CLEAN, "SKIP_NOZZLE_CLEAN", false},
@@ -89,27 +89,27 @@ inline const OperationKeyword kOperationKeywords[] = {
     {"BRUSH_NOZZLE",         OperationCategory::NOZZLE_CLEAN, "SKIP_NOZZLE_CLEAN", false},
     {"NOZZLE_BRUSH",         OperationCategory::NOZZLE_CLEAN, "SKIP_NOZZLE_CLEAN", false},
 
-    // === Purge/Prime Line ===
+    // Purge/Prime Line
     // Substring matching: _PRIME_NOZZLE matches PRIME_NOZZLE, etc.
     {"PURGE",                OperationCategory::PURGE_LINE,   "SKIP_PURGE",        false},
     {"PRIME",                OperationCategory::PURGE_LINE,   "SKIP_PURGE",        false},
     {"INTRO_LINE",           OperationCategory::PURGE_LINE,   "SKIP_PURGE",        false},
 
-    // === Homing ===
+    // Homing
     {"G28",                  OperationCategory::HOMING,       "SKIP_HOMING",       true},
     {"SAFE_HOME",            OperationCategory::HOMING,       "SKIP_HOMING",       false},
 
-    // === Chamber Soak ===
+    // Chamber Soak
     {"HEAT_SOAK",            OperationCategory::CHAMBER_SOAK, "SKIP_SOAK",         false},
     {"CHAMBER_SOAK",         OperationCategory::CHAMBER_SOAK, "SKIP_SOAK",         false},
     {"SET_HEATER_TEMPERATURE HEATER=chamber", OperationCategory::CHAMBER_SOAK, "SKIP_SOAK", false},
 
-    // === Skew Correction ===
+    // Skew Correction
     {"SKEW_PROFILE",         OperationCategory::SKEW_CORRECT, "SKIP_SKEW",         false},
     {"SET_SKEW",             OperationCategory::SKEW_CORRECT, "SKIP_SKEW",         false},
     {"SKEW",                 OperationCategory::SKEW_CORRECT, "SKIP_SKEW",         false},
 
-    // === Motor Sync ===
+    // Motor Sync
     // Exact: SYNC_MOTORS_CALIBRATE and SYNC_MOTORS_STATS are not a sync.
     // motors-sync has no skip parameter; a macro skips the command behind
     // printer.motors_sync.applied instead.

@@ -189,9 +189,7 @@ bool has_dynamic_suffix(const std::string& name) {
 
 } // namespace helix::theme::detail
 
-// ============================================================================
 // Responsive px token resolution — one implementation, two callers
-// ============================================================================
 // Startup (theme_manager_register_responsive_spacing) and resize
 // (theme_manager_refresh_layout_constants) share one tier selection chain.
 // They must never disagree: a token that gets one tier at boot
@@ -435,9 +433,7 @@ void theme_manager_register_responsive_spacing(lv_display_t* display) {
     spdlog::trace("[Theme] Responsive spacing: {} (min_dim={}px) - auto-registered {} tokens",
                   size_label, resp_res, registered);
 
-    // ========================================================================
     // Register computed overlay widths (derived from nav_width + gap)
-    // ========================================================================
     // nav_width was registered above from its own horizontal ladder. Read it
     // back to compute overlay panel widths.
     const char* nav_width_str = lv_xml_get_const(nullptr, "nav_width");

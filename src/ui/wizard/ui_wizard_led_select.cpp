@@ -31,17 +31,13 @@
 
 using namespace helix;
 
-// ============================================================================
 // Global Instance
-// ============================================================================
 
 WizardLedSelectStep* get_wizard_led_select_step() {
     return &helix::lazy_global<WizardLedSelectStep>("WizardLedSelectStep");
 }
 
-// ============================================================================
 // Constructor / Destructor
-// ============================================================================
 
 WizardLedSelectStep::WizardLedSelectStep() {
     spdlog::debug("[{}] Instance created", get_name());
@@ -54,10 +50,7 @@ WizardLedSelectStep::~WizardLedSelectStep() {
     screen_root_ = nullptr;
 }
 
-// ============================================================================
-// ============================================================================
 // Subject Initialization
-// ============================================================================
 
 void WizardLedSelectStep::init_subjects() {
     spdlog::debug("[{}] Initializing subjects", get_name());
@@ -72,9 +65,7 @@ void WizardLedSelectStep::init_subjects() {
     spdlog::debug("[{}] Subjects initialized", get_name());
 }
 
-// ============================================================================
 // Callback Registration
-// ============================================================================
 
 void WizardLedSelectStep::register_callbacks() {
     lv_xml_register_event_cb(nullptr, "on_led_main_dropdown_changed", [](lv_event_t* e) {
@@ -85,9 +76,7 @@ void WizardLedSelectStep::register_callbacks() {
     spdlog::debug("[{}] Registered dropdown callback", get_name());
 }
 
-// ============================================================================
 // Screen Creation
-// ============================================================================
 
 lv_obj_t* WizardLedSelectStep::create(lv_obj_t* parent) {
     spdlog::debug("[{}] Creating LED select screen", get_name());
@@ -131,9 +120,7 @@ lv_obj_t* WizardLedSelectStep::create(lv_obj_t* parent) {
     return screen_root_;
 }
 
-// ============================================================================
 // Cleanup
-// ============================================================================
 
 void WizardLedSelectStep::cleanup() {
     spdlog::debug("[{}] Cleaning up resources", get_name());
@@ -166,17 +153,13 @@ void WizardLedSelectStep::cleanup() {
     spdlog::debug("[{}] Cleanup complete", get_name());
 }
 
-// ============================================================================
 // Validation
-// ============================================================================
 
 bool WizardLedSelectStep::is_validated() const {
     return true;
 }
 
-// ============================================================================
 // Skip Logic
-// ============================================================================
 
 bool WizardLedSelectStep::should_skip() const {
     IMoonrakerAPI* api = get_moonraker_api();

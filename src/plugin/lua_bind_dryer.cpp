@@ -65,7 +65,7 @@ sd::IStandaloneDryerSink& sink_of(lua_State* L) {
     return *sink;
 }
 
-// --- Lua table readers ---------------------------------------------------------------
+// Lua table readers
 
 /// Calls fn(key) for every entry of the table at `idx` with the value on top of the stack.
 /// Raises when a key is not a string.
@@ -395,7 +395,7 @@ sd::DryerReading read_reading(lua_State* L, int idx) {
     return r;
 }
 
-// --- Callbacks the registry calls ----------------------------------------------------
+// Callbacks the registry calls
 
 AmsError runtime_gone() {
     return AmsError(AmsResult::NOT_CONNECTED, "the plugin that drives this dryer is not running");
@@ -440,7 +440,7 @@ sd::DryerControl make_control(LuaRuntime* rt, const DryerEntry& e) {
     return c;
 }
 
-// --- helix.dryer ---------------------------------------------------------------------
+// helix.dryer
 
 /// Pushes a reference to the function at `idx`, raising when it is not one.
 int ref_function(lua_State* L, int idx, const char* what) {

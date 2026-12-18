@@ -515,9 +515,7 @@ void TemperatureService::select_extruder(const std::string& name) {
     }
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
 // Mini Combined Graph (for FilamentPanel)
-// ─────────────────────────────────────────────────────────────────────────────
 
 void TemperatureService::setup_mini_combined_graph(lv_obj_t* container) {
     if (!container) {

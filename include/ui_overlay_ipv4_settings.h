@@ -111,17 +111,17 @@ class Ipv4SettingsOverlay : public OverlayBase {
     }
 
   private:
-    // --- Link plumbing: one call per action, whichever manager owns the link.
+    // Link plumbing: one call per action, whichever manager owns the link.
     bool link_supported();
     void read_link_config(std::function<void(bool ok, const helix::net::Ipv4Config&)> on_done);
 
-    // --- Form
+    // Form
     void load_current();
     void fill_form(const helix::net::Ipv4Config& config);
     void set_error(const char* text);
     void set_busy(bool busy);
 
-    // --- Change flow: Ipv4ChangeFlow decides, perform() carries it out
+    // Change flow: Ipv4ChangeFlow decides, perform() carries it out
     void handle_apply();
     void handle_use_dhcp();
     void start_change(const helix::net::Ipv4Config& next);

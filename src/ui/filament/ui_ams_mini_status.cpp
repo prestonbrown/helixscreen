@@ -1726,7 +1726,7 @@ static bool rebuild_spools(AmsMiniStatusData* data) {
     const lv_font_t* pct_font = theme_manager_get_font("font_xs");
     const int pct_h = line_h(pct_font, 12);
 
-    // ---- Plan
+    // Plan
     // Every lane at a usable spool: all of them in the box when they fit (the
     // largest spool), else as many rows as the height holds, scrolling
     // sideways. Only an auto tray (the home tile) titles its unit groups.

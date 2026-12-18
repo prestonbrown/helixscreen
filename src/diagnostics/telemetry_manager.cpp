@@ -2393,7 +2393,7 @@ nlohmann::json TelemetryManager::build_session_event() const {
     event["device_id"] = get_hashed_device_id();
     event["timestamp"] = get_timestamp();
 
-    // ---- app section ----
+    // app section
     json app;
     app["version"] = HELIX_VERSION;
     app["platform"] = helix::platform::current_key();
@@ -2461,7 +2461,7 @@ nlohmann::json TelemetryManager::build_session_event() const {
 
     event["app"] = app;
 
-    // ---- host section (always available, doesn't require printer connection) ----
+    // host section (always available, doesn't require printer connection)
     json host;
 
     {
@@ -2516,7 +2516,7 @@ nlohmann::json TelemetryManager::build_session_event() const {
         host["screen_locality"] = helix::screen_locality_for_host(moonraker_host);
     }
 
-    // ---- printer & features sections (require discovery data) ----
+    // printer & features sections (require discovery data)
     auto* client = get_moonraker_client();
     if (client) {
         const auto& hw = client->hardware();
@@ -3040,11 +3040,11 @@ nlohmann::json TelemetryManager::build_hardware_profile_event() const {
     event["timestamp"] = get_timestamp();
 
     try {
-        // ---- printer section ----
+        // printer section
         json printer;
         add_detected_model(printer);
 
-        // ---- Moonraker topology ----
+        // Moonraker topology
         // Whether HelixScreen runs on the printer or drives it over the network.
         // Omitted, never guessed, when no URL is known: absent has to stay
         // distinguishable from a measured "remote".
@@ -3063,7 +3063,7 @@ nlohmann::json TelemetryManager::build_hardware_profile_event() const {
             }
             event["printer"] = printer;
 
-            // ---- mcus section ----
+            // mcus section
             json mcus;
             mcus["primary"] = hw.mcu();
             mcus["count"] = static_cast<int>(hw.mcu_list().empty() ? (hw.mcu().empty() ? 0 : 1)
@@ -3073,7 +3073,7 @@ nlohmann::json TelemetryManager::build_hardware_profile_event() const {
             }
             event["mcus"] = mcus;
 
-            // ---- build_volume section ----
+            // build_volume section
             // Read from IMoonrakerAPI (not client): the build volume a later
             // configfile read sets lands in the main thread's discovery only
             auto* api = get_moonraker_api();
@@ -3088,7 +3088,7 @@ nlohmann::json TelemetryManager::build_hardware_profile_event() const {
                 event["build_volume"] = build_volume;
             }
 
-            // ---- extruders section ----
+            // extruders section
             // The same tool count the session event's extruder_count
             // reports, through the same counter.
             json extruders;
@@ -3099,7 +3099,7 @@ nlohmann::json TelemetryManager::build_hardware_profile_event() const {
 
             event["fans"] = build_hw_fans_section(hw);
 
-            // ---- steppers section ----
+            // steppers section
             json steppers;
             steppers["count"] = static_cast<int>(hw.steppers().size());
             json stepper_names = json::array();
@@ -3112,7 +3112,7 @@ nlohmann::json TelemetryManager::build_hardware_profile_event() const {
             steppers["names"] = std::move(stepper_names);
             event["steppers"] = steppers;
 
-            // ---- leds section ----
+            // leds section
             json leds;
             leds["count"] = static_cast<int>(hw.leds().size());
             leds["has_led_effects"] = hw.has_led_effects();
@@ -3130,12 +3130,12 @@ nlohmann::json TelemetryManager::build_hardware_profile_event() const {
             event["probe"] = build_hw_probe_section(hw);
             event["capabilities"] = build_hw_capabilities_section(hw);
 
-            // ---- ams section (only if MMU detected) ----
+            // ams section (only if MMU detected)
             if (hw.mmu_type() != AmsType::NONE) {
                 event["ams"] = build_hw_ams_section(hw);
             }
 
-            // ---- tools section ----
+            // tools section
             json tools;
             tools["count"] = ToolState::instance().tool_count();
             tools["is_multi_tool"] = ToolState::instance().is_multi_tool();
@@ -3156,13 +3156,13 @@ nlohmann::json TelemetryManager::build_hardware_profile_event() const {
             event["printer"] = printer;
         }
 
-        // ---- plugins section ----
+        // plugins section
         json plugins;
         plugins["helix_plugin_installed"] =
             get_printer_state().plugin_status_state().service_has_helix_plugin();
         event["plugins"] = plugins;
 
-        // ---- display_backend ----
+        // display_backend
         if (auto* dm = DisplayManager::instance()) {
             if (auto* backend = dm->backend()) {
                 event["display_backend"] = display_backend_type_to_string(backend->type());

@@ -91,7 +91,7 @@ const nlohmann::json* status_object(const nlohmann::json& status, const std::str
     return &(*it);
 }
 
-// --- MedusaHC-style: a TOOL_OFFSET macro holding every tool's offset ---------
+// MedusaHC-style: a TOOL_OFFSET macro holding every tool's offset
 //
 // Irbis3D/MedusaHC keeps the runtime offsets as variables on one macro,
 // `[gcode_macro _TOOL_OFFSET]` with `variable_t<N>_off_{x,y,z}`, and the
@@ -211,7 +211,7 @@ std::string activate_tool_offset_macro(const PrinterDiscovery& hw, int tool_inde
     return "MHC_TOOL_OFFSET T=" + std::to_string(tool_index) + " MOVE=0";
 }
 
-// --- Bondtech INDX: save_variables, written by its own calibration ---------
+// Bondtech INDX: save_variables, written by its own calibration
 //
 // INDX's calibration macros measure each tool against tool 0 and keep the
 // result in save_variables as t<n>_offset_x|y|z, plus a global_z_offset added
@@ -286,7 +286,7 @@ std::optional<int> read_global_z_indx(const nlohmann::json& status) {
 
 std::vector<std::string> status_objects_none(const PrinterDiscovery& /*hw*/);
 
-// --- viesturz/klipper-toolchanger -------------------------------------------
+// viesturz/klipper-toolchanger
 //
 // Each `tool T<n>` object publishes gcode_x/y/z_offset, and ToolGcodeTransform
 // adds all three to every move:
@@ -357,7 +357,7 @@ std::string save_toolchanger(const PrinterDiscovery& hw, Axis axis, int tool_ind
            " PARAMETER=" + toolchanger_param(axis);
 }
 
-// --- Reforge (Klipper4FlashForge/firmware) on the Creator 5 ------------------
+// Reforge (Klipper4FlashForge/firmware) on the Creator 5
 //
 // ff_toolchange publishes klipper-toolchanger's `toolchanger` and `tool T<n>`
 // objects, gcode_x/y/z_offset included, so it reads exactly like the row

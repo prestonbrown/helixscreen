@@ -24,18 +24,14 @@ using namespace helix;
 // Forward declaration for class-based API
 NotificationHistoryPanel& get_global_notification_history_panel();
 
-// ============================================================================
 // SINGLETON INSTANCE
-// ============================================================================
 
 NotificationManager& NotificationManager::instance() {
     static NotificationManager instance;
     return instance;
 }
 
-// ============================================================================
 // NOTIFICATION SEVERITY CONSTANTS
-// ============================================================================
 
 enum NotificationSeverityState {
     NOTIFICATION_SEVERITY_INFO = 0,    // Blue badge
@@ -87,9 +83,7 @@ void NotificationManager::notification_history_clicked([[maybe_unused]] lv_event
     helix::nav::push_overlay(panel_obj);
 }
 
-// ============================================================================
 // NOTIFICATION MANAGER IMPLEMENTATION
-// ============================================================================
 
 void NotificationManager::register_callbacks() {
     if (callbacks_registered_) {
@@ -260,9 +254,7 @@ void NotificationManager::deinit_subjects() {
     spdlog::debug("[NotificationManager] Subjects deinitialized");
 }
 
-// ============================================================================
 // FREE FUNCTIONS (helix::ui namespace)
-// ============================================================================
 
 void helix::ui::notification_register_callbacks() {
     NotificationManager::instance().register_callbacks();

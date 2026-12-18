@@ -65,9 +65,7 @@ class DisplaySettingsManager {
     /** @brief Deinitialize LVGL subjects (called by StaticSubjectRegistry) */
     void deinit_subjects();
 
-    // =========================================================================
     // DARK MODE / THEME
-    // =========================================================================
 
     bool get_dark_mode() const;
 
@@ -95,9 +93,7 @@ class DisplaySettingsManager {
     /** @brief Set theme by dropdown index */
     void set_theme_by_index(int index);
 
-    // =========================================================================
     // DISPLAY POWER / BRIGHTNESS
-    // =========================================================================
 
     /** @brief Get display dim timeout in seconds (0 = disabled) */
     int get_display_dim_sec() const;
@@ -207,9 +203,7 @@ class DisplaySettingsManager {
                       std::clamp(index, 0, helix::led::kChamberLightSleepDelayCount - 1));
     }
 
-    // =========================================================================
     // UI PREFERENCES
-    // =========================================================================
 
     bool get_animations_enabled() const;
 
@@ -466,9 +460,7 @@ class DisplaySettingsManager {
     void adopt_timezone_if_unset(const std::string& iana_id, int jan_minutes_east,
                                  int jul_minutes_east);
 
-    // =========================================================================
     // SCREEN ROTATION
-    // =========================================================================
     //
     // /display/rotate is read exactly once, by DisplayManager::init(), and LVGL
     // screens neither resize nor re-rotate afterwards. Every setter here is
@@ -513,9 +505,7 @@ class DisplaySettingsManager {
      */
     static bool rotation_setting_available();
 
-    // =========================================================================
     // SCREENSAVER
-    // =========================================================================
 
     /**
      * @brief Get screensaver type (a ScreensaverType value, include/screensaver_registry.h)
@@ -529,9 +519,7 @@ class DisplaySettingsManager {
     void set_screensaver_type(int type);
 #endif
 
-    // =========================================================================
     // CONFIG-ONLY SETTINGS (no subjects)
-    // =========================================================================
 
     /** @brief Get custom printer image ID (empty = auto-detect) */
     std::string get_printer_image() const;
@@ -541,9 +529,7 @@ class DisplaySettingsManager {
 
     bool get_bed_mesh_show_zero_plane() const;
 
-    // =========================================================================
     // DISPLAY DIM OPTIONS (for dropdown population)
-    // =========================================================================
 
     /// The dim timeout a fresh install starts with (10 minutes).
     static constexpr int kDefaultDimSec = 600;
@@ -562,9 +548,7 @@ class DisplaySettingsManager {
     enum class DimRowKind { Hidden = 0, ScreenDim = 1, ScreensaverAfter = 2 };
     static DimRowKind dim_row_kind(bool has_dimming, bool screensaver_enabled);
 
-    // =========================================================================
     // DISPLAY SLEEP OPTIONS (for dropdown population)
-    // =========================================================================
 
     /** @brief Get dropdown index for current sleep seconds value */
     static int sleep_seconds_to_index(int seconds);
@@ -572,9 +556,7 @@ class DisplaySettingsManager {
     /** @brief Convert dropdown index to sleep seconds */
     static int index_to_sleep_seconds(int index);
 
-    // =========================================================================
     // SUBJECT ACCESSORS (for XML binding)
-    // =========================================================================
 
     /** @brief Dark mode subject (integer: 0=light, 1=dark) */
     lv_subject_t* subject_dark_mode() {

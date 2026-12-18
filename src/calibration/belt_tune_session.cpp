@@ -147,9 +147,7 @@ std::optional<float> nearest_bin_value(const BeltCurve& curve, float freq_hz) {
 
 } // namespace
 
-// ============================================================================
 // Free functions
-// ============================================================================
 
 bool tallest_peak_unpaired(const BeltComparison& cmp) {
     return cmp.valid && PeakCensus(cmp).unpaired_tallest().has_value();
@@ -334,9 +332,7 @@ float matched_tolerance_hz(const BeltCurve& curve) {
     return std::max(kMatchedMinHz, bin_hz);
 }
 
-// ============================================================================
 // BeltTuneSession
-// ============================================================================
 
 namespace {
 

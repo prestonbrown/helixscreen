@@ -87,7 +87,7 @@ constexpr const char* kKlipperPaEcho = R"(pressure_advance:\s*([0-9]*\.?[0-9]+))
 /// rejected, only flagged as worth measuring again.
 constexpr SaneRange kDirectDrive{0.02f, 0.08f, "direct drive"};
 
-// --- Snapmaker U1 flow calibrator --------------------------------------------
+// Snapmaker U1 flow calibrator
 //
 // The U1 carries an eddy-current inductance coil per toolhead and uses it to
 // measure extrusion back-pressure directly. FLOW_CALIBRATE (the U1's
@@ -130,7 +130,7 @@ constexpr Provider SNAPMAKER_U1{
     /*timeout_ms=*/600000, // 10 min: several purge cycles plus the heat-up
 };
 
-// --- Klipper4FlashForge eBoard PA calibrator ---------------------------------
+// Klipper4FlashForge eBoard PA calibrator
 //
 // The Creator 5's closed eBoard MCU scores each candidate K live from a
 // transducer stream. On the Klipper4FlashForge firmware
@@ -172,7 +172,7 @@ constexpr Provider kFlashforgeEboard{
     /*timeout_ms=*/600000, // 10 min: up to 5 sweeps (~1 min each) plus heat-up
 };
 
-// --- Stock FlashForge eBoard sweep ------------------------------------------
+// Stock FlashForge eBoard sweep
 //
 // Stock and Z-Mod Creator 5 firmware: the same eBoard scorer, but the sweep
 // lives in the stock touchscreen app, which this app replaces. Klipper only
@@ -301,7 +301,7 @@ bool is_plausible(const PrinterDiscovery& hw, float k) {
     return k >= r.low && k <= r.high;
 }
 
-// --- Runs ---------------------------------------------------------------------
+// Runs
 
 namespace {
 

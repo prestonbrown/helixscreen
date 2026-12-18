@@ -964,7 +964,7 @@ void MockSpoolmanServer::init_mock_spools() {
     spool6.bed_temp_recommended = 50;
     spools_.push_back(spool6);
 
-    // === Additional spools from real Spoolman inventory for realistic testing ===
+    // Additional spools from real Spoolman inventory for realistic testing
 
     // Spool 7: Bambu Lab ASA - Gray (NEW: 100%)
     SpoolInfo spool7;

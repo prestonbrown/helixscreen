@@ -71,7 +71,7 @@ inline constexpr std::array<std::string_view, 7> kStatusFields = {
 /// the parameters the new model does not have.
 PaModel read_pa_model(const nlohmann::json& extruder_status, PaModel prev);
 
-// --- Selecting and tuning a nonlinear model ---------------------------------
+// Selecting and tuning a nonlinear model
 
 /// Smoothing a nonlinear model is tuned and saved with. Never swept.
 inline constexpr float kNonlinearSmoothTime = 0.02f;

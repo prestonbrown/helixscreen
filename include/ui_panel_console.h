@@ -48,7 +48,7 @@ class ConsolePanel : public OverlayBase {
   public:
     ~ConsolePanel() override;
 
-    // === OverlayBase interface ===
+    // OverlayBase interface
     void init_subjects() override;
     void deinit_subjects();
     void register_callbacks() override;
@@ -65,7 +65,7 @@ class ConsolePanel : public OverlayBase {
         return "Console";
     }
 
-    // === Lifecycle hooks ===
+    // Lifecycle hooks
     void on_activate() override;
     void on_deactivating(DeactivateReason reason) override;
     void on_ui_destroyed() override;

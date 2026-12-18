@@ -26,7 +26,7 @@ struct Row {
     bool (*detect)(const PrinterDiscovery& hw);
 };
 
-// --- Firmware wrapper: CALIBRATE_VFA ----------------------------------------
+// Firmware wrapper: CALIBRATE_VFA
 //
 // Z-Mod's CALIBRATE_VFA T=<n> (c5pro_display_off.cfg) mounts head n, zeroes the
 // gcode offset, moves to the bed centre, runs the stock
@@ -40,7 +40,7 @@ std::string wrapper_build(const PrinterDiscovery& /*hw*/, int tool) {
     return fmt::format("CALIBRATE_VFA T={}", tool);
 }
 
-// --- The stepper_resonance_tester extra ---------------------------------------
+// The stepper_resonance_tester extra
 //
 // The klippy extra registers STEPPER_RESONANCE_SEARCH_CALIBRATE
 // STEPPER=<stepper>, which measures one motor through the carriage
@@ -65,7 +65,7 @@ std::string tester_build(const PrinterDiscovery& hw, int /*tool*/) {
     return calibrate + "\nSAVE_CONFIG";
 }
 
-// --- Firmware wrapper: VFA_COMPENSATION ---------------------------------------
+// Firmware wrapper: VFA_COMPENSATION
 //
 // OpenCreator's VFA_COMPENSATION (printer.vibration.cfg) refuses unless every
 // head is docked, homes, parks the bare carriage at Z100/X130/Y130, runs

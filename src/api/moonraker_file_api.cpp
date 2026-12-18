@@ -15,9 +15,7 @@
 
 using namespace moonraker_internal;
 
-// ============================================================================
 // Root List Parsing (pure — unit-tested against real K1/K2 payloads)
-// ============================================================================
 
 namespace helix {
 
@@ -52,15 +50,11 @@ std::vector<FileRoot> parse_file_roots(const json& response) {
 
 } // namespace helix
 
-// ============================================================================
 // MoonrakerFileAPI Implementation
-// ============================================================================
 
 MoonrakerFileAPI::MoonrakerFileAPI(helix::IMoonrakerClient& client) : client_(client) {}
 
-// ============================================================================
 // File Management Operations
-// ============================================================================
 
 void MoonrakerFileAPI::get_file_roots(FileRootsCallback on_success, ErrorCallback on_error) {
     client_.send_jsonrpc(
@@ -424,9 +418,7 @@ void MoonrakerFileAPI::delete_directory(const std::string& path, bool force,
         on_error);
 }
 
-// ============================================================================
 // File List/Metadata Parsing
-// ============================================================================
 
 std::optional<std::vector<FileInfo>> MoonrakerFileAPI::parse_file_list(const json& response) {
     std::vector<FileInfo> files;

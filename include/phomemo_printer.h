@@ -28,13 +28,13 @@ class PhomemoPrinter : public ILabelPrinter {
     PhomemoPrinter(const PhomemoPrinter&) = delete;
     PhomemoPrinter& operator=(const PhomemoPrinter&) = delete;
 
-    // === ILabelPrinter interface ===
+    // ILabelPrinter interface
 
     [[nodiscard]] std::string name() const override;
     void print(const LabelBitmap& bitmap, const LabelSize& size, PrintCallback callback) override;
     [[nodiscard]] std::vector<LabelSize> supported_sizes() const override;
 
-    // === Phomemo-specific API ===
+    // Phomemo-specific API
 
     /// Set USB device identifiers for printing
     void set_device(uint16_t vid, uint16_t pid, const std::string& serial = "");

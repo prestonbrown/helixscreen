@@ -13,9 +13,7 @@ bool same_value(float a, float b) {
     return std::fabs(a - b) < kSameValueEpsilon;
 }
 
-// ============================================================================
 // BandLog
-// ============================================================================
 
 void BandLog::record(int position, float low, float high, float value) {
     if (position <= 0) {
@@ -91,9 +89,7 @@ std::vector<Band> fit_bands(std::vector<Band> bands, size_t max) {
     return bands;
 }
 
-// ============================================================================
 // BandedSession
-// ============================================================================
 
 void BandedSession::start(BandPlan plan, std::optional<float> original) {
     plan_ = std::move(plan);

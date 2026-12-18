@@ -211,9 +211,7 @@ void PrinterDiscovery::parse_objects(const nlohmann::json& objects) {
             continue;
         }
 
-        // ================================================================
         // Capability flags
-        // ================================================================
         if (name == "quad_gantry_level") {
             has_qgl_ = true;
         } else if (name == "z_tilt") {
@@ -248,9 +246,7 @@ void PrinterDiscovery::parse_objects(const nlohmann::json& objects) {
         // Accelerometers (adxl345, lis2dw, mpu9250, resonance_tester) intentionally
         // don't have get_status() since they're on-demand calibration tools.
         // Use parse_config_keys() instead to detect accelerometers from configfile.
-        // ================================================================
         // MMU/AMS detection
-        // ================================================================
         else if (name == "mmu") {
             has_mmu_ = true;
             mmu_type_ = AmsType::HAPPY_HARE;
@@ -470,9 +466,7 @@ void PrinterDiscovery::parse_objects(const nlohmann::json& objects) {
                 tool_names_.push_back(tool_name);
             }
         }
-        // ================================================================
         // Macro detection
-        // ================================================================
         else if (name.rfind("gcode_macro ", 0) == 0) {
             std::string macro_name = name.substr(12); // Remove "gcode_macro " prefix
             std::string upper_macro = helix::text_io::to_upper(macro_name);

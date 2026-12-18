@@ -531,9 +531,7 @@ void PrinterPrintState::update_display_message_visible() {
     }
 }
 
-// ============================================================================
 // Setters
-// ============================================================================
 
 void PrinterPrintState::set_print_outcome(PrintOutcome outcome) {
     int val = static_cast<int>(outcome);
@@ -857,9 +855,7 @@ void PrinterPrintState::set_print_in_progress_internal(bool in_progress) {
     }
 }
 
-// ============================================================================
 // State queries
-// ============================================================================
 
 // RAW_PRINT_STATE_OK: the wire accessor itself. get_print_lifecycle() below is
 // the derived one, and each is paired with its own subject on purpose.

@@ -91,7 +91,7 @@ class InputShaperPanel : public OverlayBase {
     ~InputShaperPanel() override;
 
     //
-    // === OverlayBase Interface ===
+    // OverlayBase Interface
     //
 
     /**
@@ -168,7 +168,7 @@ class InputShaperPanel : public OverlayBase {
     void on_ui_destroyed() override;
 
     //
-    // === Public API ===
+    // Public API
     //
 
     /**
@@ -190,7 +190,7 @@ class InputShaperPanel : public OverlayBase {
     }
 
     //
-    // === Event Handlers (public for XML event_cb callbacks) ===
+    // Event Handlers (public for XML event_cb callbacks)
     //
 
     void handle_calibrate_x_clicked();

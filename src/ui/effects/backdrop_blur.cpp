@@ -34,9 +34,7 @@ using namespace helix::gles2;
 
 namespace helix::ui {
 
-// ============================================================================
 // Circuit Breaker
-// ============================================================================
 
 static bool s_blur_disabled = false;
 
@@ -52,9 +50,7 @@ bool is_blur_disabled() {
 
 } // namespace detail
 
-// ============================================================================
 // CPU Box Blur (all platforms)
-// ============================================================================
 
 namespace detail {
 
@@ -172,9 +168,7 @@ void darken_argb8888_inplace(uint8_t* data, int width, int height, int stride,
 
 } // namespace detail
 
-// ============================================================================
 // GPU Blur (DRM+EGL only)
-// ============================================================================
 
 #ifdef BACKDROP_BLUR_GPU
 
@@ -649,9 +643,7 @@ static bool gpu_blur(uint8_t* data, int width, int height) {
 
 #endif // BACKDROP_BLUR_GPU
 
-// ============================================================================
 // Snapshot + Blur Pipeline
-// ============================================================================
 
 /// Frees a blurred backdrop's draw_buf when its image widget is deleted. The
 /// render thread may still be blending this very image when the modal teardown

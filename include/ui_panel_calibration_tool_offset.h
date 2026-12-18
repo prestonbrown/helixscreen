@@ -80,7 +80,7 @@ class ToolOffsetCalibrationPanel : public OverlayBase {
 
     ~ToolOffsetCalibrationPanel() override;
 
-    // === OverlayBase Interface ===
+    // OverlayBase Interface
     void init_subjects() override;
     lv_obj_t* create(lv_obj_t* parent) override;
     void register_callbacks() override;
@@ -187,7 +187,7 @@ class ToolOffsetCalibrationPanel : public OverlayBase {
     /// panel's rule for its own list).
     helix::Subject tool_count_{};
 
-    // === Per-row subject pools (grow-only; reclaimed when the UI goes) ===
+    // Per-row subject pools (grow-only; reclaimed when the UI goes)
     helix::xml::IndexedSubjectPool row_x_{"tool_cal_x",
                                           helix::xml::IndexedSubjectPool::Type::String, 16};
     helix::xml::IndexedSubjectPool row_y_{"tool_cal_y",

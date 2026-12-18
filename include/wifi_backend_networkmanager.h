@@ -7,9 +7,7 @@
 #include "wifi_backend.h"
 
 #ifndef __APPLE__
-// ============================================================================
 // Linux Implementation: NetworkManager fallback via nmcli
-// ============================================================================
 
 #include <atomic>
 #include <condition_variable>
@@ -56,9 +54,7 @@ class WifiBackendNetworkManager : public WifiBackend {
         return !daemon_refused_access_.load();
     }
 
-    // ========================================================================
     // WifiBackend Interface Implementation
-    // ========================================================================
 
     WiFiError start() override;
     void start_async() override;
@@ -98,9 +94,7 @@ class WifiBackendNetworkManager : public WifiBackend {
                                              const helix::net::Ipv4Config& config) override;
 
   private:
-    // ========================================================================
     // Internal State
-    // ========================================================================
 
     std::atomic<bool> running_{false};
     std::atomic<bool> daemon_refused_access_{false}; ///< Last start() hit a polkit denial
@@ -164,9 +158,7 @@ class WifiBackendNetworkManager : public WifiBackend {
     // start() replaces that guess with the real answer.
     std::atomic<bool> radio_enabled_{true};
 
-    // ========================================================================
     // Internal Helpers
-    // ========================================================================
 
     /**
      * @brief Result from exec_nmcli_full() capturing both stdout and stderr

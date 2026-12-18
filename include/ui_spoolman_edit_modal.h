@@ -76,7 +76,7 @@ class SpoolEditModal : public Modal {
     void on_hide() override;
 
   private:
-    // === State ===
+    // State
     SpoolInfo original_spool_;
     SpoolInfo working_spool_;
     IMoonrakerAPI* api_ = nullptr;
@@ -89,7 +89,7 @@ class SpoolEditModal : public Modal {
     void init_subjects();
     void deinit_subjects();
 
-    // === Subjects ===
+    // Subjects
     helix::Subject save_button_text_subject_{};
     char save_button_text_buf_[16]{};
     char save_button_text_prev_buf_[16]{};
@@ -103,7 +103,7 @@ class SpoolEditModal : public Modal {
     helix::Subject vendor_subject_{};
     char vendor_buf_[96]{};
 
-    // === Internal Methods ===
+    // Internal Methods
     void populate_fields();
     void read_fields_into(SpoolInfo& spool);
     void register_textareas();
@@ -112,7 +112,7 @@ class SpoolEditModal : public Modal {
     bool validate_fields();
     void update_save_button_text();
 
-    // === Event Handlers ===
+    // Event Handlers
     void handle_close();
     void handle_field_changed();
     void handle_reset();
@@ -122,7 +122,7 @@ class SpoolEditModal : public Modal {
     void handle_print_label();
 #endif
 
-    // === Static Callback Registration ===
+    // Static Callback Registration
     static void register_callbacks();
     static bool callbacks_registered_;
 };

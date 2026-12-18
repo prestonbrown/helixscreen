@@ -99,7 +99,7 @@ float bilinear_sample(const float* grid, int32_t w, int32_t h, float u, float v,
     return a + (b - a) * fv;
 }
 
-// ---------- HeightfieldRenderer ----------
+// HeightfieldRenderer
 
 void HeightfieldRenderer::init(const HeightfieldView& view) {
     set_view(view);
@@ -519,7 +519,7 @@ void HeightfieldRenderer::clear() {
     span_pixels_ = 0;
 }
 
-// ---------- upscale ----------
+// upscale
 
 namespace {
 

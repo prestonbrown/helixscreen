@@ -23,9 +23,7 @@
 namespace helix {
 namespace calibration {
 
-// ============================================================================
 // Constructors
-// ============================================================================
 
 InputShaperCalibrator::InputShaperCalibrator() : api_(nullptr) {
     spdlog::debug("[InputShaperCalibrator] Created without API (test mode)");

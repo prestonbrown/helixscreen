@@ -100,9 +100,7 @@ class MoonrakerFileAPI : public helix::IFilesAPI {
     explicit MoonrakerFileAPI(helix::IMoonrakerClient& client);
     virtual ~MoonrakerFileAPI() = default;
 
-    // ========================================================================
     // File Management Operations
-    // ========================================================================
 
     /**
      * @brief List the file manager's roots (server.files.roots)

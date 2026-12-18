@@ -67,9 +67,7 @@ namespace helix::ui::fpath {
 
 namespace pg = helix::ui::pathgeo;
 
-// ============================================================================
 // Constants
-// ============================================================================
 
 // Default dimensions
 inline constexpr int32_t kDefaultWidth = 300;
@@ -133,9 +131,7 @@ inline constexpr int kFlowAnimDurationMs = 1000;   // One chevron spacing of tra
 inline constexpr lv_opa_t kFlowChevronOpa = 220;   // Opacity of the flow chevrons
 inline constexpr int kOutputXAnimDurationMs = 250;
 
-// ============================================================================
 // Widget state
-// ============================================================================
 
 // Animation direction
 enum class AnimDirection {
@@ -405,7 +401,7 @@ struct SlotSensorMarks {
 #endif // HELIX_HAS_PATH_SENSORS
 
 struct FilamentPathData {
-    // --- Configuration ---
+    // Configuration
     int topology = 1;                   // 0=LINEAR, 1=HUB (PathTopology values)
     int slot_count = kDefaultSlotCount; // Number of slots
     int active_slot = -1;               // Currently active slot (-1=none)
@@ -564,7 +560,7 @@ struct FilamentPathData {
     bool hub_has_actions = true;
     void* hub_user_data = nullptr;
 
-    // --- Subsystem state ---
+    // Subsystem state
     ThemeCache theme;
     AnimState anim;
     LayerState layers;
@@ -592,9 +588,7 @@ struct FilamentPathData {
 void format_tool_badge_label(const FilamentPathData* data, int lane, int fallback_tool, char* out,
                              size_t out_size);
 
-// ============================================================================
 // Registry + geometry helpers (ui_filament_path_canvas.cpp)
-// ============================================================================
 
 /// Look up the widget's data block (nullptr when obj isn't a filament path canvas).
 FilamentPathData* get_data(lv_obj_t* obj);
@@ -701,9 +695,7 @@ struct RenderCtx {
     BaseGeometry geo;
 };
 
-// ============================================================================
 // Glyphs (ui_filament_path_glyphs.cpp)
-// ============================================================================
 
 /// Where a hub box's gear may stand.
 enum class GearPlace : uint8_t {
@@ -836,9 +828,7 @@ helix::ui::ToolheadInlet path_toolhead_inlet(int32_t nozzle_y, int32_t extruder_
 void draw_tool_badge(const RenderCtx& ctx, int32_t cx, int32_t cy, int32_t scale,
                      const char* label);
 
-// ============================================================================
 // Animations (ui_filament_path_anim.cpp)
-// ============================================================================
 
 void start_segment_animation(lv_obj_t* obj, FilamentPathData* data, int from_segment,
                              int to_segment);
@@ -869,9 +859,7 @@ void delete_all_animations(lv_obj_t* obj);
 /// they were last read. Returns true when they were re-read.
 bool refresh_theme_colors(FilamentPathData* data);
 
-// ============================================================================
 // Layered canvas machinery (ui_filament_path_layers.cpp)
-// ============================================================================
 
 /// Create the two canvas children, allocate buffers, schedule the first render.
 bool layered_setup_canvases(lv_obj_t* obj, FilamentPathData* data);
@@ -899,9 +887,7 @@ void layered_size_changed_cb(lv_event_t* e);
 /// The lv_canvas children themselves are deleted by LVGL with the parent.
 void layered_teardown(lv_obj_t* obj, FilamentPathData* data);
 
-// ============================================================================
 // Topology renderers (ui_filament_path_topology.cpp)
-// ============================================================================
 
 /// Paint the full state-tied topology (dispatches on data->topology) into the
 /// given layer. Called by the layers module when repainting the overlay canvas.

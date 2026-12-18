@@ -63,9 +63,7 @@ enum class ModalCloseReason {
                   ///< dismissal) - not the caller, so a dismissal reports
 };
 
-// ============================================================================
 // MODAL CLASS
-// ============================================================================
 
 /**
  * @brief Unified modal dialog system
@@ -115,9 +113,7 @@ class Modal {
     Modal(Modal&&) = delete;
     Modal& operator=(Modal&&) = delete;
 
-    // ========================================================================
     // STATIC FACTORY API (for simple modals)
-    // ========================================================================
 
     /**
      * @brief Show a modal with no owner (tests only)
@@ -210,9 +206,7 @@ class Modal {
      */
     static bool rebuild_top();
 
-    // ========================================================================
     // INSTANCE LOOKUP (for XML event callbacks)
-    // ========================================================================
 
     /**
      * @brief The instance whose dialog the event's widget sits in
@@ -250,9 +244,7 @@ class Modal {
         return helix::kUndeclaredKind;
     }
 
-    // ========================================================================
     // INSTANCE API (for subclassed modals)
-    // ========================================================================
 
     /**
      * @brief Show this modal instance
@@ -298,9 +290,7 @@ class Modal {
         return backdrop_;
     }
 
-    // ========================================================================
     // PURE VIRTUAL (must implement in subclass)
-    // ========================================================================
 
     /**
      * @brief Human-readable name for logging
@@ -322,9 +312,7 @@ class Modal {
         return nullptr;
     }
 
-    // ========================================================================
     // HOOKS (override in subclass)
-    // ========================================================================
 
     /**
      * @brief Called after modal is created and visible
@@ -521,9 +509,7 @@ class Modal {
     static void senary_button_cb(lv_event_t* e);
 };
 
-// ============================================================================
 // MODAL MANAGER (internal stack tracking)
-// ============================================================================
 
 /**
  * @brief Internal singleton for modal stack management
@@ -705,9 +691,7 @@ class ModalStack {
     static void finish_exit(lv_obj_t* backdrop);
 };
 
-// ============================================================================
 // MODAL FREE FUNCTIONS (in helix::ui namespace)
-// ============================================================================
 
 namespace helix::ui {
 

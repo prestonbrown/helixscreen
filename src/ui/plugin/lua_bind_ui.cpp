@@ -353,7 +353,7 @@ int ui_confirm(lua_State* L) {
     return 0;
 }
 
-// ---- helix.ui.edit_number / helix.ui.edit_text ----
+// helix.ui.edit_number / helix.ui.edit_text
 
 /// The options table of an editor call: only `allowed` keys, each read by type.
 struct EditorOpts {

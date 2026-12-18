@@ -49,9 +49,7 @@
 
 static const char* kProgramName = "helix-screen ctl";
 
-// ---------------------------------------------------------------------------
 // Help text
-// ---------------------------------------------------------------------------
 //
 // ONE table drives both `ctl help` and the REPL's `help`. They used to be two
 // hand-maintained printf blocks and had already drifted: `geom` and `get_const`
@@ -228,9 +226,7 @@ static void print_usage() {
     printf("     more than one live socket refuses to guess; pass -s\n");
 }
 
-// ---------------------------------------------------------------------------
 // Socket helpers
-// ---------------------------------------------------------------------------
 
 static std::string resolve_socket_path(const std::string& override_path) {
     if (!override_path.empty()) {
@@ -357,9 +353,7 @@ static std::string read_response(int fd, int timeout_sec = 30) {
     return buffer;
 }
 
-// ---------------------------------------------------------------------------
 // JSON-RPC helpers
-// ---------------------------------------------------------------------------
 
 static int g_request_id = 1;
 
@@ -467,9 +461,7 @@ static int handle_response(const std::string& raw_response, nlohmann::json* out_
     }
 }
 
-// ---------------------------------------------------------------------------
 // Command building from tokens (shared by CLI and REPL)
-// ---------------------------------------------------------------------------
 
 /// Try to parse a string as int, return JSON int on success, JSON string otherwise.
 /// Only treats the token as an int when the ENTIRE string is numeric — otherwise
@@ -864,9 +856,7 @@ static nlohmann::json build_request_from_tokens(const std::vector<std::string>& 
     return {};
 }
 
-// ---------------------------------------------------------------------------
 // REPL
-// ---------------------------------------------------------------------------
 
 // All known commands for tab completion
 static const char* kReplCommands[] = {"ping",
@@ -1519,9 +1509,7 @@ static int run_repl(const std::string& socket_path) {
     return last_result;
 }
 
-// ---------------------------------------------------------------------------
 // Main
-// ---------------------------------------------------------------------------
 
 int helix::remote_client_main(int argc, char** argv) {
     std::string socket_path;
