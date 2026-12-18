@@ -17,8 +17,8 @@
 #include "ui_utils.h"
 
 #include "../lvgl_ui_test_fixture.h"
+#include "../test_helpers/print_start_grace.h"
 #include "../test_helpers/widget_in_tree.h"
-#include "app_constants.h"
 #include "app_globals.h"
 #include "core/update_queue.h"
 #include "helix-xml/src/xml/lv_xml.h"
@@ -27,9 +27,6 @@
 #include "printer_state.h"
 #include "src/ui/panel_widgets/print_status_widget.h"
 #include "src/ui/panel_widgets/tip_line.h"
-
-#include <chrono>
-#include <thread>
 
 #include "../catch_amalgamated.hpp"
 
@@ -44,12 +41,7 @@ struct PrintStatusTapFixture : public LVGLUITestFixture {
     PrintStatusTapFixture() {
         // The tile ignores taps for a second after process start; a test run
         // that reaches here sooner would pass for that reason alone.
-        const auto since_start =
-            std::chrono::steady_clock::now() - app_constants::startup::kProcessStartTime;
-        if (since_start < app_constants::startup::kPrintStartGracePeriod) {
-            std::this_thread::sleep_for(app_constants::startup::kPrintStartGracePeriod -
-                                        since_start);
-        }
+        helix::test::wait_out_print_start_grace();
         // Production registers these with the widget at startup.
         TipLine::register_xml_callbacks();
         lv_xml_register_event_cb(nullptr, "print_card_clicked_cb",
