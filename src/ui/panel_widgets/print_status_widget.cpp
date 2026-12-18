@@ -2158,6 +2158,13 @@ static PrintStatusWidget* recover_widget_from_event(lv_event_t* e) {
 void PrintStatusWidget::print_card_clicked_cb(lv_event_t* e) {
     LVGL_SAFE_EVENT_CB_BEGIN("[PrintStatusWidget] print_card_clicked_cb");
 
+    // LVGL skips a disabled object only when the finger lands on it; a tap that
+    // bubbles up from a child (the home grid makes every child bubble) arrives anyway.
+    if (lv_obj_has_state(static_cast<lv_obj_t*>(lv_event_get_current_target(e)),
+                         LV_STATE_DISABLED)) {
+        return;
+    }
+
     // Defense in depth — even if a child swallows the event with bubble=off,
     // a stray bubble path still routes through here. Skip when the click
     // originated inside the named nozzle click target; the chevron cb
