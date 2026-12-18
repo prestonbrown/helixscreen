@@ -80,7 +80,8 @@ struct BootFacts {
     Doing doing = Doing::Nothing;
     ResetCause reset = ResetCause::Other;
     /// An NVS write this start failed: counts and one-shot flags may not stick, so nothing is
-    /// retried on their strength.
+    /// retried on their strength, and nothing waits on a grant that could not be stored: an
+    /// intact app starts, anything else is installed.
     bool store_failed = false;
     /// A last good release is recorded that a reinstall would still offer
     /// (choose_reinstall()), and it is not the version in ota_0.

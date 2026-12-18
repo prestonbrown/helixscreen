@@ -461,6 +461,9 @@ extern "C" void app_main(void) {
         facts.store_failed = true;
         plan = recovery::plan(facts);
     }
+    if (facts.store_failed)
+        ESP_LOGW(kTag, "NVS writes are failing: no retry and no wait, action %d",
+                 static_cast<int>(plan.action));
     ESP_LOGI(kTag,
              "request %d (attempts %d), image %s, state %d, wifi %d, crashes %d, interrupted %d%s, "
              "reset %d, unconfirmed %d%s: action %d%s%s; "

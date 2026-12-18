@@ -114,7 +114,8 @@ Plan plan(const BootFacts& facts) {
         }
         // A rollback that stopped short (no network, no mirror) left the update whole: wait like
         // any start that browns out, then start it again, rather than retry the download.
-        if (facts.doing == Doing::RollingBack || facts.reset == ResetCause::Brownout) {
+        if (!facts.store_failed &&
+            (facts.doing == Doing::RollingBack || facts.reset == ResetCause::Brownout)) {
             out.action = Action::PowerTooWeak;
             out.retry_start = true;
             out.portal_allowed = false;
@@ -127,7 +128,10 @@ Plan plan(const BootFacts& facts) {
         out.action = Action::BootMain;
         return out;
     }
-    if (facts.interrupted >= kInterruptedLimit && !intact && !facts.retry_granted) {
+    // A wait ends in a grant stored in NVS; with NVS failing it would never end, so an install is
+    // attempted instead.
+    if (facts.interrupted >= kInterruptedLimit && !intact && !facts.retry_granted &&
+        !facts.store_failed) {
         out.action = Action::PowerTooWeak;
         out.portal_allowed = false;
         out.power_wait_s = power_retry_delay_s(facts.interrupted);

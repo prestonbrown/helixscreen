@@ -258,7 +258,8 @@ host tests (`[ota_update]`, `[recovery_plan]`); the board's side is `components/
   a power-on during the wait starts it once more at once). A rollback that cannot finish (no network, no mirror)
   leaves the update whole and takes the same wait; a power cycle during it starts the update. Any other reset counts
   as a failed start. A panic or watchdog reset is always a failed start. A failed NVS write is logged, and while one
-  has failed no start is retried on a count or flag that may not have stuck. The count clears when an install
+  has failed no start is retried on a count or flag that may not have stuck and nothing waits on a grant that may not
+  be stored: an intact app starts, anything else is installed. The count clears when an install
   activates or the app hands off.
 - Recovery reads a manifest of at most 32 KB (`ota::kMaxRecoveryManifestBytes`, checked for every release by
   `check-esp32-manifest.sh`), only with a declared length and when the heap can hold it while it is parsed.

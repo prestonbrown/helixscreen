@@ -653,13 +653,32 @@ TEST_CASE("Recovery plan: a cut start is not retried when NVS will not store the
     const Plan cut = plan(f);
     CHECK(cut.action == Action::Reinstall);
     CHECK_FALSE(cut.retry_start);
-    f.reset = ResetCause::Brownout;
-    CHECK(plan(f).action == Action::PowerTooWeak);
     // A grant that cannot be cleared would grant every start.
     f.reset = ResetCause::Other;
     f.doing = Doing::WaitingToStart;
     f.retry_granted = true;
     CHECK(plan(f).action != Action::BootMain);
+}
+
+TEST_CASE("Recovery plan: with NVS failing nothing waits: an intact app starts, else an install",
+          "[recovery_plan]") {
+    // A wait ends in a grant NVS cannot store, so it would come round forever.
+    BootFacts f = aborted_start(ResetCause::Brownout, kUnconfirmedRetries);
+    f.store_failed = true;
+    CHECK(plan(f).action == Action::Reinstall);
+    f.doing = Doing::RollingBack;
+    f.reset = ResetCause::Other;
+    CHECK(plan(f).action == Action::Reinstall);
+
+    BootFacts installs = facts(false, false, SlotState::NoEntry, true);
+    installs.interrupted = kInterruptedLimit;
+    installs.store_failed = true;
+    CHECK(plan(installs).action == Action::Reinstall);
+
+    BootFacts intact = facts(false, true, SlotState::Valid, true);
+    intact.interrupted = kInterruptedLimit;
+    intact.store_failed = true;
+    CHECK(plan(intact).action == Action::BootMain);
 }
 
 TEST_CASE("Recovery plan: a start that confirmed clears the retries", "[recovery_plan]") {
