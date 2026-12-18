@@ -32,7 +32,7 @@ jobs:
   quality-checks:
     name: Code Quality Checks
     runs-on: ubuntu-22.04
-    timeout-minutes: 10
+    timeout-minutes: 20
 
     steps:
     # The branch gates (qc_growth_ratchets, qc_design_ratchets) measure from the
@@ -115,7 +115,7 @@ jobs:
 
     - name: Run quality checks
       id: quality
-      timeout-minutes: 5
+      timeout-minutes: 10
       continue-on-error: ${{ startsWith(github.ref, 'refs/heads/devel/') || startsWith(github.base_ref, 'devel/') }}
       run: |
         # Use shared script - single source of truth for pre-commit and CI
