@@ -22,6 +22,9 @@
 set -e
 cd "$(dirname "$0")/.."
 
+# uutils' sort and comm disagree on order under a UTF-8 locale; byte order is the same for both.
+export LC_ALL=C
+
 ROOT="."
 if [ "$1" = "--root" ] && [ -n "$2" ]; then
     ROOT="$2"

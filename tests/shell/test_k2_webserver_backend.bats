@@ -802,7 +802,7 @@ shim_with_current_links() {
     chmod +x "$MOCK_ROOT/etc/init.d/helixscreen"
     ln -s ../init.d/helixscreen "$MOCK_ROOT/etc/rc.d/S99helixscreen"
     ln -s ../init.d/helixscreen "$MOCK_ROOT/etc/rc.d/K01helixscreen"
-    touch -h -d 2001-01-01 "$MOCK_ROOT/etc/rc.d/S99helixscreen" "$MOCK_ROOT/etc/rc.d/K01helixscreen"
+    touch -h -d @978307200 "$MOCK_ROOT/etc/rc.d/S99helixscreen" "$MOCK_ROOT/etc/rc.d/K01helixscreen"
     sed -i "/^    enable)/a\\        echo enable >> \"$BATS_TEST_TMPDIR/enable-calls\"" "$MOCK_ROOT/etc/rc.common"
 }
 
@@ -816,8 +816,8 @@ link_mtime() { stat -c %Y "$MOCK_ROOT/etc/rc.d/$1"; }
     run enable_and_verify_rcd "$MOCK_ROOT/etc/init.d/helixscreen"
     [ "$status" -eq 0 ]
     [ ! -e "$BATS_TEST_TMPDIR/enable-calls" ]
-    [ "$(link_mtime S99helixscreen)" = "$(date -d 2001-01-01 +%s)" ]
-    [ "$(link_mtime K01helixscreen)" = "$(date -d 2001-01-01 +%s)" ]
+    [ "$(link_mtime S99helixscreen)" = "978307200" ]
+    [ "$(link_mtime K01helixscreen)" = "978307200" ]
     grep -q "INFO.*already current" "$BATS_TEST_TMPDIR/log"
 }
 
