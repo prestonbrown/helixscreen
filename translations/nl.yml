@@ -4104,6 +4104,7 @@ translations:
   Pick Color: Kleur kiezen
   Pick a lane that holds filament.: Kies een baan met filament.
   Pick how HelixScreen behaves. You can change any of these later in Settings.: Kies hoe HelixScreen zich gedraagt. Je kunt dit later allemaal wijzigen in Instellingen.
+  Pick lane: 'Kies baan'
   Pick the best band: Kies de beste band
   Pick the material below: Kies hieronder het materiaal
   Pick up: Oppakken
@@ -5309,11 +5310,13 @@ translations:
   Spool archived: Spoel gearchiveerd
   Spool created successfully: Spoel aangemaakt
   Spool deleted: Spoel verwijderd
+  'Spool detected: {}': 'Spoel gedetecteerd: {}'
   Spool is empty, archive it in Spoolman: Spoel is leeg, archiveer hem in Spoolman
   Spool menu: Spoelmenu
   Spool motor: Spoelmotor
   Spool saved: Spoel opgeslagen
   Spool switching per tool and lane: Spoelwissel per tool en baan
+  'Spool tag read: {}': 'Spoeltag gelezen: {}'
   Spool wt (g): Spoelgew. (g)
   Spool {}: Spoel {}
   Spoolman: Spoolman

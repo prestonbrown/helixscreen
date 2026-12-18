@@ -4,6 +4,8 @@
 // contract vectors pin): the lease it holds, renews, gives back and reclaims, and who
 // applies a person's pick.
 
+#include "ui_spool_tag_prompt.h"
+
 #include "mock/lanetag_mock_producer.h"
 #include "spool_tag_controller.h"
 
@@ -282,4 +284,22 @@ TEST_CASE("Spool tag controller: a scan already picked is not offered again", "[
     CHECK(rig.controller.assign_source_slot(4));
     CHECK(rig.calls.back() ==
           json{{"method", "printer.lanetag_klipper.assign"}, {"params", {{"slot", 4}}}});
+}
+
+TEST_CASE("Spool tag prompt: a read is offered once, by picker or toast, and closes when picked",
+          "[spool_tags]") {
+    using helix::ui::tag_prompt_action;
+    using helix::ui::TagPromptAction;
+    // (key, offered, offered as picker, available, picked, this screen draws the picker)
+    CHECK(tag_prompt_action("a", "", false, true, false, true) == TagPromptAction::Picker);
+    CHECK(tag_prompt_action("a", "", false, true, false, false) == TagPromptAction::Toast);
+    CHECK(tag_prompt_action("a", "a", true, true, false, true) == TagPromptAction::Keep);
+    CHECK(tag_prompt_action("a", "a", false, true, false, false) == TagPromptAction::Keep);
+    // Offered as a toast before this screen's lease came back: the picker takes over.
+    CHECK(tag_prompt_action("a", "a", false, true, false, true) == TagPromptAction::Picker);
+    // A spool created for the read is a new offer.
+    CHECK(tag_prompt_action("b", "a", true, true, false, true) == TagPromptAction::Picker);
+    CHECK(tag_prompt_action("a", "a", true, true, true, true) == TagPromptAction::Close);
+    CHECK(tag_prompt_action("", "a", true, true, false, true) == TagPromptAction::Close);
+    CHECK(tag_prompt_action("a", "", false, false, false, true) == TagPromptAction::Close);
 }

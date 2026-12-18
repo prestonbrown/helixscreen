@@ -93,7 +93,11 @@ void apply_scan(IMoonrakerAPI* api, int slot_index, const Scan& scan,
         return;
     }
     const SlotInfo before = backend->get_slot_info(slot_index);
-    const SlotInfo after = ams::reset_to_tag(before, tag_reading_from(scan));
+    SlotInfo after = ams::reset_to_tag(before, tag_reading_from(scan));
+    // A tag that names no spool is a different spool in the slot: the old link goes.
+    if (before.spoolman_id > 0) {
+        after.unlink_as_different_filament(before);
+    }
     const AmsError err = ams.commit_slot_edit(slot_index, before, after, SlotEditOrigin::User);
     if (err.success() || err.partially_applied) {
         helix::ui::offer_edit_follow_up(slot_index, before, after);

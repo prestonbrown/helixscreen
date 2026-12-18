@@ -3873,6 +3873,7 @@
   <translation tag="Pick Color" pt="Escolher Cor"/>
   <translation tag="Pick a lane that holds filament." pt="Escolha uma lane com filamento."/>
   <translation tag="Pick how HelixScreen behaves. You can change any of these later in Settings." pt="Escolha como o HelixScreen se comporta. Você pode mudar tudo depois em Configurações."/>
+  <translation tag="Pick lane" pt="Escolher lane"/>
   <translation tag="Pick the best band" pt="Escolha a melhor faixa"/>
   <translation tag="Pick the material below" pt="Escolha o material abaixo"/>
   <translation tag="Pick up" pt="Montar"/>
@@ -5054,11 +5055,13 @@
   <translation tag="Spool archived" pt="Carretel arquivado"/>
   <translation tag="Spool created successfully" pt="Bobina criada com sucesso"/>
   <translation tag="Spool deleted" pt="Carretel excluído"/>
+  <translation tag="Spool detected: {}" pt="Carretel detectado: {}"/>
   <translation tag="Spool is empty, archive it in Spoolman" pt="O carretel está vazio, arquivá-lo no Spoolman"/>
   <translation tag="Spool menu" pt="Menu do carretel"/>
   <translation tag="Spool motor" pt="Motor da bobina"/>
   <translation tag="Spool saved" pt="Carretel salvo"/>
   <translation tag="Spool switching per tool and lane" pt="Troca de carretel por ferramenta e lane"/>
+  <translation tag="Spool tag read: {}" pt="Etiqueta do carretel lida: {}"/>
   <translation tag="Spool wt (g)" pt="Peso carretel (g)"/>
   <translation tag="Spool {}" pt="Bobina {}"/>
   <translation tag="Spoolman" pt="Spoolman"/>

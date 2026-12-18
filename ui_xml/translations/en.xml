@@ -3873,6 +3873,7 @@
   <translation tag="Pick Color" en="Pick Color"/>
   <translation tag="Pick a lane that holds filament." en="Pick a lane that holds filament."/>
   <translation tag="Pick how HelixScreen behaves. You can change any of these later in Settings." en="Pick how HelixScreen behaves. You can change any of these later in Settings."/>
+  <translation tag="Pick lane" en="Pick lane"/>
   <translation tag="Pick the best band" en="Pick the best band"/>
   <translation tag="Pick the material below" en="Pick the material below"/>
   <translation tag="Pick up" en="Pick up"/>
@@ -5054,11 +5055,13 @@
   <translation tag="Spool archived" en="Spool archived"/>
   <translation tag="Spool created successfully" en="Spool created successfully"/>
   <translation tag="Spool deleted" en="Spool deleted"/>
+  <translation tag="Spool detected: {}" en="Spool detected: {}"/>
   <translation tag="Spool is empty, archive it in Spoolman" en="Spool is empty, archive it in Spoolman"/>
   <translation tag="Spool menu" en="Spool menu"/>
   <translation tag="Spool motor" en="Spool motor"/>
   <translation tag="Spool saved" en="Spool saved"/>
   <translation tag="Spool switching per tool and lane" en="Spool switching per tool and lane"/>
+  <translation tag="Spool tag read: {}" en="Spool tag read: {}"/>
   <translation tag="Spool wt (g)" en="Spool wt (g)"/>
   <translation tag="Spool {}" en="Spool {}"/>
   <translation tag="Spoolman" en="Spoolman"/>

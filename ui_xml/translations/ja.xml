@@ -3873,6 +3873,7 @@
   <translation tag="Pick Color" ja="色を選択"/>
   <translation tag="Pick a lane that holds filament." ja="フィラメントのあるレーンを選んでください。"/>
   <translation tag="Pick how HelixScreen behaves. You can change any of these later in Settings." ja="HelixScreen の動作を選択します。すべて後で「設定」から変更できます。"/>
+  <translation tag="Pick lane" ja="レーンを選択"/>
   <translation tag="Pick the best band" ja="最適な区間を選択"/>
   <translation tag="Pick the material below" ja="下で材料を選択"/>
   <translation tag="Pick up" ja="装着"/>
@@ -5054,11 +5055,13 @@
   <translation tag="Spool archived" ja="スプールをアーカイブしました"/>
   <translation tag="Spool created successfully" ja="スプールを作成しました"/>
   <translation tag="Spool deleted" ja="スプールを削除しました"/>
+  <translation tag="Spool detected: {}" ja="スプールを検出: {}"/>
   <translation tag="Spool is empty, archive it in Spoolman" ja="スプールは空です。Spoolmanでアーカイブ"/>
   <translation tag="Spool menu" ja="スプールのメニュー"/>
   <translation tag="Spool motor" ja="スプールモーター"/>
   <translation tag="Spool saved" ja="スプールを保存しました"/>
   <translation tag="Spool switching per tool and lane" ja="ツールとレーンごとのスプール切り替え"/>
+  <translation tag="Spool tag read: {}" ja="スプールのタグを読み取りました: {}"/>
   <translation tag="Spool wt (g)" ja="スプール重量 (g)"/>
   <translation tag="Spool {}" ja="スプール {}"/>
   <translation tag="Spoolman" ja="Spoolman"/>

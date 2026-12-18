@@ -4018,6 +4018,7 @@ translations:
   Pick Color: Scegli colore
   Pick a lane that holds filament.: 'Scegli una corsia che contiene filamento.'
   Pick how HelixScreen behaves. You can change any of these later in Settings.: 'Scegli come si comporta HelixScreen. Puoi cambiare tutto più tardi in Impostazioni.'
+  Pick lane: 'Scegli corsia'
   Pick the best band: Scegli la fascia migliore
   Pick the material below: Scegli il materiale qui sotto
   Pick up: 'Monta'
@@ -5215,11 +5216,13 @@ translations:
   Spool archived: Bobina archiviata
   Spool created successfully: Bobina creata con successo
   Spool deleted: Bobina eliminata
+  'Spool detected: {}': 'Bobina rilevata: {}'
   Spool is empty, archive it in Spoolman: 'La bobina è vuota, archiviala in Spoolman'
   Spool menu: 'Menu della bobina'
   Spool motor: Motore bobina
   Spool saved: Bobina salvata
   Spool switching per tool and lane: 'Cambio bobina per strumento e corsia'
+  'Spool tag read: {}': 'Tag della bobina letto: {}'
   Spool wt (g): Peso bobina (g)
   Spoolman: Spoolman
   Spoolman Details: 'Dettagli Spoolman'

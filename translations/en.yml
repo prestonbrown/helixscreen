@@ -3994,6 +3994,7 @@ translations:
   Pick Color: Pick Color
   Pick a lane that holds filament.: Pick a lane that holds filament.
   Pick how HelixScreen behaves. You can change any of these later in Settings.: Pick how HelixScreen behaves. You can change any of these later in Settings.
+  Pick lane: Pick lane
   Pick the best band: Pick the best band
   Pick the material below: Pick the material below
   Pick up: Pick up
@@ -5190,11 +5191,13 @@ translations:
   Spool archived: Spool archived
   Spool created successfully: Spool created successfully
   Spool deleted: Spool deleted
+  'Spool detected: {}': 'Spool detected: {}'
   Spool is empty, archive it in Spoolman: Spool is empty, archive it in Spoolman
   Spool menu: Spool menu
   Spool motor: Spool motor
   Spool saved: Spool saved
   Spool switching per tool and lane: Spool switching per tool and lane
+  'Spool tag read: {}': 'Spool tag read: {}'
   Spool wt (g): Spool wt (g)
   Spoolman: Spoolman
   Spoolman Details: Spoolman Details

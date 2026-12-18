@@ -3873,6 +3873,7 @@
   <translation tag="Pick Color" ko="색상 선택"/>
   <translation tag="Pick a lane that holds filament." ko="필라멘트가 들어 있는 레인을 선택하세요."/>
   <translation tag="Pick how HelixScreen behaves. You can change any of these later in Settings." ko="HelixScreen의 동작 방식을 선택하세요. 나중에 설정에서 언제든지 변경할 수 있습니다."/>
+  <translation tag="Pick lane" ko="레인 선택"/>
   <translation tag="Pick the best band" ko="최적 구간 선택"/>
   <translation tag="Pick the material below" ko="아래에서 재질을 선택하세요"/>
   <translation tag="Pick up" ko="픽업"/>
@@ -5054,11 +5055,13 @@
   <translation tag="Spool archived" ko="스풀 보관 처리됨"/>
   <translation tag="Spool created successfully" ko="스풀이 생성되었습니다"/>
   <translation tag="Spool deleted" ko="스풀 삭제됨"/>
+  <translation tag="Spool detected: {}" ko="스풀 감지됨: {}"/>
   <translation tag="Spool is empty, archive it in Spoolman" ko="스풀이 비었습니다. Spoolman에서 보관 처리하세요"/>
   <translation tag="Spool menu" ko="스풀 메뉴"/>
   <translation tag="Spool motor" ko="스풀 모터"/>
   <translation tag="Spool saved" ko="스풀 저장됨"/>
   <translation tag="Spool switching per tool and lane" ko="툴 및 레인별 스풀 전환"/>
+  <translation tag="Spool tag read: {}" ko="스풀 태그 읽음: {}"/>
   <translation tag="Spool wt (g)" ko="스풀 무게 (g)"/>
   <translation tag="Spool {}" ko="스풀 {}"/>
   <translation tag="Spoolman" ko="Spoolman"/>

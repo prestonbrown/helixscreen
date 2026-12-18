@@ -3924,6 +3924,7 @@
   <translation tag="Pick Color" ru="Выбрать цвет"/>
   <translation tag="Pick a lane that holds filament." ru="Выберите канал с филаментом."/>
   <translation tag="Pick how HelixScreen behaves. You can change any of these later in Settings." ru="Выберите, как будет вести себя HelixScreen. Всё это можно изменить позже в Настройках."/>
+  <translation tag="Pick lane" ru="Выбрать канал"/>
   <translation tag="Pick the best band" ru="Выберите лучшую полосу"/>
   <translation tag="Pick the material below" ru="Выберите материал ниже"/>
   <translation tag="Pick up" ru="Установить"/>
@@ -5117,11 +5118,13 @@
   <translation tag="Spool archived" ru="Катушка архивирована"/>
   <translation tag="Spool created successfully" ru="Катушка успешно создана"/>
   <translation tag="Spool deleted" ru="Катушка удалена"/>
+  <translation tag="Spool detected: {}" ru="Обнаружена катушка: {}"/>
   <translation tag="Spool is empty, archive it in Spoolman" ru="Катушка пуста, архивировать в Spoolman"/>
   <translation tag="Spool menu" ru="Меню катушки"/>
   <translation tag="Spool motor" ru="Мотор катушки"/>
   <translation tag="Spool saved" ru="Катушка сохранена"/>
   <translation tag="Spool switching per tool and lane" ru="Переключение катушек по инструменту и каналу"/>
+  <translation tag="Spool tag read: {}" ru="Прочитана метка катушки: {}"/>
   <translation tag="Spool wt (g)" ru="Вес катушки (г)"/>
   <translation tag="Spool {}" ru="Катушка {}"/>
   <translation tag="Spoolman" ru="Spoolman"/>

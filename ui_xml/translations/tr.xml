@@ -3873,6 +3873,7 @@
   <translation tag="Pick Color" tr="Renk Seç"/>
   <translation tag="Pick a lane that holds filament." tr="Filament bulunan bir kanal seçin."/>
   <translation tag="Pick how HelixScreen behaves. You can change any of these later in Settings." tr="HelixScreen davranışını seçin. Bu seçenekleri daha sonra Ayarlar bölümünden değiştirebilirsiniz."/>
+  <translation tag="Pick lane" tr="Kanal seç"/>
   <translation tag="Pick the best band" tr="En iyi şeridi seçin"/>
   <translation tag="Pick the material below" tr="Aşağıdaki malzemeyi seçin"/>
   <translation tag="Pick up" tr="Al"/>
@@ -5054,11 +5055,13 @@
   <translation tag="Spool archived" tr="Makara arşivlendi"/>
   <translation tag="Spool created successfully" tr="Makara başarıyla oluşturuldu"/>
   <translation tag="Spool deleted" tr="Makara silindi"/>
+  <translation tag="Spool detected: {}" tr="Makara algılandı: {}"/>
   <translation tag="Spool is empty, archive it in Spoolman" tr="Makara boş, Spoolman&apos;da arşivleyin"/>
   <translation tag="Spool menu" tr="Makara menüsü"/>
   <translation tag="Spool motor" tr="Makara motoru"/>
   <translation tag="Spool saved" tr="Makara kaydedildi"/>
   <translation tag="Spool switching per tool and lane" tr="Baskı kafası ve kanala göre makara değiştirme"/>
+  <translation tag="Spool tag read: {}" tr="Makara etiketi okundu: {}"/>
   <translation tag="Spool wt (g)" tr="Makara ağırlığı (g)"/>
   <translation tag="Spool {}" tr="Makara {}"/>
   <translation tag="Spoolman" tr="Spoolman"/>

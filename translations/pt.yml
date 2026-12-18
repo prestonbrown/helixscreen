@@ -4018,6 +4018,7 @@ translations:
   Pick Color: Escolher Cor
   Pick a lane that holds filament.: 'Escolha uma lane com filamento.'
   Pick how HelixScreen behaves. You can change any of these later in Settings.: 'Escolha como o HelixScreen se comporta. Você pode mudar tudo depois em Configurações.'
+  Pick lane: 'Escolher lane'
   Pick the best band: Escolha a melhor faixa
   Pick the material below: Escolha o material abaixo
   Pick up: 'Montar'
@@ -5215,11 +5216,13 @@ translations:
   Spool archived: Carretel arquivado
   Spool created successfully: Bobina criada com sucesso
   Spool deleted: Carretel excluído
+  'Spool detected: {}': 'Carretel detectado: {}'
   Spool is empty, archive it in Spoolman: 'O carretel está vazio, arquivá-lo no Spoolman'
   Spool menu: 'Menu do carretel'
   Spool motor: Motor da bobina
   Spool saved: Carretel salvo
   Spool switching per tool and lane: 'Troca de carretel por ferramenta e lane'
+  'Spool tag read: {}': 'Etiqueta do carretel lida: {}'
   Spool wt (g): Peso carretel (g)
   Spoolman: Spoolman
   Spoolman Details: 'Detalhes do Spoolman'

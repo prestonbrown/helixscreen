@@ -3873,6 +3873,7 @@
   <translation tag="Pick Color" it="Scegli colore"/>
   <translation tag="Pick a lane that holds filament." it="Scegli una corsia che contiene filamento."/>
   <translation tag="Pick how HelixScreen behaves. You can change any of these later in Settings." it="Scegli come si comporta HelixScreen. Puoi cambiare tutto più tardi in Impostazioni."/>
+  <translation tag="Pick lane" it="Scegli corsia"/>
   <translation tag="Pick the best band" it="Scegli la fascia migliore"/>
   <translation tag="Pick the material below" it="Scegli il materiale qui sotto"/>
   <translation tag="Pick up" it="Monta"/>
@@ -5054,11 +5055,13 @@
   <translation tag="Spool archived" it="Bobina archiviata"/>
   <translation tag="Spool created successfully" it="Bobina creata con successo"/>
   <translation tag="Spool deleted" it="Bobina eliminata"/>
+  <translation tag="Spool detected: {}" it="Bobina rilevata: {}"/>
   <translation tag="Spool is empty, archive it in Spoolman" it="La bobina è vuota, archiviala in Spoolman"/>
   <translation tag="Spool menu" it="Menu della bobina"/>
   <translation tag="Spool motor" it="Motore bobina"/>
   <translation tag="Spool saved" it="Bobina salvata"/>
   <translation tag="Spool switching per tool and lane" it="Cambio bobina per strumento e corsia"/>
+  <translation tag="Spool tag read: {}" it="Tag della bobina letto: {}"/>
   <translation tag="Spool wt (g)" it="Peso bobina (g)"/>
   <translation tag="Spool {}" it="Bobina {}"/>
   <translation tag="Spoolman" it="Spoolman"/>

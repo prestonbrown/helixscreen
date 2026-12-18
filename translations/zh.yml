@@ -4018,6 +4018,7 @@ translations:
   Pick Color: 选择颜色
   Pick a lane that holds filament.: '请选择装有耗材的耗材通道。'
   Pick how HelixScreen behaves. You can change any of these later in Settings.: '选择 HelixScreen 的行为方式。以后可在“设置”中更改。'
+  Pick lane: '选择耗材通道'
   Pick the best band: 选择最佳区段
   Pick the material below: 请在下方选择材料
   Pick up: '装上'
@@ -5215,11 +5216,13 @@ translations:
   Spool archived: 料盘已归档
   Spool created successfully: 料盘创建成功
   Spool deleted: 料盘已删除
+  'Spool detected: {}': '检测到料盘：{}'
   Spool is empty, archive it in Spoolman: '料盘已空，在 Spoolman 中归档'
   Spool menu: '料盘操作'
   Spool motor: 料盘电机
   Spool saved: 料盘已保存
   Spool switching per tool and lane: '按工具和耗材通道切换料盘'
+  'Spool tag read: {}': '已读取料盘标签：{}'
   Spool wt (g): 料盘重量 (g)
   Spoolman: Spoolman
   Spoolman Details: 'Spoolman 详情'

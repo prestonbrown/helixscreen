@@ -3873,6 +3873,7 @@
   <translation tag="Pick Color" nl="Kleur kiezen"/>
   <translation tag="Pick a lane that holds filament." nl="Kies een baan met filament."/>
   <translation tag="Pick how HelixScreen behaves. You can change any of these later in Settings." nl="Kies hoe HelixScreen zich gedraagt. Je kunt dit later allemaal wijzigen in Instellingen."/>
+  <translation tag="Pick lane" nl="Kies baan"/>
   <translation tag="Pick the best band" nl="Kies de beste band"/>
   <translation tag="Pick the material below" nl="Kies hieronder het materiaal"/>
   <translation tag="Pick up" nl="Oppakken"/>
@@ -5054,11 +5055,13 @@
   <translation tag="Spool archived" nl="Spoel gearchiveerd"/>
   <translation tag="Spool created successfully" nl="Spoel aangemaakt"/>
   <translation tag="Spool deleted" nl="Spoel verwijderd"/>
+  <translation tag="Spool detected: {}" nl="Spoel gedetecteerd: {}"/>
   <translation tag="Spool is empty, archive it in Spoolman" nl="Spoel is leeg, archiveer hem in Spoolman"/>
   <translation tag="Spool menu" nl="Spoelmenu"/>
   <translation tag="Spool motor" nl="Spoelmotor"/>
   <translation tag="Spool saved" nl="Spoel opgeslagen"/>
   <translation tag="Spool switching per tool and lane" nl="Spoelwissel per tool en baan"/>
+  <translation tag="Spool tag read: {}" nl="Spoeltag gelezen: {}"/>
   <translation tag="Spool wt (g)" nl="Spoelgew. (g)"/>
   <translation tag="Spool {}" nl="Spoel {}"/>
   <translation tag="Spoolman" nl="Spoolman"/>

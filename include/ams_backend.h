@@ -2896,6 +2896,13 @@ class AmsBackend : public AmsCapabilityHost {
         return {};
     }
 
+    /// The name a tag reader reports @p slot_index's lane by (SPEC.md §2.4:
+    /// lanes named as the producer names them); empty when the lane has none.
+    /// Called without the backend's lock. Defaults to lane_name().
+    [[nodiscard]] virtual std::string tag_lane_name(int slot_index) const {
+        return lane_name(slot_index);
+    }
+
     /**
      * @brief The word this backend's hardware uses for the printing end.
      *

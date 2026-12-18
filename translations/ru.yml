@@ -4018,6 +4018,7 @@ translations:
   Pick Color: Выбрать цвет
   Pick a lane that holds filament.: 'Выберите канал с филаментом.'
   Pick how HelixScreen behaves. You can change any of these later in Settings.: 'Выберите, как будет вести себя HelixScreen. Всё это можно изменить позже в Настройках.'
+  Pick lane: 'Выбрать канал'
   Pick the best band: Выберите лучшую полосу
   Pick the material below: Выберите материал ниже
   Pick up: 'Установить'
@@ -5215,11 +5216,13 @@ translations:
   Spool archived: Катушка архивирована
   Spool created successfully: Катушка успешно создана
   Spool deleted: Катушка удалена
+  'Spool detected: {}': 'Обнаружена катушка: {}'
   Spool is empty, archive it in Spoolman: 'Катушка пуста, архивировать в Spoolman'
   Spool menu: 'Меню катушки'
   Spool motor: Мотор катушки
   Spool saved: Катушка сохранена
   Spool switching per tool and lane: 'Переключение катушек по инструменту и каналу'
+  'Spool tag read: {}': 'Прочитана метка катушки: {}'
   Spool wt (g): Вес катушки (г)
   Spoolman: Spoolman
   Spoolman Details: 'Сведения Spoolman'

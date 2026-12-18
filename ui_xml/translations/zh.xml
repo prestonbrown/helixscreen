@@ -3873,6 +3873,7 @@
   <translation tag="Pick Color" zh="选择颜色"/>
   <translation tag="Pick a lane that holds filament." zh="请选择装有耗材的耗材通道。"/>
   <translation tag="Pick how HelixScreen behaves. You can change any of these later in Settings." zh="选择 HelixScreen 的行为方式。以后可在“设置”中更改。"/>
+  <translation tag="Pick lane" zh="选择耗材通道"/>
   <translation tag="Pick the best band" zh="选择最佳区段"/>
   <translation tag="Pick the material below" zh="请在下方选择材料"/>
   <translation tag="Pick up" zh="装上"/>
@@ -5054,11 +5055,13 @@
   <translation tag="Spool archived" zh="料盘已归档"/>
   <translation tag="Spool created successfully" zh="料盘创建成功"/>
   <translation tag="Spool deleted" zh="料盘已删除"/>
+  <translation tag="Spool detected: {}" zh="检测到料盘：{}"/>
   <translation tag="Spool is empty, archive it in Spoolman" zh="料盘已空，在 Spoolman 中归档"/>
   <translation tag="Spool menu" zh="料盘操作"/>
   <translation tag="Spool motor" zh="料盘电机"/>
   <translation tag="Spool saved" zh="料盘已保存"/>
   <translation tag="Spool switching per tool and lane" zh="按工具和耗材通道切换料盘"/>
+  <translation tag="Spool tag read: {}" zh="已读取料盘标签：{}"/>
   <translation tag="Spool wt (g)" zh="料盘重量 (g)"/>
   <translation tag="Spool {}" zh="料盘 {}"/>
   <translation tag="Spoolman" zh="Spoolman"/>

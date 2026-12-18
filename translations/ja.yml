@@ -4018,6 +4018,7 @@ translations:
   Pick Color: 色を選択
   Pick a lane that holds filament.: 'フィラメントのあるレーンを選んでください。'
   Pick how HelixScreen behaves. You can change any of these later in Settings.: 'HelixScreen の動作を選択します。すべて後で「設定」から変更できます。'
+  Pick lane: 'レーンを選択'
   Pick the best band: 最適な区間を選択
   Pick the material below: 下で材料を選択
   Pick up: '装着'
@@ -5215,11 +5216,13 @@ translations:
   Spool archived: スプールをアーカイブしました
   Spool created successfully: スプールを作成しました
   Spool deleted: スプールを削除しました
+  'Spool detected: {}': 'スプールを検出: {}'
   Spool is empty, archive it in Spoolman: 'スプールは空です。Spoolmanでアーカイブ'
   Spool menu: 'スプールのメニュー'
   Spool motor: スプールモーター
   Spool saved: スプールを保存しました
   Spool switching per tool and lane: 'ツールとレーンごとのスプール切り替え'
+  'Spool tag read: {}': 'スプールのタグを読み取りました: {}'
   Spool wt (g): スプール重量 (g)
   Spoolman: Spoolman
   Spoolman Details: 'Spoolmanの詳細'

@@ -47,6 +47,7 @@
 #include "ui_printer_status_icon.h"
 #include "ui_probe_overlay.h"
 #include "ui_settings_display.h"
+#include "ui_spool_tag_prompt.h"
 
 #include "active_print_render.h"
 #include "printer_network_state.h"
@@ -211,6 +212,8 @@ void SubjectInitializer::init_core_and_state() {
 
     // Spool tag source: availability and a change counter the slot menu and picker read.
     helix::spool_tags::init_subjects();
+    helix::ui::start_spool_tag_prompt(helix::spool_tags::version_subject(),
+                                      helix::spool_tags::subjects_lifetime());
 
     // Z-offset save availability. Derived from PrinterState's strategy and
     // machine-wide offset plus ToolState's per-tool dirty flag, so it registers

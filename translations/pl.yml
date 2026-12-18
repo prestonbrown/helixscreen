@@ -4098,6 +4098,7 @@ translations:
   Pick Color: Wybierz kolor
   Pick a lane that holds filament.: 'Wybierz tor z filamentem.'
   Pick how HelixScreen behaves. You can change any of these later in Settings.: Wybierz, jak zachowuje się HelixScreen. Każde z tych ustawień zmienisz później w Ustawieniach.
+  Pick lane: 'Wybierz tor'
   Pick the best band: Wybierz najlepsze pasmo
   Pick the material below: Wybierz materiał poniżej
   Pick up: Pobierz
@@ -5303,11 +5304,13 @@ translations:
   Spool archived: Szpula zarchiwizowana
   Spool created successfully: Szpula utworzona
   Spool deleted: Szpula usunięta
+  'Spool detected: {}': 'Wykryto szpulę: {}'
   Spool is empty, archive it in Spoolman: Szpula pusta, zarchiwizuj ją w Spoolman
   Spool menu: Menu szpuli
   Spool motor: Silnik szpuli
   Spool saved: Szpula zapisana
   Spool switching per tool and lane: Przełączanie szpul na narzędzie i tor
+  'Spool tag read: {}': 'Odczytano tag szpuli: {}'
   Spool wt (g): Waga szp. (g)
   Spoolman: Spoolman
   Spoolman Details: Szczegóły Spoolman

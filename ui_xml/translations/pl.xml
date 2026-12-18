@@ -3924,6 +3924,7 @@
   <translation tag="Pick Color" pl="Wybierz kolor"/>
   <translation tag="Pick a lane that holds filament." pl="Wybierz tor z filamentem."/>
   <translation tag="Pick how HelixScreen behaves. You can change any of these later in Settings." pl="Wybierz, jak zachowuje się HelixScreen. Każde z tych ustawień zmienisz później w Ustawieniach."/>
+  <translation tag="Pick lane" pl="Wybierz tor"/>
   <translation tag="Pick the best band" pl="Wybierz najlepsze pasmo"/>
   <translation tag="Pick the material below" pl="Wybierz materiał poniżej"/>
   <translation tag="Pick up" pl="Pobierz"/>
@@ -5117,11 +5118,13 @@
   <translation tag="Spool archived" pl="Szpula zarchiwizowana"/>
   <translation tag="Spool created successfully" pl="Szpula utworzona"/>
   <translation tag="Spool deleted" pl="Szpula usunięta"/>
+  <translation tag="Spool detected: {}" pl="Wykryto szpulę: {}"/>
   <translation tag="Spool is empty, archive it in Spoolman" pl="Szpula pusta, zarchiwizuj ją w Spoolman"/>
   <translation tag="Spool menu" pl="Menu szpuli"/>
   <translation tag="Spool motor" pl="Silnik szpuli"/>
   <translation tag="Spool saved" pl="Szpula zapisana"/>
   <translation tag="Spool switching per tool and lane" pl="Przełączanie szpul na narzędzie i tor"/>
+  <translation tag="Spool tag read: {}" pl="Odczytano tag szpuli: {}"/>
   <translation tag="Spool wt (g)" pl="Waga szp. (g)"/>
   <translation tag="Spool {}" pl="Szpula {}"/>
   <translation tag="Spoolman" pl="Spoolman"/>
