@@ -4236,6 +4236,7 @@
   <translation tag="Push the filament into the extruder until it stops. It is gripped automatically, or tap Extrude." nl="Duw het filament in de extruder tot het niet verder kan. Het wordt automatisch gepakt, of tik op Extruderen."/>
   <translation tag="Push the filament into the head until the extruder grabs it, then try again." nl="Duw het filament in de printkop tot de extruder het pakt en probeer het opnieuw."/>
   <translation tag="Push the filament into {} until the feeder grabs it, cut its end clean and check that the slot&apos;s sensor is not stuck, then try again." nl="Duw het filament in {} tot de toevoer het pakt, knip het uiteinde recht af, controleer dat de sensor van het slot niet vastzit en probeer het opnieuw."/>
+  <translation tag="Put it in:" nl="Plaatsen in:"/>
   <translation tag="Put the build plate back on the bed." nl="Leg de printplaat terug op het bed."/>
   <translation tag="Put the build plate back on, aligned, then retry." nl="Leg de printplaat recht terug en probeer het opnieuw."/>
   <translation tag="Put the strand back into its lane so the unit loads it, then run the pass." nl="Steek de streng terug in zijn baan zodat de unit hem laadt en start dan de doorgang."/>
@@ -5072,6 +5073,7 @@
   <translation tag="Spool menu" nl="Spoelmenu"/>
   <translation tag="Spool motor" nl="Spoelmotor"/>
   <translation tag="Spool saved" nl="Spoel opgeslagen"/>
+  <translation tag="Spool scanned" nl="Spoel gescand"/>
   <translation tag="Spool switching per tool and lane" nl="Spoelwissel per tool en baan"/>
   <translation tag="Spool tag read: {}" nl="Spoeltag gelezen: {}"/>
   <translation tag="Spool wt (g)" nl="Spoelgew. (g)"/>

@@ -4236,6 +4236,7 @@
   <translation tag="Push the filament into the extruder until it stops. It is gripped automatically, or tap Extrude." zh="将耗材推入挤出机直到推不动为止。挤出机会自动咬入，或点击“挤出”。"/>
   <translation tag="Push the filament into the head until the extruder grabs it, then try again." zh="请将耗材推入工具头直到挤出机咬住，然后重试。"/>
   <translation tag="Push the filament into {} until the feeder grabs it, cut its end clean and check that the slot&apos;s sensor is not stuck, then try again." zh="请将耗材推入 {} 直到送料器夹住它，将末端剪平，并检查槽位传感器没有卡住，然后重试。"/>
+  <translation tag="Put it in:" zh="放入："/>
   <translation tag="Put the build plate back on the bed." zh="请将打印板放回热床。"/>
   <translation tag="Put the build plate back on, aligned, then retry." zh="请将打印板对准放回，然后重试。"/>
   <translation tag="Put the strand back into its lane so the unit loads it, then run the pass." zh="把耗材放回耗材通道让单元加载，然后运行本轮。"/>
@@ -5072,6 +5073,7 @@
   <translation tag="Spool menu" zh="料盘操作"/>
   <translation tag="Spool motor" zh="料盘电机"/>
   <translation tag="Spool saved" zh="料盘已保存"/>
+  <translation tag="Spool scanned" zh="已扫描料盘"/>
   <translation tag="Spool switching per tool and lane" zh="按工具和耗材通道切换料盘"/>
   <translation tag="Spool tag read: {}" zh="已读取料盘标签：{}"/>
   <translation tag="Spool wt (g)" zh="料盘重量 (g)"/>

@@ -4384,6 +4384,7 @@ translations:
   Push the filament into the head until the extruder grabs it, then try again.: '请将耗材推入工具头直到挤出机咬住，然后重试。'
   ? Push the filament into {} until the feeder grabs it, cut its end clean and check that the slot's sensor is not stuck, then try again.
   : 请将耗材推入 {} 直到送料器夹住它，将末端剪平，并检查槽位传感器没有卡住，然后重试。
+  'Put it in:': '放入：'
   Put the build plate back on the bed.: '请将打印板放回热床。'
   Put the build plate back on, aligned, then retry.: '请将打印板对准放回，然后重试。'
   Put the strand back into its lane so the unit loads it, then run the pass.: '把耗材放回耗材通道让单元加载，然后运行本轮。'
@@ -5234,6 +5235,7 @@ translations:
   Spool menu: '料盘操作'
   Spool motor: 料盘电机
   Spool saved: 料盘已保存
+  Spool scanned: '已扫描料盘'
   Spool switching per tool and lane: '按工具和耗材通道切换料盘'
   'Spool tag read: {}': '已读取料盘标签：{}'
   Spool wt (g): 料盘重量 (g)

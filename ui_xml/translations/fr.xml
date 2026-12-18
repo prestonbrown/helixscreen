@@ -4243,6 +4243,7 @@
   <translation tag="Push the filament into the extruder until it stops. It is gripped automatically, or tap Extrude." fr="Poussez le filament dans l&apos;extrudeur jusqu&apos;en butée. Il est saisi automatiquement, ou appuyez sur Extruder."/>
   <translation tag="Push the filament into the head until the extruder grabs it, then try again." fr="Poussez le filament dans la tête jusqu&apos;à ce que l&apos;extrudeur l&apos;entraîne, puis réessayez."/>
   <translation tag="Push the filament into {} until the feeder grabs it, cut its end clean and check that the slot&apos;s sensor is not stuck, then try again." fr="Poussez le filament dans {} jusqu&apos;à ce que l&apos;alimentateur le saisisse, coupez son extrémité proprement et vérifiez que le capteur du slot n&apos;est pas bloqué, puis réessayez."/>
+  <translation tag="Put it in:" fr="La mettre dans :"/>
   <translation tag="Put the build plate back on the bed." fr="Remettez la plaque d&apos;impression sur le plateau."/>
   <translation tag="Put the build plate back on, aligned, then retry." fr="Remettez la plaque d&apos;impression bien alignée, puis réessayez."/>
   <translation tag="Put the strand back into its lane so the unit loads it, then run the pass." fr="Remettez le brin dans sa voie pour que l&apos;unité le charge, puis lancez le passage."/>
@@ -5079,6 +5080,7 @@
   <translation tag="Spool menu" fr="Menu de la bobine"/>
   <translation tag="Spool motor" fr="Moteur de bobine"/>
   <translation tag="Spool saved" fr="Bobine enregistrée"/>
+  <translation tag="Spool scanned" fr="Bobine scannée"/>
   <translation tag="Spool switching per tool and lane" fr="Changement de bobine par outil et voie"/>
   <translation tag="Spool tag read: {}" fr="Étiquette de bobine lue : {}"/>
   <translation tag="Spool wt (g)" fr="Poids bobine (g)"/>

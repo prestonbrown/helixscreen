@@ -4236,6 +4236,7 @@
   <translation tag="Push the filament into the extruder until it stops. It is gripped automatically, or tap Extrude." ja="フィラメントを止まるまでエクストルーダーに差し込んでください。自動的につかまれます。または「押し出し」をタップしてください。"/>
   <translation tag="Push the filament into the head until the extruder grabs it, then try again." ja="エクストルーダーがつかむまでフィラメントをヘッドに押し込んでから、もう一度お試しください。"/>
   <translation tag="Push the filament into {} until the feeder grabs it, cut its end clean and check that the slot&apos;s sensor is not stuck, then try again." ja="フィーダーがつかむまで {} にフィラメントを押し込み、先端をきれいにカットし、スロットのセンサーが固着していないことを確認してから、もう一度お試しください。"/>
+  <translation tag="Put it in:" ja="入れる場所:"/>
   <translation tag="Put the build plate back on the bed." ja="ビルドプレートをベッドに戻してください。"/>
   <translation tag="Put the build plate back on, aligned, then retry." ja="ビルドプレートを位置を合わせて戻してから、再試行してください。"/>
   <translation tag="Put the strand back into its lane so the unit loads it, then run the pass." ja="ユニットが装填できるようフィラメントをレーンに戻してから、パスを実行してください。"/>
@@ -5072,6 +5073,7 @@
   <translation tag="Spool menu" ja="スプールのメニュー"/>
   <translation tag="Spool motor" ja="スプールモーター"/>
   <translation tag="Spool saved" ja="スプールを保存しました"/>
+  <translation tag="Spool scanned" ja="スプールをスキャンしました"/>
   <translation tag="Spool switching per tool and lane" ja="ツールとレーンごとのスプール切り替え"/>
   <translation tag="Spool tag read: {}" ja="スプールのタグを読み取りました: {}"/>
   <translation tag="Spool wt (g)" ja="スプール重量 (g)"/>

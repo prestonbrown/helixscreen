@@ -4236,6 +4236,7 @@
   <translation tag="Push the filament into the extruder until it stops. It is gripped automatically, or tap Extrude." tr="Filamenti durana kadar ekstrüdere itin. Otomatik olarak kavranır; gerekirse Ekstrüde Et seçeneğine dokunun."/>
   <translation tag="Push the filament into the head until the extruder grabs it, then try again." tr="Filamenti ekstrüder kavrayana kadar baskı kafasına itin, ardından yeniden deneyin."/>
   <translation tag="Push the filament into {} until the feeder grabs it, cut its end clean and check that the slot&apos;s sensor is not stuck, then try again." tr="Filamenti {} içine, besleyici kavrayana kadar itin; ucunu düzgün kesin, yuva sensörünün takılı kalmadığını kontrol edin ve yeniden deneyin."/>
+  <translation tag="Put it in:" tr="Şuraya tak:"/>
   <translation tag="Put the build plate back on the bed." tr="Baskı plakasını tablaya geri yerleştirin."/>
   <translation tag="Put the build plate back on, aligned, then retry." tr="Baskı tablasını düzgün hizalayarak yerine yerleştirin ve yeniden deneyin."/>
   <translation tag="Put the strand back into its lane so the unit loads it, then run the pass." tr="Ünitenin yüklemesi için filamenti kanalına geri yerleştirin, ardından denemeyi başlatın."/>
@@ -5072,6 +5073,7 @@
   <translation tag="Spool menu" tr="Makara menüsü"/>
   <translation tag="Spool motor" tr="Makara motoru"/>
   <translation tag="Spool saved" tr="Makara kaydedildi"/>
+  <translation tag="Spool scanned" tr="Makara tarandı"/>
   <translation tag="Spool switching per tool and lane" tr="Baskı kafası ve kanala göre makara değiştirme"/>
   <translation tag="Spool tag read: {}" tr="Makara etiketi okundu: {}"/>
   <translation tag="Spool wt (g)" tr="Makara ağırlığı (g)"/>

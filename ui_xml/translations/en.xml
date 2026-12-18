@@ -4236,6 +4236,7 @@
   <translation tag="Push the filament into the extruder until it stops. It is gripped automatically, or tap Extrude." en="Push the filament into the extruder until it stops. It is gripped automatically, or tap Extrude."/>
   <translation tag="Push the filament into the head until the extruder grabs it, then try again." en="Push the filament into the head until the extruder grabs it, then try again."/>
   <translation tag="Push the filament into {} until the feeder grabs it, cut its end clean and check that the slot&apos;s sensor is not stuck, then try again." en="Push the filament into {} until the feeder grabs it, cut its end clean and check that the slot&apos;s sensor is not stuck, then try again."/>
+  <translation tag="Put it in:" en="Put it in:"/>
   <translation tag="Put the build plate back on the bed." en="Put the build plate back on the bed."/>
   <translation tag="Put the build plate back on, aligned, then retry." en="Put the build plate back on, aligned, then retry."/>
   <translation tag="Put the strand back into its lane so the unit loads it, then run the pass." en="Put the strand back into its lane so the unit loads it, then run the pass."/>
@@ -5072,6 +5073,7 @@
   <translation tag="Spool menu" en="Spool menu"/>
   <translation tag="Spool motor" en="Spool motor"/>
   <translation tag="Spool saved" en="Spool saved"/>
+  <translation tag="Spool scanned" en="Spool scanned"/>
   <translation tag="Spool switching per tool and lane" en="Spool switching per tool and lane"/>
   <translation tag="Spool tag read: {}" en="Spool tag read: {}"/>
   <translation tag="Spool wt (g)" en="Spool wt (g)"/>

@@ -4236,6 +4236,7 @@
   <translation tag="Push the filament into the extruder until it stops. It is gripped automatically, or tap Extrude." ko="필라멘트가 멈출 때까지 익스트루더 안으로 밀어 넣으세요. 자동으로 물리거나 압출을 눌러 공급할 수 있습니다."/>
   <translation tag="Push the filament into the head until the extruder grabs it, then try again." ko="익스트루더가 필라멘트를 물릴 때까지 헤드 안으로 밀어 넣은 후 다시 시도하세요."/>
   <translation tag="Push the filament into {} until the feeder grabs it, cut its end clean and check that the slot&apos;s sensor is not stuck, then try again." ko="피더가 물릴 때까지 {}에 필라멘트를 밀어 넣고 끝부분을 깔끔하게 자른 뒤 슬롯 센서가 고착되지 않았는지 확인하고 다시 시도하세요."/>
+  <translation tag="Put it in:" ko="넣을 위치:"/>
   <translation tag="Put the build plate back on the bed." ko="빌드 플레이트를 베드 위에 다시 올려놓으세요."/>
   <translation tag="Put the build plate back on, aligned, then retry." ko="빌드 플레이트를 위치에 맞게 다시 올려놓은 후 재시도하세요."/>
   <translation tag="Put the strand back into its lane so the unit loads it, then run the pass." ko="유닛이 로드할 수 있도록 필라멘트를 해당 레인에 다시 넣은 후 패스를 실행하세요."/>
@@ -5072,6 +5073,7 @@
   <translation tag="Spool menu" ko="스풀 메뉴"/>
   <translation tag="Spool motor" ko="스풀 모터"/>
   <translation tag="Spool saved" ko="스풀 저장됨"/>
+  <translation tag="Spool scanned" ko="스풀 스캔됨"/>
   <translation tag="Spool switching per tool and lane" ko="툴 및 레인별 스풀 전환"/>
   <translation tag="Spool tag read: {}" ko="스풀 태그 읽음: {}"/>
   <translation tag="Spool wt (g)" ko="스풀 무게 (g)"/>

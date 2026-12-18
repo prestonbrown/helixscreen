@@ -4236,6 +4236,7 @@
   <translation tag="Push the filament into the extruder until it stops. It is gripped automatically, or tap Extrude." it="Spingi il filamento nell&apos;estrusore fino in fondo. Viene afferrato automaticamente, oppure tocca Estrusione."/>
   <translation tag="Push the filament into the head until the extruder grabs it, then try again." it="Spingi il filamento nella testina finché l&apos;estrusore non lo afferra, poi riprova."/>
   <translation tag="Push the filament into {} until the feeder grabs it, cut its end clean and check that the slot&apos;s sensor is not stuck, then try again." it="Spingi il filamento in {} finché l&apos;alimentatore non lo afferra, taglia la punta in modo netto e verifica che il sensore dello slot non sia bloccato, poi riprova."/>
+  <translation tag="Put it in:" it="Mettila in:"/>
   <translation tag="Put the build plate back on the bed." it="Rimetti il piano di stampa sul letto."/>
   <translation tag="Put the build plate back on, aligned, then retry." it="Rimetti il piano di stampa, allineato, poi riprova."/>
   <translation tag="Put the strand back into its lane so the unit loads it, then run the pass." it="Rimetti il filo nella sua corsia perché l&apos;unità lo carichi, poi avvia il passaggio."/>
@@ -5072,6 +5073,7 @@
   <translation tag="Spool menu" it="Menu della bobina"/>
   <translation tag="Spool motor" it="Motore bobina"/>
   <translation tag="Spool saved" it="Bobina salvata"/>
+  <translation tag="Spool scanned" it="Bobina scansionata"/>
   <translation tag="Spool switching per tool and lane" it="Cambio bobina per strumento e corsia"/>
   <translation tag="Spool tag read: {}" it="Tag della bobina letto: {}"/>
   <translation tag="Spool wt (g)" it="Peso bobina (g)"/>

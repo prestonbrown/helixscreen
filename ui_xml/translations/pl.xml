@@ -4299,6 +4299,7 @@
   <translation tag="Push the filament into the extruder until it stops. It is gripped automatically, or tap Extrude." pl="Wsuń filament do ekstrudera do oporu. Zostanie chwycony automatycznie albo dotknij Wytłocz."/>
   <translation tag="Push the filament into the head until the extruder grabs it, then try again." pl="Wsuń filament do głowicy, aż ekstruder go chwyci, potem spróbuj ponownie."/>
   <translation tag="Push the filament into {} until the feeder grabs it, cut its end clean and check that the slot&apos;s sensor is not stuck, then try again." pl="Wsuń filament do {}, aż podajnik go chwyci, utnij koniec równo i sprawdź, czy czujnik slotu się nie zaciął, potem spróbuj ponownie."/>
+  <translation tag="Put it in:" pl="Włóż do:"/>
   <translation tag="Put the build plate back on the bed." pl="Załóż z powrotem płytę roboczą na stół."/>
   <translation tag="Put the build plate back on, aligned, then retry." pl="Załóż z powrotem płytę roboczą, wyrównaną, potem ponów."/>
   <translation tag="Put the strand back into its lane so the unit loads it, then run the pass." pl="Włóż filament z powrotem do toru, aby moduł go załadował, a potem uruchom przebieg."/>
@@ -5135,6 +5136,7 @@
   <translation tag="Spool menu" pl="Menu szpuli"/>
   <translation tag="Spool motor" pl="Silnik szpuli"/>
   <translation tag="Spool saved" pl="Szpula zapisana"/>
+  <translation tag="Spool scanned" pl="Zeskanowano szpulę"/>
   <translation tag="Spool switching per tool and lane" pl="Przełączanie szpul na narzędzie i tor"/>
   <translation tag="Spool tag read: {}" pl="Odczytano tag szpuli: {}"/>
   <translation tag="Spool wt (g)" pl="Waga szp. (g)"/>

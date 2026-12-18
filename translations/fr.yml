@@ -4391,6 +4391,7 @@ translations:
   Push the filament into the head until the extruder grabs it, then try again.: 'Poussez le filament dans la tête jusqu''à ce que l''extrudeur l''entraîne, puis réessayez.'
   ? Push the filament into {} until the feeder grabs it, cut its end clean and check that the slot's sensor is not stuck, then try again.
   : Poussez le filament dans {} jusqu'à ce que l'alimentateur le saisisse, coupez son extrémité proprement et vérifiez que le capteur du slot n'est pas bloqué, puis réessayez.
+  'Put it in:': 'La mettre dans :'
   Put the build plate back on the bed.: 'Remettez la plaque d''impression sur le plateau.'
   Put the build plate back on, aligned, then retry.: 'Remettez la plaque d''impression bien alignée, puis réessayez.'
   Put the strand back into its lane so the unit loads it, then run the pass.: 'Remettez le brin dans sa voie pour que l''unité le charge, puis lancez le passage.'
@@ -5239,6 +5240,7 @@ translations:
   Spool menu: 'Menu de la bobine'
   Spool motor: Moteur de bobine
   Spool saved: Bobine enregistrée
+  Spool scanned: 'Bobine scannée'
   Spool switching per tool and lane: 'Changement de bobine par outil et voie'
   'Spool tag read: {}': 'Étiquette de bobine lue : {}'
   Spool wt (g): Poids bobine (g)

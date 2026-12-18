@@ -4384,6 +4384,7 @@ translations:
   Push the filament into the head until the extruder grabs it, then try again.: 'Вставьте филамент в головку до захвата экструдером, затем попробуйте снова.'
   ? Push the filament into {} until the feeder grabs it, cut its end clean and check that the slot's sensor is not stuck, then try again.
   : Протолкните филамент в {}, пока фидер его не захватит, ровно обрежьте его конец и убедитесь, что датчик слота не залип, затем попробуйте снова.
+  'Put it in:': 'Поставить в:'
   Put the build plate back on the bed.: 'Установите печатную пластину обратно на стол.'
   Put the build plate back on, aligned, then retry.: 'Установите печатную пластину на место ровно, затем повторите.'
   Put the strand back into its lane so the unit loads it, then run the pass.: 'Вставьте пруток обратно в канал, чтобы блок его загрузил, затем запустите проход.'
@@ -5234,6 +5235,7 @@ translations:
   Spool menu: 'Меню катушки'
   Spool motor: Мотор катушки
   Spool saved: Катушка сохранена
+  Spool scanned: 'Катушка отсканирована'
   Spool switching per tool and lane: 'Переключение катушек по инструменту и каналу'
   'Spool tag read: {}': 'Прочитана метка катушки: {}'
   Spool wt (g): Вес катушки (г)

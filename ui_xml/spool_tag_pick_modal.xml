@@ -26,7 +26,7 @@
                       width="100%" bind_text="spool_tag_pick_details" style_text_color="#text_muted" long_mode="dots"/>
         </lv_obj>
       </lv_obj>
-      <text_small text="Put it in:" translation_tag="Put it in:" style_margin_top="#space_md"/>
+      <text_small text="Put it in:" style_margin_top="#space_md"/>
       <!-- The lanes scroll sideways when there are more than fit. -->
       <lv_obj name="spool_tag_lane_choices"
               width="100%" height="content" flex_flow="row" style_pad_all="0" style_pad_column="#space_xs"
@@ -36,9 +36,9 @@
     </dialog_frame-body>
     <dialog_frame-footer>
       <modal_button_row primary_text="Add to Spoolman"
-                        primary_tag="Add to Spoolman" secondary_text="Cancel" secondary_tag="Cancel"
-                        primary_variant="secondary" primary_hide_subject="spool_tag_pick_no_create"
-                        primary_callback="on_modal_ok_clicked" secondary_callback="on_modal_cancel_clicked"/>
+                        secondary_text="Cancel" primary_variant="secondary"
+                        primary_hide_subject="spool_tag_pick_no_create" primary_callback="on_modal_ok_clicked"
+                        secondary_callback="on_modal_cancel_clicked"/>
     </dialog_frame-footer>
   </view>
 </component>
