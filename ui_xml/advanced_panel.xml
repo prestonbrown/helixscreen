@@ -85,7 +85,9 @@
         <!-- Fallback message when Spoolman not available -->
         <lv_obj name="container_no_spoolman" width="100%" style_pad_all="0" scrollable="false">
           <bind_flag_if_eq subject="printer_has_spoolman" flag="hidden" ref_value="1"/>
-          <setting_info_row name="row_no_spoolman" label="Spoolman" icon="spoolman" value="Not configured"/>
+          <setting_action_row name="row_no_spoolman" label="Spoolman" icon="spoolman" description="Not configured">
+            <event_cb trigger="clicked" callback="on_advanced_spoolman_setup"/>
+          </setting_action_row>
         </lv_obj>
       </setting_group>
       <!-- ================================================================== -->

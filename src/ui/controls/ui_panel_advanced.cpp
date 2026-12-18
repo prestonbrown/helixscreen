@@ -12,6 +12,7 @@
 #if !defined(HELIX_PLATFORM_ESP32)
 #include "ui_overlay_first_layer_coach.h"
 #include "ui_overlay_pa_tuning.h"
+#include "ui_spoolman_overlay.h"
 #endif
 #include "ui_overlay_timelapse_install.h"
 #include "ui_overlay_timelapse_videos.h"
@@ -87,6 +88,10 @@ void AdvancedPanel::init_subjects() {
     // Register XML event callbacks (must be done BEFORE XML is created)
     register_xml_callbacks({
         {"on_advanced_spoolman", on_spoolman_clicked},
+        {"on_advanced_spoolman_setup",
+         [](lv_event_t*) {
+             helix::ui::open_spoolman_settings(get_global_advanced_panel().parent_screen_);
+         }},
         {"on_advanced_macros", on_macros_clicked},
         {"on_console_row_clicked", on_console_clicked},
         {"on_host_terminal_row_clicked", on_host_terminal_clicked},
