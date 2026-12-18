@@ -1,0 +1,20 @@
+{
+  "contract": "1.0",
+  "case": "A lease of 300 s is live at 299 s and gone at 300 s",
+  "status": {
+    "lanetag_klipper": {"contract": "1.0", "pending": false, "screen": ""}
+  },
+  "calls": [
+    {
+      "method": "printer.lanetag_klipper.screen",
+      "params": {"client": "helixscreen", "lease": 300},
+      "result": {"screen": "helixscreen"}
+    },
+    {"advance": 299, "status": {"lanetag_klipper": {"screen": "helixscreen"}}},
+    {"advance": 1, "status": {"lanetag_klipper": {"screen": ""}}}
+  ],
+  "after": {
+    "lanetag_klipper": {"screen": ""}
+  },
+  "lane_data_written": false
+}

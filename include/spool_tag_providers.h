@@ -1,0 +1,210 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#pragma once
+
+// Spool tag sources HelixScreen talks to natively: a reader on the printer host that
+// decodes a tapped tag, offers the scan for a lane and takes the screen's pick. The ONLY
+// place that names a source's Klipper object, endpoints or lease client id: generic code
+// asks these functions. Adding a source is one row in spool_tag_providers.cpp.
+//
+// Everything a source publishes comes off a sticker anyone can write, so every text,
+// color, temperature and id is checked here, before it reaches a subject or a lane record.
+
+#include "json_fwd.h"
+#include "lane_tags.h"
+
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace helix {
+class PrinterDiscovery;
+} // namespace helix
+
+namespace helix::spool_tags {
+
+/// The longest text kept from a scan, in bytes, cut at a character boundary.
+inline constexpr std::size_t kMaxTextBytes = 64;
+
+/// What a decoded tag says about the filament. An unset field is one the tag did not state
+/// or stated out of range.
+struct ScanFilament {
+    std::string brand;
+    /// The product or color name the tag carries.
+    std::string name;
+    /// "Silk", "Matte", "HF", ...
+    std::vector<std::string> modifiers;
+    /// Further colors of a multi-color spool, 0xRRGGBB.
+    std::vector<uint32_t> extra_colors;
+    std::optional<int> nozzle_min_c;
+    std::optional<int> nozzle_max_c;
+    std::optional<int> bed_c;
+    /// Net filament on a full spool, grams.
+    std::optional<float> weight_g;
+
+    bool operator==(const ScanFilament& o) const {
+        return brand == o.brand && name == o.name && modifiers == o.modifiers &&
+               extra_colors == o.extra_colors && nozzle_min_c == o.nozzle_min_c &&
+               nozzle_max_c == o.nozzle_max_c && bed_c == o.bed_c && weight_g == o.weight_g;
+    }
+};
+
+/// The last tag the source read.
+struct Scan {
+    /// Upper-case hex, no separators; empty when the source sent none that reads.
+    std::string uid;
+    /// The tag chip family as the source names it ("ntag215", ...).
+    std::string tag_kind;
+    /// The decoder that read it ("OpenSpool", "Bambu", ...), empty when none did.
+    std::string format;
+    /// A short name for prompts: brand, material, modifiers.
+    std::string title;
+    std::string material;
+    std::optional<uint32_t> color_rgb;
+    /// The Spoolman spool the source found for the tag.
+    std::optional<int> spoolman_id;
+    /// The source's clock when the tag was read, seconds.
+    double time = 0.0;
+    /// Set when a decoder understood the tag.
+    std::optional<ScanFilament> filament;
+
+    bool operator==(const Scan& o) const {
+        return uid == o.uid && tag_kind == o.tag_kind && format == o.format && title == o.title &&
+               material == o.material && color_rgb == o.color_rgb && spoolman_id == o.spoolman_id &&
+               time == o.time && filament == o.filament;
+    }
+};
+
+/// One lane the source offers a pending scan to.
+struct Choice {
+    /// The source's slot number, what an assign call names.
+    int slot = 0;
+    /// The producer's lane name (lane_status / lane_data); empty when the source gave none
+    /// that the spec allows, and then it never matches a backend lane.
+    std::string lane;
+    std::string label;
+    std::string material;
+    std::optional<uint32_t> color_rgb;
+    bool loaded = false;
+
+    bool operator==(const Choice& o) const {
+        return slot == o.slot && lane == o.lane && label == o.label && material == o.material &&
+               color_rgb == o.color_rgb && loaded == o.loaded;
+    }
+};
+
+/// What the source offers while a scan is pending.
+struct Choices {
+    std::string hint;
+    /// The scan names no spool and the source can create one.
+    bool create_spool = false;
+    std::vector<Choice> slots;
+
+    bool operator==(const Choices& o) const {
+        return hint == o.hint && create_spool == o.create_spool && slots == o.slots;
+    }
+};
+
+enum class WriteState { Waiting, Done, Failed };
+
+/// A tag write in progress or just finished.
+struct WriteJob {
+    WriteState state = WriteState::Waiting;
+    std::string title;
+    std::string format;
+    std::string message;
+
+    bool operator==(const WriteJob& o) const {
+        return state == o.state && title == o.title && format == o.format && message == o.message;
+    }
+};
+
+/// A source's state, folded frame by frame. A field the source has not sent reads as its
+/// empty value.
+struct ScanState {
+    /// The row whose object the frames name; -1 until a frame names one.
+    int provider = -1;
+    /// The contract version as published, "" when none was.
+    std::string contract;
+    bool enabled = false;
+    /// The reader's name, its state ("connected" when it answers) and its last error.
+    std::string reader;
+    std::string reader_state;
+    std::string reader_error;
+    /// A scan waits for a lane.
+    bool pending = false;
+    std::optional<Scan> last;
+    /// The client holding the screen lease, "" for none.
+    std::string screen;
+    std::optional<Choices> choices;
+    std::optional<WriteJob> write;
+    /// Readers sit in the slots and read each spool as it loads.
+    bool slot_reader = false;
+    /// The source sets pressure advance for the loaded spool itself.
+    bool pa_override = false;
+};
+
+/// The calls a screen makes. Each source names them its own way.
+enum class Call {
+    Lease,       ///< Claim or end this screen's lease on the prompt
+    Assign,      ///< The source applies the pending scan to one of its slots
+    Consumed,    ///< The screen applied the pending scan to a lane itself
+    Cancel,      ///< Close the pending scan
+    Rescan,      ///< Read the reader again
+    Prompt,      ///< Offer the last scan again
+    CreateSpool, ///< Create a spool for the pending scan
+};
+
+/// Whether a source publishing @p contract ("<major>.<minor>") speaks a contract this
+/// build reads: major 1.
+[[nodiscard]] bool contract_supported(std::string_view contract);
+
+/// Whether @p state comes from a source this build talks to: a frame named its object and
+/// the contract it publishes is supported. Anything else leaves the source to its own UI.
+[[nodiscard]] bool active(const ScanState& state);
+
+/// {object: null} for every row this printer's object list matches; empty on the rest.
+[[nodiscard]] nlohmann::json required_status_objects(const PrinterDiscovery& hw);
+
+/// Whether any row's object is in this printer's object list. Says nothing about the
+/// contract, which arrives with the first status.
+[[nodiscard]] bool present(const PrinterDiscovery& hw);
+
+/// Fold one status frame (object name to changed fields) into @p state. A field the frame
+/// carries replaces the last value, null clearing it; one it leaves out keeps its value.
+/// Returns true when the frame named a row's object.
+bool apply(ScanState& state, const nlohmann::json& status);
+
+/// The JSON-RPC method for @p call on @p state's source, "" before a frame named one.
+[[nodiscard]] std::string method(const ScanState& state, Call call);
+
+/// The client id this build leases the prompt under, "" before a frame named a source.
+[[nodiscard]] std::string lease_client(const ScanState& state);
+
+/// Params for Call::Lease: hold the prompt for @p seconds; 0 ends this screen's lease.
+[[nodiscard]] nlohmann::json lease_params(const ScanState& state, int seconds);
+
+/// Params for Call::Assign: the source applies the pending scan to @p slot.
+[[nodiscard]] nlohmann::json assign_params(int slot);
+
+/// Params for Call::Consumed: this screen applied the scan with @p uid to @p lane itself,
+/// linking @p spool, or nothing when nullopt.
+[[nodiscard]] nlohmann::json consumed_params(const std::string& lane, const std::string& uid,
+                                             const std::optional<lane_tags::SpoolRef>& spool);
+
+/// Params for Call::Rescan; @p slot picks one of the per-slot readers.
+[[nodiscard]] nlohmann::json rescan_params(std::optional<int> slot);
+
+/// Params for the calls that take none (Cancel, Prompt, CreateSpool).
+[[nodiscard]] nlohmann::json empty_params();
+
+/// @p text as kept from a tag: empty unless valid UTF-8, control characters dropped, cut
+/// to kMaxTextBytes at a character boundary.
+[[nodiscard]] std::string clean_text(std::string_view text);
+
+/// 0xRRGGBB for exactly six hex digits, else nullopt.
+[[nodiscard]] std::optional<uint32_t> parse_rgb(std::string_view hex);
+
+} // namespace helix::spool_tags

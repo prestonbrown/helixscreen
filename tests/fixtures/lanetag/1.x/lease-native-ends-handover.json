@@ -1,0 +1,28 @@
+{
+  "contract": "1.0",
+  "case": "When the native lease ends while another client's lease is live, that client holds the screen at once",
+  "status": {
+    "lanetag_klipper": {"contract": "1.0", "pending": false, "screen": ""}
+  },
+  "calls": [
+    {
+      "method": "printer.lanetag_klipper.screen",
+      "params": {"client": "helixscreen-native", "lease": 90},
+      "result": {"screen": "helixscreen-native"}
+    },
+    {
+      "method": "printer.lanetag_klipper.screen",
+      "params": {"client": "helixscreen", "lease": 90},
+      "result": {"screen": "helixscreen-native"}
+    },
+    {
+      "method": "printer.lanetag_klipper.screen",
+      "params": {"client": "helixscreen-native", "lease": 0},
+      "result": {"screen": "helixscreen"}
+    }
+  ],
+  "after": {
+    "lanetag_klipper": {"screen": "helixscreen"}
+  },
+  "lane_data_written": false
+}
