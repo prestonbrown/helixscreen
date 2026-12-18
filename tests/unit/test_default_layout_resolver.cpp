@@ -362,6 +362,20 @@ TEST_CASE("resolver: a capability-qualified key replaces its key while the subje
     CHECK(tc.signature != plain.signature);
 }
 
+TEST_CASE("choose_placement_key takes the first capability key whose subject is on",
+          "[default_layout_resolver]") {
+    const json by_bp = parse(R"json({"medium": {}, "medium+a_on": {}, "medium+b_on": {}})json");
+    std::vector<std::string> read;
+    const auto key = helix::layout::choose_placement_key(by_bp, helix::UiBreakpoint::Medium, 0, 0,
+                                                         [&read](const std::string& name) {
+                                                             read.push_back(name);
+                                                             return 1;
+                                                         });
+    CHECK(key == "medium+a_on");
+    // A subject past the match is never read, so it never enters the signature.
+    CHECK(read == std::vector<std::string>{"a_on"});
+}
+
 TEST_CASE("resolver: an alternative that does not fit its region is skipped",
           "[default_layout_resolver]") {
     const json table = parse(R"json({"anchors": [
