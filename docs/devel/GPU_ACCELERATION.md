@@ -225,6 +225,8 @@ Measured per board, not inferred from the SoC.
 | Pi 3B | vc4 | **yes** (mask `0x35`) | the only board with a rotation-capable plane, a connected panel, and working EGL at once |
 | CB1 | Mali-G31 (Panfrost) | not measured | EGL rung verified rendering 2026-09-12 on Mesa 25.0.7; the vendor Mesa 21.3.9 in `/opt/panfrost` fails `gbm_create_device` for want of `kms_swrast`/`swrast`, so this needs Mesa 25.x |
 
+| Mi 4 (MSM8974, `pi32`) | Adreno 330 (freedreno) | not measured | EGL rung verified rendering 2026-09-29 on Ubuntu 24.04 armhf; every angle rotates on the GPU (`DrmRotationStrategy::GPU`) with touch matching. The only 32-bit board on the rung so far |
+
 The CB1's `gbm_create_device` failure was a stale userspace Mesa, not a hardware
 limit. On current Armbian it reports `GL_RENDERER = Mali-G31 (Panfrost)`.
 
@@ -269,6 +271,21 @@ mode instead. It is harmless there only because the connector prefers the same
 mode. Whether a configured resolution should make the launcher decline the rung is
 a per-board policy question, not a probe question - the probe cannot see the
 config.
+
+### Rotation on the EGL rung
+
+The EGL flush presents LVGL's completed texture through
+`lv_opengles_render_display()`, whose vertex geometry handles 90°, 180° and 270°.
+Quarter turns swap the GL viewport dimensions while scanout stays at the panel's
+native mode. There is no CPU transpose and no MDP/KMS rotator, so a board without a
+rotation-capable plane (a Pi DSI panel with mask `0x0`, the Mi 4) rotates like any
+other, and the backend stays DRM.
+
+- Partial upload still sends only the flushed areas on a rotated display
+  (`lv_linux_drm_egl_upload_in_place()`); only LVGL's matrix rotation forces whole frames.
+- LVGL owns the angle, so panel-attached absolute touch follows the picture. The
+  relative-pointer hook (`include/pointer_frame_hook.h`) keeps a mouse cursor from being
+  rotated a second time.
 
 ---
 

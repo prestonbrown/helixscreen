@@ -41,6 +41,32 @@ assert() {
     fi
 }
 
+# Print the named shell functions from helix-launcher.sh, ready to source.
+#
+# Name EVERY helper the functions under test call. A helper left out makes the
+# shell return 127 ("command not found"), which a caller reads as an ordinary
+# false, so the test then checks the wrong branch and can still pass.
+extract_launcher_functions() {
+    local name
+    for name in "$@"; do
+        sed -n "/^${name}()/,/^}/p" "$PROJECT_ROOT/scripts/helix-launcher.sh"
+    done
+}
+
+# Write $1/_backend_harness.sh: the launcher's backend selection plus everything
+# it calls, ending in a call that passes the harness's first argument (the
+# helix-screen binary) on. Prints the harness path.
+create_backend_harness() {
+    local bindir="$1"
+    local harness="$bindir/_backend_harness.sh"
+    {
+        extract_launcher_functions log probe_egl probe_egl_with_deadline has_dri_card \
+            app_display_backend
+        echo 'app_display_backend "$1"'
+    } > "$harness"
+    echo "$harness"
+}
+
 # Create temp dir with mock binaries for testing
 setup_mock_bindir() {
     local tmpdir

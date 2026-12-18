@@ -139,6 +139,32 @@ with_dri_card() {
     : > "$HELIX_DRI_DIR/card0"
 }
 
+# Replace $MOCK_INSTALL/bin/$1 with a mock that answers --probe-egl with
+# ${MOCK_PROBE_RC:-1} and otherwise records its argv (one entry per line) and
+# "<binary> <backend>" for the launcher to be checked against.
+install_recording_binary() {
+    cat > "$MOCK_INSTALL/bin/$1" << MOCKEOF
+#!/bin/sh
+if [ "\$1" = "--probe-egl" ]; then
+    exit "\${MOCK_PROBE_RC:-1}"
+fi
+for arg in "\$@"; do
+    printf '%s\n' "\$arg"
+done > "$MOCK_INSTALL/helix_screen_args.txt"
+echo "\$(basename "\$0") \${HELIX_DISPLAY_BACKEND-<unset>}" > "$MOCK_INSTALL/helix_screen_backend.txt"
+exit 0
+MOCKEOF
+    chmod +x "$MOCK_INSTALL/bin/$1"
+}
+
+# Runs the real launcher once and prints "<binary> <backend>" as the app saw it.
+launcher_backend() {
+    cp "$LAUNCHER" "$MOCK_INSTALL/bin/helix-launcher.sh"
+    rm -f "$MOCK_INSTALL/helix_screen_backend.txt"
+    MOCK_INSTALL="$MOCK_INSTALL" sh "$MOCK_INSTALL/bin/helix-launcher.sh" >/dev/null 2>&1 || true
+    cat "$MOCK_INSTALL/helix_screen_backend.txt"
+}
+
 # helix-screen that appends "<binary> <backend>" per run and crashes (SIGSEGV
 # exit) on the backends named in $1.
 install_crashing_binary() {
@@ -165,6 +191,62 @@ run_launcher_once() {
     [ "$(cat "$MOCK_INSTALL/runs.txt")" = "helix-screen drm
 helix-screen fbdev" ]
     [ "$(cat "$HELIX_VTCONSOLE_DIR/vtcon1/bind")" = "0" ]
+}
+
+@test "e2e: a forced egl backend reaches the app" {
+    export HELIX_DISPLAY_BACKEND=egl
+
+    run launcher_backend
+    [ "$output" = "helix-screen egl" ]
+}
+
+@test "e2e: a forced drm backend reaches the app and leaves fbcon bound" {
+    export HELIX_DISPLAY_BACKEND=drm
+
+    run launcher_backend
+    [ "$output" = "helix-screen drm" ]
+    [ "$(cat "$HELIX_VTCONSOLE_DIR/vtcon1/bind")" = "1" ]
+}
+
+@test "e2e: a forced fbdev backend reaches the app and unbinds fbcon" {
+    export HELIX_DISPLAY_BACKEND=fbdev
+
+    run launcher_backend
+    [ "$output" = "helix-screen fbdev" ]
+    [ "$(cat "$HELIX_VTCONSOLE_DIR/vtcon1/bind")" = "0" ]
+}
+
+@test "e2e: a DRM card whose probe declines starts the app with drm" {
+    with_dri_card
+    export MOCK_PROBE_RC=1
+
+    run launcher_backend
+    [ "$output" = "helix-screen drm" ]
+}
+
+@test "e2e: a DRM card without libdrm starts the app with fbdev" {
+    with_dri_card
+    export MOCK_PROBE_RC=3
+
+    run launcher_backend
+    [ "$output" = "helix-screen fbdev" ]
+}
+
+@test "e2e: helix-screen-egl and helix-screen-fbdev left by an older release are never run" {
+    install_recording_binary helix-screen-egl
+    install_recording_binary helix-screen-fbdev
+    with_dri_card
+    export MOCK_PROBE_RC=0
+    run launcher_backend
+    [ "$output" = "helix-screen egl" ]
+
+    export HELIX_DISPLAY_BACKEND=egl
+    run launcher_backend
+    [ "$output" = "helix-screen egl" ]
+
+    export HELIX_DISPLAY_BACKEND=fbdev
+    run launcher_backend
+    [ "$output" = "helix-screen fbdev" ]
 }
 
 @test "e2e: a board whose probe succeeds starts helix-screen with egl" {

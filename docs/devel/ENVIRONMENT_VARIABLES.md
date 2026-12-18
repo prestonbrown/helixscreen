@@ -340,9 +340,11 @@ HELIX_DISPLAY_ROTATION=180 ./build/bin/helix-screen
 
 **Note:** Software rotation is only supported on embedded backends (fbdev/DRM). On SDL (desktop dev), rotation is logged as a warning and skipped due to LVGL's DIRECT render mode limitation.
 
-**Automatic backend switching:** When rotation is configured and the DRM backend cannot do hardware rotation, `DisplayManager` automatically switches to the fbdev backend before applying rotation. This means users get flicker-free rotation without needing to manually set `HELIX_DISPLAY_BACKEND=fbdev`. The DRM software rotation path (CPU pixel reversal in `drm_flush()`) still exists as a last resort if fbdev is unavailable.
+**Rotation paths:** A GPU-accelerated DRM/EGL build rotates the completed display texture in its OpenGL ES presentation pass, including 90° and 270°, and stays on the DRM backend (log line `GPU presentation rotation 90° (OpenGL ES)`). A dumb-buffer DRM build uses the KMS plane when the plane supports the angle. If neither is available, HelixScreen switches to `fbdev` with LVGL software rotation and logs `DRM lacks hardware rotation for 180°, falling back to fbdev (flicker-free software rotation)`.
 
-**Touch auto-rotation:** On fbdev, touch coordinates are automatically rotated to match the display rotation for non-USB-HID devices (e.g., Goodix, sun4i_ts). USB HID touchscreens (e.g., BTT HDMI) report logical coordinates natively and are not transformed. `HELIX_TOUCH_SWAP_AXES` is still available as a manual override for edge cases.
+**Automatic backend switching:** DRM/EGL does every supported rotation on the GPU and never switches. Dumb-buffer DRM switches to fbdev when the plane cannot do the angle, so users get flicker-free rotation without setting `HELIX_DISPLAY_BACKEND=fbdev`. The DRM software rotation path (CPU pixel reversal in `drm_flush()`) stays a last resort for direct backend use.
+
+**Touch auto-rotation:** On DRM/EGL and fbdev, LVGL rotates panel-attached absolute touch (e.g., Goodix, sun4i_ts) together with the display. USB HID touchscreens (e.g., BTT HDMI) report logical coordinates natively and are not transformed. DRM plane rotation leaves LVGL unrotated, so HelixScreen's pointer-frame hook (`include/pointer_frame_hook.h`) turns the touch point instead; relative mouse positions are protected from a second transform. `HELIX_TOUCH_SWAP_AXES` remains a manual override for edge cases.
 
 ### `HELIX_SHOW_ROTATION_SETTING`
 

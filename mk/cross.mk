@@ -176,6 +176,7 @@ else ifeq ($(PLATFORM_TARGET),pi32)
     STRIP_BINARY := yes
     FONT_TIERS := all
     # Also link the EGL presentation path, which the launcher probes for and prefers.
+    ENABLE_EGL_RUNG := yes
 
 else ifeq ($(PLATFORM_TARGET),pi32-fbdev)
     # -------------------------------------------------------------------------
@@ -225,6 +226,7 @@ else ifeq ($(PLATFORM_TARGET),pi32-both)
     STRIP_BINARY := yes
     FONT_TIERS := all
     PI_DUAL_LINK := yes
+    ENABLE_EGL_RUNG := yes
 
 else ifneq ($(filter armv7 ad5m cc1,$(PLATFORM_TARGET)),)
     # -------------------------------------------------------------------------

@@ -110,8 +110,23 @@ TEST_CASE("NONE clears LVGL rotation", "[display][drm][rotation]") {
             LvglRotationAction::CLEAR_TO_ZERO);
 }
 
-TEST_CASE("Only SOFTWARE needs FULL render mode", "[display][drm][rotation]") {
-    // A partial-render buffer cannot be reversed in place.
+TEST_CASE("EGL presentation rotates every angle on the GPU, whatever the plane advertises",
+          "[display][drm][rotation][egl]") {
+    REQUIRE(choose_drm_rotation_strategy(kRot90, kMaskNone, true) == DrmRotationStrategy::GPU);
+    REQUIRE(choose_drm_rotation_strategy(kRot180, kMask0Only, true) == DrmRotationStrategy::GPU);
+    REQUIRE(choose_drm_rotation_strategy(kRot270, kMask0180, true) == DrmRotationStrategy::GPU);
+    REQUIRE(choose_drm_rotation_strategy(kRot0, kMaskNone, true) == DrmRotationStrategy::NONE);
+}
+
+TEST_CASE("GPU rotation hands LVGL the requested angle", "[display][drm][rotation][egl]") {
+    REQUIRE(lvgl_rotation_action_for(DrmRotationStrategy::GPU) ==
+            LvglRotationAction::APPLY_REQUESTED);
+}
+
+TEST_CASE("Only SOFTWARE needs FULL render mode", "[display][drm][rotation][egl]") {
+    // A partial-render buffer cannot be reversed in place. GPU rotation only changes
+    // presentation geometry, so it keeps the render mode.
+    REQUIRE_FALSE(drm_rotation_needs_full_render(DrmRotationStrategy::GPU));
     REQUIRE(drm_rotation_needs_full_render(DrmRotationStrategy::SOFTWARE));
     REQUIRE_FALSE(drm_rotation_needs_full_render(DrmRotationStrategy::HARDWARE));
     REQUIRE_FALSE(drm_rotation_needs_full_render(DrmRotationStrategy::NONE));

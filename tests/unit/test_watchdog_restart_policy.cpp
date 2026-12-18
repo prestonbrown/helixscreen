@@ -332,3 +332,28 @@ TEST_CASE("After an OOM kill the relaunch waits until the kills stop", "[watchdo
         CHECK(ep.later_kills() == 0);
     }
 }
+
+TEST_CASE("An explicit rotation is used for every launch without reading the saved one",
+          "[watchdog][rotation]") {
+    int reads = 0;
+    const auto saved = [&reads] {
+        ++reads;
+        return 270;
+    };
+
+    CHECK(helix::watchdog::rotation_for_launch(90, saved) == 90);
+    CHECK(helix::watchdog::rotation_for_launch(90, saved) == 90);
+    CHECK(reads == 0);
+}
+
+TEST_CASE("Without an explicit rotation each launch reads the saved one afresh",
+          "[watchdog][rotation]") {
+    int saved_value = 90;
+    const auto saved = [&saved_value] { return saved_value; };
+
+    CHECK(helix::watchdog::rotation_for_launch(0, saved) == 90);
+    saved_value = 270;
+    CHECK(helix::watchdog::rotation_for_launch(0, saved) == 270);
+    saved_value = 0;
+    CHECK(helix::watchdog::rotation_for_launch(0, saved) == 0);
+}

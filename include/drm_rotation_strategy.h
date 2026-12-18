@@ -17,17 +17,16 @@
 /**
  * @brief Strategy for applying display rotation on DRM backend
  *
- * HARDWARE is reachable only for 180°, only on a plane whose rotation mask
- * advertises it, and only under the dumb-buffer driver: the EGL build compiles the
- * plane rotation entry points out, so it reports no hardware rotation at all. 90°
- * and 270° swap width and height, which the plane path accounts for nowhere, so
- * they are always SOFTWARE. SOFTWARE is chosen for a request the plane cannot
- * honour, which DisplayManager answers by swapping in fbdev before this backend is
- * asked to apply it - so on any board without a capable plane, every nonzero angle
- * still rotates through fbdev.
+ * GPU: the DRM/EGL presentation shader rotates the completed display texture, so
+ * every nonzero angle (90° and 270° included) is carried without touching the
+ * plane. HARDWARE: the DRM plane path, only for an angle the plane's rotation
+ * mask advertises. 90° and 270° without EGL swap width and height, which the
+ * plane path accounts for nowhere, so they are SOFTWARE. DisplayManager answers
+ * SOFTWARE by swapping in fbdev before this backend is asked to apply it.
  */
 enum class DrmRotationStrategy {
     NONE,     ///< No rotation needed (0°)
+    GPU,      ///< OpenGL ES presentation pass rotates; LVGL keeps the display angle
     HARDWARE, ///< Use DRM plane rotation property; LVGL's own rotation is cleared to 0
     SOFTWARE  ///< LVGL owns rotation via lv_display_set_rotation(); the DRM flush
               ///< callback reverses pixels in place (patches/lvgl-drm-flush-rotation.patch)
@@ -36,21 +35,24 @@ enum class DrmRotationStrategy {
 /**
  * @brief Decide how to rotate the display on a DRM backend
  *
- * Examines the requested rotation against the DRM plane's supported
- * rotation bitmask to choose the best strategy:
- * - 0° always returns NONE (no rotation needed)
- * - 90° and 270° always return SOFTWARE: the plane keeps the panel's own width
- *   and height, so it cannot carry an angle that swaps them
- * - 180° returns HARDWARE if the plane supports it
- * - Otherwise returns SOFTWARE (LVGL matrix rotation fallback)
+ * Checked in this order:
+ * - 0° always returns NONE
+ * - with EGL presentation, every other angle returns GPU, whatever the plane
+ *   mask says
+ * - 90° and 270° return SOFTWARE: the plane keeps the panel's own width and
+ *   height, so it cannot carry an angle that swaps them
+ * - an angle the plane mask advertises returns HARDWARE
+ * - anything else returns SOFTWARE
  *
  * @param requested_drm_rot  DRM_MODE_ROTATE_* constant for the desired angle
  * @param supported_mask     Bitmask of supported rotations from the plane property
  *                           (0 = no rotation property exists)
+ * @param egl_presentation   true when frames are presented through the EGL driver
  * @return Strategy to use for this rotation
  */
 DrmRotationStrategy choose_drm_rotation_strategy(uint64_t requested_drm_rot,
-                                                 uint64_t supported_mask);
+                                                 uint64_t supported_mask,
+                                                 bool egl_presentation = false);
 
 /**
  * @brief A pointer sample in the panel's own coordinate frame
@@ -124,6 +126,8 @@ LvglRotationAction lvgl_rotation_action_for(DrmRotationStrategy strategy);
  *
  * The software path reverses the pixel array in place in the flush callback,
  * which needs the entire buffer present.
+ *
+ * GPU rotation only changes presentation geometry, so it keeps the render mode.
  *
  * @param strategy  Result of choose_drm_rotation_strategy()
  * @return true when LV_DISPLAY_RENDER_MODE_FULL is required
