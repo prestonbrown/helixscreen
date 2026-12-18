@@ -3766,14 +3766,10 @@ translations:
   Nozzle changed: "喷嘴已更改"
   Nozzle clean complete: 喷嘴清洁完成
   Nozzle clog detected: 检测到喷嘴堵塞
-  Nozzle diameter: "喷嘴直径"
   Nozzle did not reach {} — {} canceled: 喷嘴未达到 {} — {} 已取消
-  Nozzle flow: "喷嘴流量"
   "Nozzle heater tuned": "喷嘴加热器已调校"
   Nozzle interval: '喷嘴间隔'
   Nozzle min cannot exceed max: 喷嘴最低温度不能超过最高温度
-  'Nozzle not changed: the printer did not confirm it': "喷嘴未更改：打印机未确认"
-  'Nozzle not changed: {}': "喷嘴未更改：{}"
   Nozzle not reported: '未报告喷嘴'
   Nozzle offset calibration: 喷嘴偏移校准
   Nozzle offset calibration complete: 喷嘴偏移校准完成
@@ -3782,7 +3778,6 @@ translations:
   Nozzle offset calibration started...: 喷嘴偏移校准已开始...
   Nozzle offset calibration timed out: 喷嘴偏移校准超时
   Nozzle size: "喷嘴尺寸"
-  Nozzle size and flow type per head: "每个工具头的喷嘴尺寸和流量类型"
   Nozzle target set to {}: 喷嘴目标已设为 {}
   Nozzle temp must be %d-%s: 喷嘴温度必须为 %d-%s
   Nozzle tip to block top: '喷嘴尖端到加热块顶部'

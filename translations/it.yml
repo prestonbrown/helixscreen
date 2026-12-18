@@ -3766,14 +3766,10 @@ translations:
   Nozzle changed: "Ugello cambiato"
   Nozzle clean complete: Pulizia ugello completata
   Nozzle clog detected: Rilevata ostruzione dell'ugello
-  Nozzle diameter: "Diametro ugello"
   Nozzle did not reach {} — {} canceled: L'ugello non ha raggiunto {} — {} annullato
-  Nozzle flow: "Flusso ugello"
   "Nozzle heater tuned": "Riscaldatore dell'ugello calibrato"
   Nozzle interval: 'Intervallo ugello'
   Nozzle min cannot exceed max: Il minimo dell’ugello non può superare il massimo
-  'Nozzle not changed: the printer did not confirm it': "Ugello non cambiato: la stampante non l'ha confermato"
-  'Nozzle not changed: {}': "Ugello non cambiato: {}"
   Nozzle not reported: 'Ugello non segnalato'
   Nozzle offset calibration: Calibrazione offset ugello
   Nozzle offset calibration complete: Calibrazione offset ugello completata
@@ -3782,7 +3778,6 @@ translations:
   Nozzle offset calibration started...: Calibrazione offset ugello avviata...
   Nozzle offset calibration timed out: Calibrazione offset ugello — tempo scaduto
   Nozzle size: "Dimensione ugello"
-  Nozzle size and flow type per head: "Dimensione e tipo di flusso dell'ugello per testina"
   Nozzle target set to {}: Obiettivo ugello impostato a {}
   Nozzle temp must be %d-%s: La temperatura dell’ugello deve essere %d-%s
   Nozzle tip to block top: 'Punta dell''ugello alla cima del blocco'

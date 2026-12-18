@@ -473,58 +473,6 @@ TEST_CASE("an auto-replenish change announces a state change and a repeat does n
     CHECK(changes == 1);
 }
 
-namespace {
-/// An extruder status object for head @p head (0-based), filed the way the
-/// firmware names them: extruder, extruder1, ...
-nlohmann::json head_frame(int head, const nlohmann::json& fields) {
-    nlohmann::json p = nlohmann::json::object();
-    p[head == 0 ? std::string("extruder") : "extruder" + std::to_string(head)] = fields;
-    return p;
-}
-const nlohmann::json kStandard04{{"nozzle_diameter", 0.4}, {"nozzle_volume_type", "standard"}};
-std::any pick(const char* option) {
-    return std::any(std::string(option));
-}
-} // namespace
-
-TEST_CASE("the backend offers no nozzle rows: the toolhead settings overlay owns them",
-          "[ams][snapmaker][actions][nozzle]") {
-    HelixTestFixture fixture;
-    helix::test::StartedBackend<AmsBackendSnapmaker> backend;
-    backend.fire_status(head_frame(1, kStandard04));
-    for (const auto& a : backend.get_device_actions()) {
-        CHECK(a.section != "toolhead");
-    }
-    for (const auto& s : backend.get_device_sections()) {
-        CHECK(s.id != "toolhead");
-    }
-}
-
-TEST_CASE("a nozzle change without a Moonraker client is refused",
-          "[ams][snapmaker][actions][nozzle]") {
-    HelixTestFixture fixture;
-    AmsBackendSnapmaker backend(nullptr, nullptr);
-    const auto result = backend.change_nozzle({{"extruder", 1}, {"diameter", 0.6}}, nullptr);
-    CHECK_FALSE(result.success());
-}
-
-TEST_CASE("a reported nozzle change announces a state change and a repeat does not",
-          "[ams][snapmaker][actions][nozzle]") {
-    HelixTestFixture fixture;
-    helix::test::StartedBackend<AmsBackendSnapmaker> backend;
-    backend.fire_status(head_frame(0, kStandard04));
-    int changes = 0;
-    backend.set_event_callback([&](const std::string& ev, const std::string&) {
-        if (ev == AmsBackend::EVENT_STATE_CHANGED) {
-            ++changes;
-        }
-    });
-    backend.fire_status(head_frame(0, {{"nozzle_diameter", 0.6}}));
-    CHECK(changes == 1);
-    backend.fire_status(head_frame(0, {{"nozzle_diameter", 0.6}}));
-    CHECK(changes == 1);
-}
-
 // Auto loading: each head's feeder in or out of automatic mode
 
 namespace {
