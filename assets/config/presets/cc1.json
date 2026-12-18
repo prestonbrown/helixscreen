@@ -22,7 +22,8 @@
       "e": 1.0,
       "f": 0.0,
       "valid": false
-    }
+    },
+    "touch_device": "/dev/input/event0"
   },
   "printer": {
     "heaters": {
