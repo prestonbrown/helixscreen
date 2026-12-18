@@ -418,10 +418,16 @@ void DisplaySleepController::begin_fade_out(SleepFadeMode mode, SleepMechanism m
     spdlog::info("[DisplaySleep] Fading out ({}) from {:.0f}%", sleep_fade_mode_name(mode), from);
 }
 
+int DisplaySleepController::backlight_fade_target(int user_percent) const {
+    const BacklightBackend* backlight = m_host.backlight.get();
+    return backlight ? std::min(user_percent, backlight->max_brightness()) : user_percent;
+}
+
 void DisplaySleepController::reverse_fade_out() {
     const uint32_t now = fade_now();
     const bool levels = m_fade_mode == SleepFadeMode::BacklightLevels;
-    const int target = levels ? DisplaySettingsManager::instance().user_brightness() : 100;
+    const int target =
+        levels ? backlight_fade_target(DisplaySettingsManager::instance().user_brightness()) : 100;
     m_fade_phase = FadePhase::In;
     m_fade_target_percent = target;
     m_fade.retarget(target, kSleepFadeInMs, true, now, target);
@@ -432,7 +438,7 @@ void DisplaySleepController::begin_fade_in(SleepFadeMode mode, int user_percent)
     const bool levels = mode == SleepFadeMode::BacklightLevels;
     m_fade_mode = mode;
     m_fade_phase = FadePhase::In;
-    m_fade_target_percent = levels ? user_percent : 100;
+    m_fade_target_percent = levels ? backlight_fade_target(user_percent) : 100;
     m_fade_last_percent = 0;
     m_fade_last_opa = LV_OPA_COVER;
     m_fade.start(0, m_fade_target_percent, kSleepFadeInMs, true, fade_now());

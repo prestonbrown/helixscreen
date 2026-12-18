@@ -129,6 +129,11 @@ class BacklightBackend {
         return false;
     }
 
+    /// The highest percent this backend will show; set_brightness clamps anything above it.
+    virtual int max_brightness() const {
+        return 100;
+    }
+
     /**
      * @brief Factory: create best available backend with auto-detection
      *

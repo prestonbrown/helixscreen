@@ -141,6 +141,10 @@ class DisplaySleepController {
 
     enum class FadePhase { Idle, Out, In };
 
+    /// The level a fade in aims at: the user's brightness, held to what the backlight can show,
+    /// so a capped backlight's fade rises over its whole duration instead of clamping early.
+    int backlight_fade_target(int user_percent) const;
+
     void enter_sleep(int timeout_sec);
 
     /// The panel output of a sleep (blank / power off / overlay / host sleep), the backlight

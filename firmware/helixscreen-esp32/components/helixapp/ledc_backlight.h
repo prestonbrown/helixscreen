@@ -60,6 +60,10 @@ class LedcBacklight : public BacklightBackend {
         return true;
     }
 
+    int max_brightness() const override {
+        return m_max_percent;
+    }
+
   private:
     BoardBacklightFn m_set_percent;
     int m_max_percent;

@@ -40,10 +40,11 @@ struct Write {
 /// A backlight that logs every level it is given, with the test clock's time.
 class LoggingBacklight : public BacklightBackend {
   public:
-    LoggingBacklight(const uint32_t& clock, bool smooth, int start)
-        : m_clock(clock), m_smooth(smooth), level(start) {}
+    LoggingBacklight(const uint32_t& clock, bool smooth, int start, int cap = 100)
+        : m_clock(clock), m_smooth(smooth), m_cap(cap), level(start) {}
 
     bool set_brightness(int percent) override {
+        percent = std::min(percent, m_cap);
         level = percent;
         writes.push_back({m_clock, percent});
         return true;
@@ -64,12 +65,17 @@ class LoggingBacklight : public BacklightBackend {
         return m_smooth;
     }
 
+    int max_brightness() const override {
+        return m_cap;
+    }
+
     int level;
     std::vector<Write> writes;
 
   private:
     const uint32_t& m_clock;
     bool m_smooth;
+    int m_cap;
 };
 
 class FakeScreenBackend : public DisplayBackend {
@@ -101,10 +107,11 @@ class FakeScreenBackend : public DisplayBackend {
 /// A manager with a logging backlight and a counted clock, fade on and animations on.
 class FadeRig {
   public:
-    FadeRig(bool smooth_backlight, bool cheap_redraw, bool animations = true) {
+    FadeRig(bool smooth_backlight, bool cheap_redraw, bool animations = true,
+            int backlight_cap = 100) {
         helix::DisplaySettingsManager::instance().set_animations_enabled(animations);
         helix::DisplaySettingsManager::instance().set_brightness(80);
-        auto bl = std::make_unique<LoggingBacklight>(clock, smooth_backlight, 80);
+        auto bl = std::make_unique<LoggingBacklight>(clock, smooth_backlight, 80, backlight_cap);
         backlight = bl.get();
         DisplayManagerTestAccess::set_backlight(mgr, std::move(bl));
         DisplayManagerTestAccess::set_backend(mgr,
@@ -273,6 +280,27 @@ TEST_CASE_METHOD(LVGLTestFixture,
     // Ease-out: the first step is the largest, the last the smallest.
     REQUIRE(w.front().percent - 0 > w.back().percent - w[w.size() - 2].percent);
     REQUIRE(rig.callbacks == (std::vector<bool>{true, false}));
+}
+
+TEST_CASE_METHOD(LVGLTestFixture, "a capped backlight's wake fade is still rising at mid-fade",
+                 "[display][sleep][fade]") {
+    FadeRig rig(/*smooth=*/true, /*cheap=*/true, /*animations=*/true, /*backlight_cap=*/40);
+
+    DisplayManagerTestAccess::enter_sleep(rig.mgr, 60);
+    rig.run_fade();
+    REQUIRE(rig.backlight->level == 0);
+
+    rig.backlight->writes.clear();
+    rig.mgr.wake_display();
+    rig.step(11); // about half of the 450 ms fade in
+    INFO("level at mid-fade: " << rig.backlight->level);
+    REQUIRE(rig.backlight->level > 0);
+    REQUIRE(rig.backlight->level < 40);
+
+    rig.run_fade();
+    REQUIRE(rig.backlight->level == 40);
+    const StepStats in = stats_from(rig.backlight->writes, 0);
+    REQUIRE(in.down == 0);
 }
 
 TEST_CASE_METHOD(LVGLTestFixture, "a wake during the fade out reverses from the current level",
