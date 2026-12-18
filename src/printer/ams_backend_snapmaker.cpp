@@ -1756,8 +1756,14 @@ void AmsBackendSnapmaker::apply_extruders_locked(const snapmaker::StatusDelta& d
         }
 
         // The tool state (pins, activating move, offset, counters, fitted
-        // nozzle) feeds the toolchanger logic and the runout checks.
-        extruder_states_[static_cast<size_t>(i)].apply(*extruder);
+        // nozzle) feeds the toolchanger logic and the runout checks. The fitted
+        // nozzle is also on screen, so a new one is a state change.
+        auto& tool = extruder_states_[static_cast<size_t>(i)];
+        const auto nozzle_before = std::make_pair(tool.nozzle_diameter, tool.nozzle_volume_type);
+        tool.apply(*extruder);
+        if (std::make_pair(tool.nozzle_diameter, tool.nozzle_volume_type) != nozzle_before) {
+            fx.changed = true;
+        }
 
         // A parked tool is not the loaded one. LOADED itself is written only by
         // the per-frame recompute after the sensor parse: an active pin says the

@@ -444,12 +444,21 @@ bool PcmPipeSoundBackend::write_all(const uint8_t* data, size_t size) {
                 return false;
             const int slice_ms = std::min(kWritePollSliceMs, write_stall_ms_);
             pollfd pfd{pipe_fd_, POLLOUT, 0};
-            if (::poll(&pfd, 1, slice_ms) == 0) {
+            const int rc = ::poll(&pfd, 1, slice_ms);
+            switch (helix::audio::classify_pipe_wait(rc, errno)) {
+            case helix::audio::PipeWait::Retry:
+                break;
+            case helix::audio::PipeWait::TimedOut:
                 stalled_ms += slice_ms;
                 if (stalled_ms >= write_stall_ms_) {
                     spdlog::warn("[PcmPipeSound] player stopped reading for {} ms", stalled_ms);
                     return false;
                 }
+                break;
+            case helix::audio::PipeWait::Failed:
+                spdlog::warn("[PcmPipeSound] waiting on the player pipe failed: {}",
+                             std::strerror(errno));
+                return false;
             }
             continue;
         }

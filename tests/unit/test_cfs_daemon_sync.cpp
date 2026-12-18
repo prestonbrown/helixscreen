@@ -30,7 +30,7 @@ using std::chrono::milliseconds;
 
 namespace {
 
-int ms_since(Clock::time_point since) {
+int ms_elapsed_since(Clock::time_point since) {
     return static_cast<int>(std::chrono::duration_cast<milliseconds>(Clock::now() - since).count());
 }
 
@@ -198,7 +198,7 @@ TEST_CASE("daemon send: nothing listening fails at the connect timeout",
 
     const auto start = Clock::now();
     CHECK(send_daemon_frame(endpoint, "{}") == DaemonSendResult::ConnectFailed);
-    CHECK(ms_since(start) <= endpoint.connect_timeout_ms + 100);
+    CHECK(ms_elapsed_since(start) <= endpoint.connect_timeout_ms + 100);
 }
 
 TEST_CASE("daemon send: a peer that never answers ends at the budget", "[cfs][daemon_sync][slow]") {
@@ -209,7 +209,7 @@ TEST_CASE("daemon send: a peer that never answers ends at the budget", "[cfs][da
 
     const auto start = Clock::now();
     CHECK(send_daemon_frame(endpoint, "{}") == DaemonSendResult::TimedOut);
-    const int took = ms_since(start);
+    const int took = ms_elapsed_since(start);
     CHECK(took >= 250);
     CHECK(took < endpoint.total_budget_ms + 150);
 }
@@ -377,7 +377,7 @@ TEST_CASE("CFS edit: an absent daemon does not slow the edit", "[cfs][daemon_syn
 
     const auto start = Clock::now();
     REQUIRE(rig.edit(0, "PETG", "Generic", 0xFF0000).success());
-    CHECK(ms_since(start) < 50);
+    CHECK(ms_elapsed_since(start) < 50);
 
     REQUIRE(rig.backend.captured.size() == 2);
     CHECK(rig.backend.captured[1] == "BOX_UPDATE_SAME_MATERIAL_LIST");

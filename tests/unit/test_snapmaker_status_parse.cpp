@@ -18,6 +18,8 @@ TEST_CASE("Snapmaker status parse reads only the extruder fields a frame carries
     CHECK_FALSE(d.activating_move);
     CHECK_FALSE(d.switch_count);
     CHECK_FALSE(d.extruder_offset[0]);
+    CHECK_FALSE(d.nozzle_diameter);
+    CHECK_FALSE(d.nozzle_volume_type);
 
     const auto named = snapmaker::parse_extruder_delta(
         json{{"park_pin", false}, {"extruder_offset", json::array({1.5})}});
@@ -242,4 +244,16 @@ TEST_CASE("Snapmaker status parse ignores a diameter that is no measurement",
     }
     CHECK_FALSE(snapmaker::parse_extruder_delta(json{{"nozzle_volume_type", 1}})
                     .nozzle_volume_type.has_value());
+}
+
+TEST_CASE("Snapmaker tool state takes a new diameter without forgetting the flow type",
+          "[snapmaker][status_parse][nozzle]") {
+    ExtruderToolState state;
+    state.apply(snapmaker::parse_extruder_delta(
+        json{{"nozzle_diameter", 0.4}, {"nozzle_volume_type", "high_flow"}}));
+
+    state.apply(snapmaker::parse_extruder_delta(json{{"nozzle_diameter", 0.6}}));
+
+    CHECK(state.nozzle_diameter == std::optional<double>(0.6));
+    CHECK(state.nozzle_volume_type == std::optional<std::string>("high_flow"));
 }

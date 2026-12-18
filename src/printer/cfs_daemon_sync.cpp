@@ -18,6 +18,7 @@
 #include <atomic>
 #include <chrono>
 #include <cstdio>
+#include <limits>
 #include <mutex>
 #include <string_view>
 
@@ -149,7 +150,7 @@ BayOrder& bay_order(size_t slot) {
     return table[slot];
 }
 
-double elapsed_ms(std::chrono::steady_clock::time_point since) {
+double ms_since(std::chrono::steady_clock::time_point since) {
     return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - since)
         .count();
 }
@@ -159,7 +160,7 @@ void send_and_log(const DaemonEndpoint& endpoint, const std::string& payload,
     const auto start = std::chrono::steady_clock::now();
     const DaemonSendResult result = send(endpoint, payload);
     spdlog::debug("{} daemon slot notice to {}:{}: {} ({:.0f} ms)", kLogTag, endpoint.host,
-                  endpoint.port, to_string(result), elapsed_ms(start));
+                  endpoint.port, to_string(result), ms_since(start));
 }
 
 #if !defined(HELIX_PLATFORM_ESP32)
@@ -193,7 +194,7 @@ class Socket {
 };
 
 /// True when @p fd reported @p events before the deadline.
-bool wait_for(int fd, short events, const Deadline& deadline) {
+bool wait_for_socket(int fd, short events, const Deadline& deadline) {
     while (true) {
         const int left = deadline.remaining_ms();
         if (left == 0) {
@@ -230,7 +231,7 @@ bool send_all(int fd, std::string_view data, const Deadline& deadline) {
         } else if (n < 0 && errno == EINTR) {
             continue;
         } else if (n < 0 && (errno == EAGAIN || errno == EWOULDBLOCK)) {
-            if (!wait_for(fd, POLLOUT, deadline)) {
+            if (!wait_for_socket(fd, POLLOUT, deadline)) {
                 return false;
             }
         } else {
@@ -243,7 +244,7 @@ bool send_all(int fd, std::string_view data, const Deadline& deadline) {
 enum class ReadOutcome { Data, Closed, TimedOut, Failed };
 
 ReadOutcome read_some(int fd, std::string& into, const Deadline& deadline) {
-    if (!wait_for(fd, POLLIN, deadline)) {
+    if (!wait_for_socket(fd, POLLIN, deadline)) {
         return ReadOutcome::TimedOut;
     }
     char buf[1024];
@@ -271,7 +272,11 @@ std::string upgrade_request(const DaemonEndpoint& endpoint) {
 }
 
 /// One masked client frame; the mask comes from the shared random source.
+/// Empty when the payload is too large for the frame builder.
 std::string client_frame(std::string_view payload, enum ws_opcode opcode) {
+    if (payload.size() > static_cast<size_t>(std::numeric_limits<int>::max() / 2)) {
+        return {};
+    }
     char mask[4];
     helix::fill_random_bytes(reinterpret_cast<unsigned char*>(mask), sizeof(mask));
     std::string frame(
@@ -427,7 +432,11 @@ DaemonSendResult send_daemon_frame(const DaemonEndpoint& endpoint, const std::st
         head != DaemonSendResult::Delivered) {
         return head;
     }
-    if (!send_all(sock.fd(), client_frame(payload, WS_OPCODE_TEXT), deadline)) {
+    const std::string frame = client_frame(payload, WS_OPCODE_TEXT);
+    if (frame.empty()) {
+        return DaemonSendResult::SendFailed; // nothing went out
+    }
+    if (!send_all(sock.fd(), frame, deadline)) {
         return send_failure();
     }
     close_politely(sock.fd(), deadline);

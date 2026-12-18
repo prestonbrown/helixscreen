@@ -396,7 +396,9 @@ TEST_CASE_METHOD(CalibrationSendFixture,
     panel.on_deactivate(DeactivateReason::NavigateAway);
     CHECK(client.last_send_script() == "M140 S0");
     lv_subject_set_int(lv_xml_get_subject(nullptr, "zoffset_warm_bed"), 0);
-    lv_xml_get_event_cb(nullptr, "on_zoffset_retry_clicked")(nullptr);
+    lv_event_cb_t retry = lv_xml_get_event_cb(nullptr, "on_zoffset_retry_clicked");
+    REQUIRE(retry != nullptr);
+    retry(nullptr);
     panel.set_api(nullptr);
 }
 
@@ -643,7 +645,9 @@ TEST_CASE_METHOD(CalibrationSendFixture, "Calibration retry: aborts an open sess
     panel.set_api(&api);
     ManualProbeActive session(true);
 
-    lv_xml_get_event_cb(nullptr, "on_zoffset_retry_clicked")(nullptr);
+    lv_event_cb_t retry = lv_xml_get_event_cb(nullptr, "on_zoffset_retry_clicked");
+    REQUIRE(retry != nullptr);
+    retry(nullptr);
 
     CHECK(client.last_send_script() == "ABORT");
     CHECK(panel.get_state() == ZOffsetCalibrationPanel::State::IDLE);
@@ -1633,7 +1637,9 @@ TEST_CASE_METHOD(ZOffsetRunFixture,
     REQUIRE_FALSE(client.gcode_script_history().empty());
     const std::string warm = client.gcode_script_history().front();
     REQUIRE(warm.rfind("M140 S", 0) == 0);
-    lv_xml_get_event_cb(nullptr, "on_zoffset_retry_clicked")(nullptr);
+    lv_event_cb_t retry = lv_xml_get_event_cb(nullptr, "on_zoffset_retry_clicked");
+    REQUIRE(retry != nullptr);
+    retry(nullptr);
     // The run follows its own option, not the screen's switch.
     lv_subject_set_int(lv_xml_get_subject(nullptr, "zoffset_warm_bed"), 0);
     settle();

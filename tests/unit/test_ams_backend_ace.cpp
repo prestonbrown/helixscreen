@@ -368,6 +368,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "ACE bypass macros are picked from device acti
     REQUIRE(find("ace_bypass_off_macro").has_value());
 
     REQUIRE(helper.enable_bypass().success());
+    REQUIRE_FALSE(helper.captured_gcodes.empty());
     CHECK(helper.captured_gcodes.back() == "ACE_BYPASS_ON");
 
     REQUIRE(
@@ -411,6 +412,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "ACE applies stored bypass macro choices on di
     AceTestAccess::parse_ace(helper, make_acepro_manager_object(-1));
 
     REQUIRE(helper.enable_bypass().success());
+    REQUIRE_FALSE(helper.captured_gcodes.empty());
     CHECK(helper.captured_gcodes.back() == (overridden ? "MY_BYPASS_ON" : "ACE_BYPASS_ON"));
     REQUIRE(helper.disable_bypass().success());
     CHECK(helper.captured_gcodes.back() == (overridden ? "MY_BYPASS_OFF" : "ACE_BYPASS_OFF"));
@@ -502,6 +504,7 @@ TEST_CASE("ACE parse_info_response: valid response", "[ams][ace][parse]") {
     auto info = helper.get_test_system_info();
 
     REQUIRE(info.type_name == "ACE");
+    REQUIRE_FALSE(info.units.empty());
     REQUIRE(info.units[0].name == "ACE Pro");
     REQUIRE(info.version == "1.2.3");
     REQUIRE(info.total_slots == 4);
@@ -875,6 +878,7 @@ TEST_CASE("ACE paused failed feed does not draw the named tool at the nozzle",
     CHECK(info.current_tool == 3);
     CHECK(info.current_slot == 3);
     CHECK_FALSE(info.filament_loaded);
+    REQUIRE_FALSE(info.units.empty());
     CHECK(info.units[0].slots[3].status != SlotStatus::LOADED);
     CHECK_FALSE(helper.slot_is_actively_loaded(3));
     CHECK(helper.get_filament_segment() == PathSegment::NONE);
@@ -914,6 +918,7 @@ TEST_CASE("ACE latched target_index on a seated tool still reads at the nozzle",
         const auto info = helper.get_test_system_info();
         CHECK(info.filament_loaded);
         CHECK(info.action == AmsAction::IDLE);
+        REQUIRE_FALSE(info.units.empty());
         CHECK(info.units[0].slots[3].status == SlotStatus::LOADED);
         CHECK(helper.slot_is_actively_loaded(3));
         CHECK(helper.get_filament_segment() == PathSegment::NOZZLE);
@@ -1897,7 +1902,7 @@ TEST_CASE("ACE status-update path prefers filament_hub over ace key", "[ams][ace
 
     auto info = helper.get_system_info();
     // 4 slots from filament_hub, not 1 from the ace fallback.
-    CHECK(info.total_slots == 4);
+    REQUIRE(info.total_slots == 4);
     CHECK(info.current_slot == 1);
     CHECK(helper.get_slot_info(1).material == "PLA");
 }
@@ -1924,7 +1929,7 @@ TEST_CASE("ACE status-update path falls back to ace key when filament_hub absent
     helper.test_handle_status_update(notification);
 
     auto info = helper.get_system_info();
-    CHECK(info.total_slots == 2);
+    REQUIRE(info.total_slots == 2);
     CHECK(helper.get_slot_info(0).material == "PETG");
     CHECK(helper.get_slot_info(0).color_rgb == 0x0055FFu);
 }
@@ -2059,7 +2064,7 @@ TEST_CASE("ACE status-update path parses ace_instance_0 with slots",
     helper.test_handle_status_update(notification);
 
     auto info = helper.get_system_info();
-    CHECK(info.total_slots == 2);
+    REQUIRE(info.total_slots == 2);
     CHECK(helper.get_slot_info(0).material == "PETG");
     CHECK(helper.get_slot_info(0).color_rgb == 0x0055FFu);
 }
@@ -2365,7 +2370,7 @@ TEST_CASE_METHOD(LVGLTestFixture,
     CHECK(info.type_name == "ACE");
     CHECK(info.version == "2.5.1");
     REQUIRE(info.units.size() == 1);
-    CHECK(info.units[0].slots.size() == 4);
+    REQUIRE(info.units[0].slots.size() == 4);
 }
 
 // Two units behind the ACEPRO bridge with T1 loaded. Asked for no instance the
@@ -2464,7 +2469,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "ACE REST error result is a failed poll",
         AceTestAccess::poll_slots(backend);
         helix::ui::UpdateQueue::instance().drain();
         CHECK(backend.get_slot_info(0).material == "PLA");
-        CHECK(backend.get_system_info().total_slots == 4);
+        REQUIRE(backend.get_system_info().total_slots == 4);
     }
     SECTION("nothing but error results surfaces the missing bridge") {
         api.rest_mock().mock_set_get_response("/server/ace/status", error_result);
@@ -2688,7 +2693,7 @@ TEST_CASE("ACE slotless ValgACE delta keeps the slots and applies its fields", "
     CHECK(slot.color_rgb == 0xFF5500u);
     CHECK(slot.material == "PLA");
     CHECK(helper.get_test_system_info().action == AmsAction::IDLE);
-    CHECK(helper.get_test_system_info().total_slots == 1);
+    REQUIRE(helper.get_test_system_info().total_slots == 1);
     CHECK(helper.get_test_dryer_info().current_temp_c == Catch::Approx(41.0f));
 }
 
@@ -2774,7 +2779,7 @@ TEST_CASE("ACE endless spool switch and match mode send the driver commands",
 
     CHECK_FALSE(
         helper.execute_device_action("ace_endless_spool_mode", std::string("bogus")).success());
-    CHECK(helper.captured_gcodes.size() == 3);
+    REQUIRE(helper.captured_gcodes.size() == 3);
 }
 
 TEST_CASE("ACE endless spool switch rejected after the send reports it", "[ams][ace][endless]") {
@@ -3265,6 +3270,7 @@ TEST_CASE("ACE slotless instance delta leaves a REST rig on the REST path", "[am
     CHECK(b.get_test_system_info().action == AmsAction::IDLE);
     b.captured_gcodes.clear();
     REQUIRE(b.start_drying(50.0f, 60, -1, 0).success());
+    REQUIRE_FALSE(b.captured_gcodes.empty());
     CHECK(b.captured_gcodes.back() == "ACE_START_DRYING INSTANCE=0 TEMP=50 DURATION=60");
     b.captured_gcodes.clear();
     REQUIRE(b.load_filament(1).success());
@@ -3299,6 +3305,7 @@ TEST_CASE("ACE REST bridge commands name the instance its /status serves",
                                           {"ace_manager", json{{"current_index", -1}}}});
         b.captured_gcodes.clear();
         REQUIRE(b.start_drying(50.0f, 60, -1, 0).success());
+        REQUIRE_FALSE(b.captured_gcodes.empty());
         CHECK(b.captured_gcodes.back() == "ACE_START_DRYING INSTANCE=1 TEMP=50 DURATION=60");
         AceTestAccess::set_seat(b, 2, true);
         CHECK(run_slot_actions(b).front() == "ACE_FEED INSTANCE=1 INDEX=2 LENGTH=50 SPEED=50");
@@ -3865,7 +3872,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "ACE INSTANCE= follows the unit a slot belongs
         answer_initial_query(client, json{{"ace", json{{"slots", four_slot_array()}}}});
         const auto info = b.get_test_system_info();
         REQUIRE(info.units.size() == 1);
-        CHECK(info.units[0].slots.size() == 4);
+        REQUIRE(info.units[0].slots.size() == 4);
         CHECK_FALSE(info.units[0].absent);
         AceTestAccess::set_seat(b, 2, true);
         b.captured_gcodes.clear();
@@ -3987,6 +3994,7 @@ TEST_CASE("ACE REST slots take the tool each slot names", "[ams][ace][rest_fallb
             b.set_running(true);
             b.captured_gcodes.clear();
             REQUIRE(b.load_filament(0).success());
+            REQUIRE_FALSE(b.captured_gcodes.empty());
             CHECK(b.captured_gcodes.back() == "ACE_CHANGE_TOOL TOOL=6");
         }
     }

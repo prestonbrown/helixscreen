@@ -140,7 +140,7 @@ TEST_CASE_METHOD(UnitsFixture, "ACE each instance is its own unit",
     start(2, -1);
     const auto sys = info();
     REQUIRE(sys.units.size() == 2);
-    CHECK(sys.total_slots == 8);
+    REQUIRE(sys.total_slots == 8);
     CHECK(sys.units[0].first_slot_global_index == 0);
     CHECK(sys.units[1].first_slot_global_index == 4);
     CHECK(sys.units[1].slot_count == 4);
@@ -178,7 +178,7 @@ TEST_CASE_METHOD(UnitsFixture, "ACE three units number their slots in a row",
     start(3, 10);
     const auto sys = info();
     REQUIRE(sys.units.size() == 3);
-    CHECK(sys.total_slots == 12);
+    REQUIRE(sys.total_slots == 12);
     CHECK(sys.units[2].first_slot_global_index == 8);
     CHECK(sys.current_slot == 10);
     CHECK(helper.get_slot_info(10).status == SlotStatus::LOADED);
@@ -239,6 +239,7 @@ TEST_CASE_METHOD(UnitsFixture, "ACE toolchange to a tool on the second unit",
 TEST_CASE_METHOD(UnitsFixture, "ACE unit keeps its humidity through a frame without it",
                  "[ams][ace][multiunit][acepro]") {
     start(2, 0);
+    REQUIRE(info().units.size() > 1);
     REQUIRE(info().units[1].environment);
     REQUIRE(info().units[1].environment->has_humidity);
 
@@ -247,6 +248,7 @@ TEST_CASE_METHOD(UnitsFixture, "ACE unit keeps its humidity through a frame with
     send_frame(helper, unit_delta(1, json{{"status", "busy"}, {"slots", slots}}));
 
     const auto sys = info();
+    REQUIRE(sys.units.size() > 1);
     REQUIRE(sys.units[1].environment);
     CHECK(sys.units[1].environment->humidity_pct == 61.0f);
     CHECK(sys.units[1].environment->temperature_c == 51.0f);
@@ -334,7 +336,7 @@ TEST_CASE_METHOD(UnitsFixture, "ACE ignores an instance number past the unit lim
                  "[ams][ace][multiunit][acepro]") {
     start(2, -1);
     send_frame(helper, unit_delta(100000, json{{"slots", second_unit_slots()}}));
-    CHECK(info().units.size() == 2);
+    REQUIRE(info().units.size() == 2);
 }
 
 TEST_CASE_METHOD(UnitsFixture, "ACE refuses a load the driver named no tool for",
@@ -394,6 +396,7 @@ TEST_CASE_METHOD(UnitsFixture, "ACE tracks each unit's connection",
                  "[ams][ace][multiunit][acepro]") {
     start(2, -1, 1,
           [](json& status) { status["ace_instance_1"]["connection_state"] = "initializing"; });
+    REQUIRE(info().units.size() > 1);
     REQUIRE(info().units[0].connected);
     REQUIRE_FALSE(info().units[1].connected);
 
@@ -467,6 +470,7 @@ TEST_CASE_METHOD(UnitsFixture, "ACE tool numbers map to the slots that carry the
     helper.set_running(true);
     helper.captured_gcodes.clear();
     REQUIRE(helper.load_filament(3).success());
+    REQUIRE_FALSE(helper.captured_gcodes.empty());
     CHECK(helper.captured_gcodes.back() == "ACE_CHANGE_TOOL TOOL=7");
 }
 
@@ -489,6 +493,7 @@ TEST_CASE_METHOD(UnitsFixture, "ACE units are named for their protocol",
 
     SECTION("an unknown protocol is never shown") {
         send_frame(helper, unit_delta(2, json{{"protocol", "ace9_future"}}));
+        REQUIRE(info().units.size() > 2);
         CHECK(info().units[2].display_name == "ACE Pro #2");
     }
 }
@@ -497,6 +502,7 @@ TEST_CASE_METHOD(UnitsFixture, "ACE Pro units of one protocol are numbered",
                  "[ams][ace][multiunit][acepro]") {
     start(2, -1, 2);
     const auto sys = info();
+    REQUIRE(sys.units.size() > 1);
     CHECK(sys.units[0].display_name == "ACE Pro");
     CHECK(sys.units[1].display_name == "ACE Pro #2");
 }
@@ -505,6 +511,7 @@ TEST_CASE_METHOD(UnitsFixture, "ACE each unit keeps its firmware",
                  "[ams][ace][multiunit][acepro]") {
     start(2, -1);
     auto sys = info();
+    REQUIRE(sys.units.size() > 1);
     CHECK(sys.units[0].firmware_version == "V1.3.856");
     CHECK(sys.units[1].firmware_version == "V2.0.7");
     CHECK(sys.version == "V1.3.856");
@@ -521,7 +528,7 @@ TEST_CASE_METHOD(UnitsFixture, "ACE six daisy-chained units", "[ams][ace][multiu
     start(6, 17, 2);
     const auto sys = info();
     REQUIRE(sys.units.size() == 6);
-    CHECK(sys.total_slots == 24);
+    REQUIRE(sys.total_slots == 24);
     CHECK(sys.units[5].first_slot_global_index == 20);
     const std::vector<std::string> names = {"ACE Pro",      "ACE Pro #2",   "ACE Pro 2",
                                             "ACE Pro 2 #2", "ACE Pro 2 #3", "ACE Pro 2 #4"};
@@ -573,6 +580,7 @@ TEST_CASE_METHOD(UnitsFixture, "ACE tool change finds the driver's tool",
     helper.set_running(true);
     helper.captured_gcodes.clear();
     REQUIRE(helper.change_tool(11).success());
+    REQUIRE_FALSE(helper.captured_gcodes.empty());
     CHECK(helper.captured_gcodes.back() == "ACE_CHANGE_TOOL TOOL=11");
 }
 
@@ -674,6 +682,7 @@ TEST_CASE_METHOD(UnitsFixture, "ACE gap in the instance chain takes no commands"
 
     SECTION("a frame for the missing instance fills the gap") {
         send_frame(helper, unit_delta(1, make_acepro_second_unit_object()));
+        REQUIRE(info().units.size() > 1);
         CHECK_FALSE(info().units[1].absent);
         CHECK(helper.stop_drying(1).success());
     }
@@ -682,6 +691,7 @@ TEST_CASE_METHOD(UnitsFixture, "ACE gap in the instance chain takes no commands"
 TEST_CASE_METHOD(UnitsFixture, "ACE no first instance feeds the first unit present",
                  "[ams][ace][multiunit][acepro]") {
     start(2, -1, 1, [](json& status) { status.erase("ace_instance_0"); });
+    REQUIRE_FALSE(info().units.empty());
     REQUIRE(info().units[0].absent);
     helper.captured_gcodes.clear();
     REQUIRE(helper.execute_device_action("ace_manual_feed", {}).success());
@@ -707,8 +717,8 @@ TEST_CASE_METHOD(UnitsFixture, "ACE restart onto fewer units drops the rest",
     REQUIRE(info().units.size() == 3);
     start(2, -1);
     const auto sys = info();
-    CHECK(sys.units.size() == 2);
-    CHECK(sys.total_slots == 8);
+    REQUIRE(sys.units.size() == 2);
+    REQUIRE(sys.total_slots == 8);
     CHECK(sys.tool_to_slot_map.size() <= 8);
     helper.set_running(true);
     CHECK_FALSE(helper.stop_drying(2).success());
@@ -793,7 +803,7 @@ TEST_CASE_METHOD(UnitsFixture, "ACE restart onto the REST bridge keeps one unit"
         call.error_cb(MoonrakerError{});
     }
     helix::ui::UpdateQueue::instance().drain();
-    CHECK(info().units.size() == 1);
+    REQUIRE(info().units.size() == 1);
 
     json slots = make_acepro_slots_array();
     for (auto& slot : slots) {
@@ -803,6 +813,7 @@ TEST_CASE_METHOD(UnitsFixture, "ACE restart onto the REST bridge keeps one unit"
     helper.set_running(true);
     helper.captured_gcodes.clear();
     REQUIRE(helper.load_filament(1).success());
+    REQUIRE_FALSE(helper.captured_gcodes.empty());
     CHECK(helper.captured_gcodes.back() == "ACE_CHANGE_TOOL TOOL=1");
     helper.stop();
 }
