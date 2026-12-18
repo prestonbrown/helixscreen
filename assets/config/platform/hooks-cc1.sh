@@ -1,5 +1,18 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-or-later
+#
+# Platform hooks: Elegoo Centauri Carbon 1 (CC1) on Open Centauri COSMOS firmware.
+# Sourced by /etc/init.d/helixscreen (POSIX sh, so no `local`).
+#
+# Device facts:
+#   - OpenWrt/BusyBox userland with procd.
+#   - SoC: Allwinner R528 (sun8iw20), dual Cortex-A7, 128 MB RAM.
+#   - Display: 480x272 LCD rendered through /dev/fb0 (32 bpp ARGB8888) on the
+#     Allwinner disp subsystem, which has no standard backlight interface.
+#   - Touch: Goodix gt9xxnew_ts, /dev/input/event1.
+#   - Storage: 6.5 GB ext4 UDISK, mounted at /opt and /root.
+#   - Access: SSH as root on port 22, or the bind shell on port 4567.
+#
 # Boot-time self-heal of the COSMOS gui-switcher hijack.
 #
 # COSMOS replaces the squashfs rootfs via SWUpdate on upgrade but does NOT touch
@@ -56,6 +69,53 @@ WRAPPER_EOF
 }
 
 
+# Free the framebuffer: stop every competing screen UI so HelixScreen owns it.
+platform_stop_competing_uis() {
+    _helix_killed=0
+
+    for _helix_ui in guppyscreen GuppyScreen KlipperScreen klipperscreen featherscreen \
+        FeatherScreen; do
+        [ -n "$(pidof "$_helix_ui" 2>/dev/null)" ] || continue
+        _helix_killed=1
+        if command -v killall >/dev/null 2>&1; then
+            killall "$_helix_ui" 2>/dev/null || true
+        else
+            for _helix_pid in $(pidof "$_helix_ui" 2>/dev/null); do
+                kill "$_helix_pid" 2>/dev/null || true
+            done
+        fi
+    done
+
+    # KlipperScreen runs as a python process rather than a named binary. BusyBox has
+    # no pgrep here, so the process table is read directly.
+    # shellcheck disable=SC2009
+    for _helix_pid in $(ps aux 2>/dev/null | grep -E 'python.*screen\.py' | grep -v grep |
+        awk '{print $2}'); do
+        echo "Killing KlipperScreen python process (PID $_helix_pid)"
+        kill "$_helix_pid" 2>/dev/null || true
+        _helix_killed=1
+    done
+
+    # Wait only when something was signalled. On a normal start nothing is
+    # running, and the delay would be pure latency: the stock resonance macro
+    # restarts the UI through GUI_START -> gui-switcher -> this init script
+    # inside a 5 s budget.
+    [ "$_helix_killed" = 1 ] && sleep 1
+
+    unset _helix_killed _helix_ui _helix_pid
+    return 0
+}
+
+# The Allwinner disp subsystem has no /sys/class/backlight to enable.
+platform_enable_backlight() {
+    return 0
+}
+
+# Open Centauri starts Klipper and Moonraker before this init script runs.
+platform_wait_for_services() {
+    return 0
+}
+
 # Moonraker's init script, for bin/helix-moonraker-service.sh: COSMOS starts and
 # stops Moonraker through it (rc6.d/K04moonraker links to it).
 platform_moonraker_init_script() {
@@ -105,5 +165,9 @@ platform_pre_start() {
     export HELIX_LOG_ROTATE_FILES="${HELIX_LOG_ROTATE_FILES:-3}"
     mkdir -p "/user-resource/helixscreen-state/logs" 2>/dev/null || true
 
+    return 0
+}
+
+platform_post_stop() {
     return 0
 }
