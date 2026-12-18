@@ -143,6 +143,7 @@ void show_progress(int percent) {
              RECOVERY_INK_ERROR);
         restart_after(kRetryMs);
     }
+    recovery_install::set_app_starting();
     show("Starting HelixScreen", "");
     restart_after(500);
 }
@@ -436,6 +437,7 @@ extern "C" void app_main(void) {
     recovery_install::set_attempt_running(false);
     facts.retry_granted = recovery_install::take_retry_grant();
     facts.start_wait = recovery_install::take_start_wait();
+    facts.app_starting = recovery_install::take_app_starting();
     facts.reset = reset_cause(esp_reset_reason());
     facts.unconfirmed = recovery_install::unconfirmed();
     const recovery::Plan plan = recovery::plan(facts);

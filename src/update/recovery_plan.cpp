@@ -73,8 +73,9 @@ Plan plan(const BootFacts& facts) {
     // A whole app whose start a power cut or sag stopped before it confirmed did not fail: start
     // it again, with no download. Past the retries a start that browned out waits like an install
     // that keeps dying, and one the power cut otherwise counts as failed.
-    const bool start_cut =
-        !facts.request_present && facts.image_verifies && facts.state == SlotState::Aborted;
+    const bool start_cut = !facts.request_present && facts.image_verifies &&
+                           facts.state == SlotState::Aborted &&
+                           (facts.app_starting || facts.start_wait);
     if (start_cut) {
         const bool power_cut =
             facts.reset == ResetCause::PowerOn || facts.reset == ResetCause::Brownout;

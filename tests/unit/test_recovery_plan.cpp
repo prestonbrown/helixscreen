@@ -474,6 +474,7 @@ namespace {
 // A whole app whose start never confirmed: the bootloader marked it aborted at a reset.
 BootFacts aborted_start(ResetCause reset, int unconfirmed) {
     BootFacts f = facts(false, true, SlotState::Aborted, true);
+    f.app_starting = true;
     f.reset = reset;
     f.unconfirmed = unconfirmed;
     return f;
@@ -499,6 +500,25 @@ TEST_CASE("Recovery plan: a start cut by the power is tried again, a crash is no
     BootFacts broken = aborted_start(ResetCause::PowerOn, 0);
     broken.image_verifies = false;
     CHECK(plan(broken).action == Action::Reinstall);
+}
+
+TEST_CASE("Recovery plan: recovery's own cut attempt is never taken for a cut start",
+          "[recovery_plan]") {
+    // The app crashed, recovery began a reinstall, and the supply cut it before anything was
+    // erased: ota_0 still verifies and is still aborted, but no start was cut.
+    for (ResetCause reset : {ResetCause::PowerOn, ResetCause::Brownout}) {
+        BootFacts f = aborted_start(reset, 0);
+        f.app_starting = false;
+        f.interrupted = 1;
+        const Plan p = plan(f);
+        CHECK(p.action == Action::Reinstall);
+        CHECK_FALSE(p.retry_start);
+        // Attempts that keep dying stop on their own count.
+        f.interrupted = kInterruptedLimit;
+        const Plan stop = plan(f);
+        CHECK(stop.action == Action::PowerTooWeak);
+        CHECK_FALSE(stop.retry_start);
+    }
 }
 
 TEST_CASE("Recovery plan: a start cut by the power is tried twice, then it failed",

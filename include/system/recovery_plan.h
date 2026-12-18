@@ -65,6 +65,9 @@ struct BootFacts {
     int crashes = 0;            ///< recovery's own crash restarts in a row
     int interrupted = 0;        ///< attempts cut short and brownouts since the app last ran
     bool retry_granted = false; ///< a PowerTooWeak wait ran out: one more attempt is allowed
+    /// The last thing recovery did was start the app: the marker boot_app() sets was still set.
+    /// Only then is an aborted ota_0 a start that was cut, not an install attempt of recovery's.
+    bool app_starting = false;
     /// Recovery was waiting out a weak supply before starting the app again (PowerTooWeak with
     /// retry_start) when this start began: the wait ran out, or the power was cycled during it.
     bool start_wait = false;

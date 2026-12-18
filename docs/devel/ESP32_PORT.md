@@ -247,10 +247,13 @@ host tests (`[ota_update]`, `[recovery_plan]`); the board's side is `components/
   after 20. A request recovery gives up without installing (no WiFi, dropped after its attempts, or no longer
   served) leaves a note (`req_note`, `system/request_note.h`); the app shows "Update to vX didn't run" with the
   reason once it confirms, then clears the note and any request left in NVS.
-- Every start recovery hands to the app must confirm (about 7 s in), or the bootloader marks it aborted. A start
+- Every start recovery hands to the app must confirm (about 7 s in), or the bootloader marks it aborted. Recovery
+  sets an NVS marker (`app_starting`) as it starts the app, so an aborted ota_0 is a cut start only when the marker
+  is still set; a cut install attempt of recovery's own counts as an interrupted attempt. A start
   cut by a power-on or brownout reset did not fail: recovery starts the same image again, with no download, up to
   twice (`recovery::kUnconfirmedRetries`). Past that a brownout waits on the "too weak to start HelixScreen"
-  notice (1, 4, then 24 hours, then one more start), and any other reset counts as a failed start. A panic or
+  notice (1, 4, then 24 hours, then one more start; a power cycle during the wait, NVS `start_wait`, starts it once
+  more at once), and any other reset counts as a failed start. A panic or
   watchdog reset is always a failed start. The count clears when an install activates or the app hands off.
 - Recovery reads a manifest of at most 32 KB (`ota::kMaxRecoveryManifestBytes`, checked for every release by
   `check-esp32-manifest.sh`), only with a declared length and when the heap can hold it while it is parsed.

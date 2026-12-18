@@ -51,6 +51,11 @@ void set_attempt_running(bool running);
 void grant_retry();
 bool take_retry_grant();
 
+/// Recovery is starting the app (recovery::BootFacts::app_starting). take_app_starting() reads
+/// and clears it.
+void set_app_starting();
+bool take_app_starting();
+
 /// Recovery is waiting out a weak supply before starting the app again
 /// (recovery::BootFacts::start_wait). take_start_wait() reads and clears it.
 void set_start_wait();

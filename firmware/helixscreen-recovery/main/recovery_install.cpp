@@ -45,6 +45,7 @@ constexpr char kKeyRunning[] = "running";
 constexpr char kKeyRetryGrant[] = "retry_ok";
 constexpr char kKeyUnconfirmed[] = "unconfirmed";
 constexpr char kKeyStartWait[] = "start_wait";
+constexpr char kKeyAppStarting[] = "app_starting";
 
 bool fetch_small(const std::string& url, std::size_t cap, std::string& body, std::string& error) {
     esp::EspHttpSource source;
@@ -382,6 +383,14 @@ void grant_retry() {
 
 bool take_retry_grant() {
     return take_flag(kKeyRetryGrant);
+}
+
+void set_app_starting() {
+    write_u8(kKeyAppStarting, 1);
+}
+
+bool take_app_starting() {
+    return take_flag(kKeyAppStarting);
 }
 
 void set_start_wait() {
