@@ -10,7 +10,7 @@ GUARD="$PWD/firmware/helixscreen-esp32/bench_guard.cmake"
 
 setup() {
     TEST_DIR="$(mktemp -d)"
-    unset HELIX_SDKCONFIG_OVERLAY
+    unset HELIX_SDKCONFIG_OVERLAY HELIX_BENCH_VERSION
 }
 
 teardown() {
@@ -71,4 +71,14 @@ guard() {
     HELIX_SDKCONFIG_OVERLAY=x run cmake -P "$TEST_DIR/run.cmake"
     [ "$status" -ne 0 ] || fail "accepted an overlay"
     [[ "$output" == *"HELIX_SDKCONFIG_OVERLAY"* ]] || fail "$output"
+}
+
+@test "a bench version in the environment refuses, and an empty one passes" {
+    guard
+    HELIX_BENCH_VERSION=1.2.0-alpha.13 run cmake -P "$TEST_DIR/run.cmake"
+    [ "$status" -ne 0 ] || fail "accepted a bench version"
+    [[ "$output" == *"HELIX_BENCH_VERSION"* ]] || fail "$output"
+
+    HELIX_BENCH_VERSION= run cmake -P "$TEST_DIR/run.cmake"
+    [ "$status" -eq 0 ] || fail "$output"
 }

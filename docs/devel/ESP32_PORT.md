@@ -170,8 +170,9 @@ bench-only values there, never in a committed file:
 
 A bench build without a local toolchain comes from the esp32-build workflow by hand, on any branch but `main` and
 `release/`: `gh workflow run esp32-build.yml --ref <branch> -f bench_pubkey=<RW... line> -f
-bench_mirror=http://<host>:<port> [-f bench_abort_before_confirm=true]`. It writes those three settings into both
-apps' `sdkconfig.local` on the runner, fetches the tags so the version is a release-like `git describe`, and uploads
+bench_mirror=http://<host>:<port> -f bench_version=<version> [-f bench_abort_before_confirm=true]`. It writes the
+key, the mirror and the abort into both apps' `sdkconfig.local` on the runner, builds the app to report
+`bench_version` (the label the mirror serves it under, as a release's image reports its tag), and uploads
 `esp32-flash-set-BENCH`, kept one day. The inputs show in the public run log: only the test public key and the
 mirror URL go there.
 

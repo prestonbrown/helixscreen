@@ -3,8 +3,8 @@
 # configuration carries, for a build the release workflow packages. sdkconfig.local is
 # git-ignored, so a clean tree can still hold a test key a release would then trust, a bench
 # mirror, an asset check turned off, the HIL WiFi credentials (which the image would publish), a
-# mock printer, a test probe, fault injection or an abort before the confirm; and an overlay named
-# in the environment layers on top of all of it. Both the app and the recovery app call it; an
+# mock printer, a test probe, fault injection or an abort before the confirm; and the environment
+# can name an overlay that layers on top of all of it, or a version that is not VERSION.txt's. Both the app and the recovery app call it; an
 # option a project does not define is not a setting it carries.
 function(helix_refuse_bench_settings what)
     set(found "")
@@ -29,6 +29,9 @@ function(helix_refuse_bench_settings what)
     endif()
     if(DEFINED ENV{HELIX_SDKCONFIG_OVERLAY})
         list(APPEND found HELIX_SDKCONFIG_OVERLAY)
+    endif()
+    if(NOT "$ENV{HELIX_BENCH_VERSION}" STREQUAL "")
+        list(APPEND found HELIX_BENCH_VERSION)
     endif()
     if(found)
         message(FATAL_ERROR "A release build of ${what} carries no bench settings; remove: "

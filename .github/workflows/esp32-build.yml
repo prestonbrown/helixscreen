@@ -39,6 +39,10 @@ on:
         description: "Bench mirror, plain HTTP (http://host:port)"
         type: string
         required: true
+      bench_version:
+        description: "The version the image reports, as the bench mirror serves it (1.2.0-alpha.13)"
+        type: string
+        required: true
       bench_abort_before_confirm:
         description: "The app aborts before confirming a newly installed image"
         type: boolean
@@ -84,14 +88,16 @@ jobs:
         run: make apply-patches
       # A bench dispatch only: a release calls this workflow from its own dispatch, so the event
       # name cannot tell them apart, and an input the caller does not have reads as empty. The
-      # settings go into git-ignored sdkconfig.local files on this runner and nowhere else. The
-      # tags make the app's version a `git describe` the update check can compare, not a bare sha.
+      # settings go into git-ignored sdkconfig.local files on this runner and nowhere else.
+      # bench_version is the version the image reports, as a release's image reports its tag: the
+      # update check and recovery compare it with what the mirror serves.
       - name: Bench settings
-        if: inputs.bench_pubkey != ''
+        if: inputs.bench_pubkey != '' || inputs.bench_version != ''
         env:
           BENCH_PUBKEY: ${{ inputs.bench_pubkey }}
           BENCH_MIRROR: ${{ inputs.bench_mirror }}
           BENCH_ABORT: ${{ inputs.bench_abort_before_confirm }}
+          BENCH_VERSION: ${{ inputs.bench_version }}
           RELEASE_TAG: ${{ inputs.release_tag }}
           REF: ${{ github.ref }}
         run: |
@@ -101,12 +107,7 @@ jobs:
           fi
           [[ "$BENCH_PUBKEY" =~ ^RW[A-Za-z0-9+/]{50,60}={0,2}$ ]] || { echo "::error::bench_pubkey is not a minisign public key line"; exit 1; }
           [[ "$BENCH_MIRROR" =~ ^http://[A-Za-z0-9.-]+(:[0-9]{1,5})?$ ]] || { echo "::error::bench_mirror must be http://host[:port]"; exit 1; }
-          if [ "$(git rev-parse --is-shallow-repository)" = true ]; then
-            git fetch --quiet --unshallow --tags --no-recurse-submodules origin
-          else
-            git fetch --quiet --tags --no-recurse-submodules origin
-          fi
-          git describe --tags
+          [[ "$BENCH_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]] || { echo "::error::bench_version must be MAJOR.MINOR.PATCH[-prerelease]"; exit 1; }
           for d in firmware/helixscreen-esp32 firmware/helixscreen-recovery; do
             printf 'CONFIG_HELIX_OTA_TEST_PUBKEY="%s"\nCONFIG_HELIX_OTA_MIRROR_URL="%s"\n' \
               "$BENCH_PUBKEY" "$BENCH_MIRROR" > "$d/sdkconfig.local"
@@ -182,6 +183,7 @@ jobs:
           command: |
             set -e
             export HELIX_RELEASE_TAG='${{ inputs.release_tag }}'
+            export HELIX_BENCH_VERSION='${{ inputs.bench_version }}'
             export CCACHE_DIR=/app/${{ github.repository }}/.ccache-esp32
             ccache -z
             # The recovery app first: the flash set of the app includes its image.

@@ -31,6 +31,12 @@ idf_build_set_property(COMPILE_OPTIONS "-fmacro-prefix-map=${HELIX_REPO_ROOT}/="
 set(HELIX_VERSION_FILE "${CMAKE_CURRENT_LIST_DIR}/../../VERSION.txt")
 file(STRINGS "${HELIX_VERSION_FILE}" HELIX_VERSION LIMIT_COUNT 1)
 string(STRIP "${HELIX_VERSION}" HELIX_VERSION)
+# A bench build stands in for a release: it reports the version the bench mirror serves its image
+# as, in both places a release's bytes carry their tag (bench_guard.cmake refuses it on a release).
+if(NOT "$ENV{HELIX_BENCH_VERSION}" STREQUAL "")
+    set(HELIX_VERSION "$ENV{HELIX_BENCH_VERSION}")
+    set(PROJECT_VER "$ENV{HELIX_BENCH_VERSION}")
+endif()
 if(NOT HELIX_VERSION MATCHES "^([0-9]+)\\.([0-9]+)\\.([0-9]+)")
     message(FATAL_ERROR "VERSION.txt does not start with MAJOR.MINOR.PATCH: '${HELIX_VERSION}'")
 endif()
