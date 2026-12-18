@@ -112,8 +112,18 @@ Plan plan(const BootFacts& facts) {
             out.provision_first = !facts.wifi_saved;
             return out;
         }
-        // A rollback that stopped short (no network, no mirror) left the update whole: wait like
-        // any start that browns out, then start it again, rather than retry the download.
+        // A rollback that recovery gave up (no network, no mirror) left the update whole: wait a
+        // while, then start it again, rather than retry the download every minute.
+        if (!facts.store_failed && facts.doing == Doing::RollingBack &&
+            facts.reset == ResetCause::Other) {
+            out.action = Action::PowerTooWeak;
+            out.retry_start = true;
+            out.portal_allowed = false;
+            out.wait_reason = WaitReason::Download;
+            out.power_wait_s = kRollbackRetryWaitS;
+            return out;
+        }
+        // One cut by a brownout waits like any start that browns out.
         if (!facts.store_failed &&
             (facts.doing == Doing::RollingBack || facts.reset == ResetCause::Brownout)) {
             out.action = Action::PowerTooWeak;

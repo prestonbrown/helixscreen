@@ -255,8 +255,10 @@ host tests (`[ota_update]`, `[recovery_plan]`); the board's side is `components/
   twice (`recovery::kUnconfirmedRetries`). Past that a brownout reinstalls the last good release when it is
   another version (an update whose own start draws more than the supply carries; the app then says "Update to vX was
   rolled back"), else waits on the "too weak to start HelixScreen" notice (1, 4, then 24 hours, then one more start;
-  a power-on during the wait starts it once more at once). A rollback that cannot finish (no network, no mirror)
-  leaves the update whole and takes the same wait; a power cycle during it starts the update. Any other reset counts
+  a power-on during the wait starts it once more at once). A rollback that recovery gives up (no network, no mirror)
+  leaves the update whole: it says the download failed and starts the update again after 10 minutes
+  (`recovery::kRollbackRetryWaitS`); a brownout during the rollback takes the supply's wait; a power cycle during
+  it starts the update. Any other reset counts
   as a failed start. A panic or watchdog reset is always a failed start. A failed NVS write is logged, and while one
   has failed no start is retried on a count or flag that may not have stuck and nothing waits on a grant that may not
   be stored: an intact app starts, anything else is installed. The count clears when an install

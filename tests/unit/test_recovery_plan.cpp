@@ -611,6 +611,17 @@ TEST_CASE("Recovery plan: a rollback that cannot finish waits, then starts the u
         CHECK(wait.retry_start);
         CHECK_FALSE(wait.rollback);
     }
+    // Recovery itself gave the download up (no network, no mirror): it says so, and waits
+    // minutes, not the supply's hours.
+    f.reset = ResetCause::Other;
+    const Plan unreachable = plan(f);
+    CHECK(unreachable.wait_reason == WaitReason::Download);
+    CHECK(unreachable.power_wait_s == kRollbackRetryWaitS);
+    // A brownout during the rollback is the supply.
+    f.reset = ResetCause::Brownout;
+    const Plan sag = plan(f);
+    CHECK(sag.wait_reason == WaitReason::Power);
+    CHECK(sag.power_wait_s == 60 * 60);
     // A stronger supply plugged in meanwhile: start the update.
     f.reset = ResetCause::PowerOn;
     const Plan start = plan(f);

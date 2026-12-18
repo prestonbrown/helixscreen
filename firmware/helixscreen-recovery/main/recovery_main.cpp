@@ -396,7 +396,7 @@ void install_requested(const esp::handoff::Request& request, const esp_partition
 // runs out, then one more attempt. There is no wall clock (no RTC battery, no network time), so
 // the notice counts down. A power cycle during an install's wait starts the wait again; one
 // during a start's wait starts the app once more (recovery::Doing::WaitingToStart).
-[[noreturn]] void wait_for_power_retry(int wait_s, bool starting) {
+[[noreturn]] void wait_for_power_retry(int wait_s, bool starting, recovery::WaitReason why) {
     recovery_install::set_doing(starting ? recovery::Doing::WaitingToStart
                                          : recovery::Doing::Nothing);
     recovery_display_backlight(kPowerNoticeBacklight);
@@ -408,11 +408,15 @@ void install_requested(const esp::handoff::Request& request, const esp_partition
         const std::string left = left_min >= 60 ? std::to_string(left_min / 60) + " h " +
                                                       std::to_string(left_min % 60) + " min"
                                                 : std::to_string(left_min) + " min";
-        show("Recovery",
-             std::string(starting ? "The power supply is too weak to start HelixScreen. "
-                                  : "The power supply is too weak to install an update. ") +
-                 "Use a stronger supply, or reinstall over USB.\n\nNext try in " + left + ".",
-             RECOVERY_INK_ERROR);
+        const std::string text =
+            why == recovery::WaitReason::Download
+                ? "The release to go back to could not be downloaded. Check the WiFi network.\n\n"
+                  "Starting HelixScreen again in " +
+                      left + "."
+                : std::string(starting ? "The power supply is too weak to start HelixScreen. "
+                                       : "The power supply is too weak to install an update. ") +
+                      "Use a stronger supply, or reinstall over USB.\n\nNext try in " + left + ".";
+        show("Recovery", text, RECOVERY_INK_ERROR);
         vTaskDelay(pdMS_TO_TICKS(60 * 1000));
     }
     recovery_install::grant_retry();
@@ -491,7 +495,7 @@ extern "C" void app_main(void) {
         boot_app();
     }
     if (plan.action == Action::PowerTooWeak)
-        wait_for_power_retry(plan.power_wait_s, plan.retry_start);
+        wait_for_power_retry(plan.power_wait_s, plan.retry_start, plan.wait_reason);
     // Marked and counted before WiFi and the download, the two biggest loads: an attempt the board
     // dies in counts as well, whatever the reset reason. clear_request() ends the request's count
     // once the install activates.

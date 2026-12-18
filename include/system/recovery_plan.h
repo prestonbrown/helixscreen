@@ -49,6 +49,10 @@ inline constexpr int kInterruptedLimit = 3;
 /// aborted; a panic or watchdog reset is the app's own failure and is never retried.
 inline constexpr int kUnconfirmedRetries = 2;
 
+/// How long a rollback that recovery gave up for want of a network or mirror waits before the
+/// update starts again.
+inline constexpr int kRollbackRetryWaitS = 10 * 60;
+
 /// Why the board last reset, as far as the plan cares.
 enum class ResetCause {
     Other,    ///< software restart, panic, watchdog: the code that ran chose or caused it
@@ -112,6 +116,12 @@ enum class Action {
     PowerTooWeak,     ///< attempts or starts keep dying: dim, wait power_wait_s, try once more
 };
 
+/// What a PowerTooWeak wait tells the user it is waiting on.
+enum class WaitReason {
+    Power,    ///< the supply sags: use a stronger one
+    Download, ///< the rollback's download could not be made: the update starts again meanwhile
+};
+
 struct Plan {
     Action action = Action::BootMain;
     /// Run the WiFi setup portal before anything else: there is a download to make and no network
@@ -129,8 +139,9 @@ struct Plan {
     /// The unconfirmed count to store: one more for each start tried again, zero once the app
     /// confirmed (otadata VALID, or blank after it handed off).
     int unconfirmed = 0;
-    /// How long PowerTooWeak waits, in seconds.
+    /// How long PowerTooWeak waits, in seconds, and why.
     int power_wait_s = 0;
+    WaitReason wait_reason = WaitReason::Power;
     /// The Reinstall puts the last good release back over an update whose starts browned out
     /// (Doing::RollingBack); once it activates, the app is told why (UpdateNotice::RolledBack).
     bool rollback = false;
