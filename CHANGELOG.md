@@ -38,8 +38,8 @@ The first beta of the 1.2 line, published to the Beta and Dev channels. A beta i
 - **A home layout for 16:10 screens** (#2122) - 1024x600 and 1280x720 screens, and the iPhone Plus and Pro Max, get a default home screen with no empty band across the middle on printers without a tool changer. An unedited layout picks it up on its own.
 - **A CFS runout that clears itself ends its warning** - on the K2 CFS, when a runout ends with the spool still loaded, the slot keeps feeding and a notice says printing continues normally.
 
-- **K-Touch recovery program** - the K-Touch now carries a small separate recovery program. When HelixScreen fails to start after an update, it shows **Recovery**, downloads the last version that worked (or the newest release) over WiFi, installs it and restarts. It joins the WiFi network the panel saved, or opens a setup hotspot when there is none, and goes back to the version the panel was running if an update cannot be downloaded after three tries. When an update is given back without installing, the panel says "Update to vX didn't run" once.
-- **K-Touch on a weak power supply** (#2356) - after two power-supply resets in a row the panel caps its backlight at 40% for the session and shows "Power supply too weak for full brightness"; a minute of steady running clears it. The backlight now stays dark until the first screen is drawn, so a boot never flashes an empty panel.
+- **K-Touch recovery program** - the K-Touch now carries a small separate recovery program. When HelixScreen fails to start after an update, it shows **Recovery**, downloads the last version that worked (or the newest release) over WiFi, installs it and restarts. It joins the WiFi network the panel saved,, and goes back to the version the panel was running if an update cannot be downloaded after three tries. An update whose own start browns out goes back to the last good release. When an update is given back without installing, the panel says "Update to vX didn't run" once.
+- **K-Touch on a weak power supply** (#2356) - after two power-supply resets in a row the panel caps its backlight at 40% for the session and shows "Power supply too weak for full brightness"; a minute of steady running clears it, and a restart after such a session stays capped until a real power-on. The backlight now stays dark until the first screen is drawn, so a boot never flashes an empty panel.
 - **Home layouts to pick from** - **Edit** mode has a **Layout** button, and the **+** that adds a page offers the same cards: Glance, Balanced and Pro (and Empty for a new page). Each card shows where the tiles go on that page's grid. A tap applies it, and a page you arranged yourself asks first. Pro appears from medium screens up. A page you have not edited follows its layout when the defaults improve.
 - **Idle Print Status shows a tip and a greeting** - when nothing is printing, the Print Status tile shows a greeting with your lifetime totals ("Good evening - 18 prints - 41 h"), a rotating tip and the last print's picture. Smaller tiles drop the extras before the tip. A per-tile switch in edit mode turns it off. The default layouts no longer carry a separate Tips tile, and an unedited layout picks that up on its own.
 - **Screen fades into sleep and back on wake** - the screen fades to dark over about a third of a second and back up on wake, where the display allows it, and switches at once where a fade would stutter.
@@ -89,12 +89,6 @@ The first beta of the 1.2 line, published to the Beta and Dev channels. A beta i
 
 - **Debug bundles on hosts with a huge system log** - a debug bundle or crash report reads only the end of the system log, so it no longer stalls on a host whose log has grown to gigabytes.
 
-**K-Touch**
-
-- **Recovery that gives up on an update says so** - the panel shows a translated notice when an update was handed back without installing, instead of clearing it silently.
-- **Brownouts during an update** - an update whose own start browns out goes back to the last good release, a power cut during a start retries it once, and the recovery screen stays at 40% backlight after a supply reset (#2356).
-- **Capped brightness stays capped** (#2356) - a restart after a weak-supply session no longer lights the panel at full brightness until a real power-on.
-
 **Filament systems**
 
 - **Happy Hare status gaps** - weights and dryer time arrive, the path follows the 0-10 filament position, disabled, unhomed and bowden travel show, a change's target stays on screen through the idle between its phases and without a slicer total, the toolchange line names the lane it is loading, Enable is refused during a job, and counter resets name servo_down and the cutter blade.
@@ -121,16 +115,14 @@ The first beta of the 1.2 line, published to the Beta and Dev channels. A beta i
 - **Remote screen wake** - the browser tap that wakes a dimmed display no longer clicks what is under it.
 - **Backlight** - a capped backlight rises over the whole fade, and the sysfs backlight writes its power state only when it changes.
 - **Line breaks** - labels wrap only at spaces and hyphens, so a decimal such as 3.00 mm, a version or a time is no longer split.
-- **Firmware banner language** - the firmware activity banner changes language with the rest of the screen.
-- **Layout picker** - repeated layout tags are dropped, and a page keeps a widget's own entry when a layout places it as a copy.
 - **Update check security** - once a certificate store has been found, a connection that cannot be set up with it fails the request instead of sending it unverified.
+- **Lower memory use** - the update check and a mirrored download share one secure connection, the certificate store and the default layout table are released when idle, and boards with under 256 MB of RAM use a single memory arena.
 
 ### Changed
 
 - **Install guide** - the install guide is now a short chooser that links to its own pages for the Raspberry Pi, Android, iPhone and iPad, and the installer reference. The FLSUN T1 installs as a Klipper host, and the iPhone needs iOS 16 or later.
 - **User guide** - new pages explain beta releases and how to go back to stable, and the guide now covers the Printers dashboard, the settings rows added in 1.2, and standalone dryers.
 - **LVGL 9.6.1** - the graphics library moves to 9.6.1.
-- **Lower memory use** - the update check and a mirrored download share one secure connection, the certificate store and the default layout table are released when idle, and boards with under 256 MB of RAM use a single memory arena.
 
 ## [1.2.0-alpha.12] - 2026-12-15
 
