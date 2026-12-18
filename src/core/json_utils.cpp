@@ -64,6 +64,19 @@ for_each_member(const nlohmann::json& j,
     }
 }
 
+[[gnu::noinline]] bool any_element(const nlohmann::json& j,
+                                   detail::FunctionRef<bool(const nlohmann::json&)> pred) {
+    if (!j.is_array()) {
+        return false;
+    }
+    for (auto it = j.begin(); it != j.end(); ++it) {
+        if (pred(*it)) {
+            return true;
+        }
+    }
+    return false;
+}
+
 // The mutable forms reuse the const walks, as find_member does, so each walk is one copy.
 [[gnu::noinline]] void
 for_each_member(nlohmann::json& j,

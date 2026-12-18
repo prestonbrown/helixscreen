@@ -675,6 +675,24 @@ TEST_CASE("for_each_element visits an array in order and skips objects", "[json_
     CHECK(calls == 0);
 }
 
+TEST_CASE("any_element stops at the first element the predicate accepts",
+          "[json_utils][for_each]") {
+    std::string seen;
+    const auto stop_at_two = [&](const json& e) {
+        seen += e.dump();
+        return e == 2;
+    };
+    CHECK(helix::json_util::any_element(json::array({1, 2, 3}), stop_at_two));
+    CHECK(seen == "12");
+
+    seen.clear();
+    CHECK_FALSE(helix::json_util::any_element(json::array({1, 3}), stop_at_two));
+    CHECK(seen == "13");
+
+    CHECK_FALSE(helix::json_util::any_element(json{{"a", 2}}, stop_at_two));
+    CHECK_FALSE(helix::json_util::any_element(json(2), stop_at_two));
+}
+
 TEST_CASE("for_each_member on a mutable object changes each value in place",
           "[json_utils][for_each]") {
     json obj = {{"a", 1}, {"b", {{"n", 2}}}};
