@@ -195,6 +195,8 @@ TEST_CASE_METHOD(SlotPickerFixture, "The extra row answers is_extra and Cancel a
     FilamentSlotPicker::Options options;
     options.extra_choice = "More options";
     options.cancel_choice = "Cancel";
+    int dismissed = 0;
+    options.on_dismiss = [&dismissed] { ++dismissed; };
     show(slots(2), options);
 
     SECTION("extra") {
@@ -206,11 +208,20 @@ TEST_CASE_METHOD(SlotPickerFixture, "The extra row answers is_extra and Cancel a
         REQUIRE(chosen.has_value());
         CHECK(chosen->is_extra);
         CHECK(chosen->slot_index == -1);
+        CHECK(dismissed == 0);
     }
     SECTION("cancel") {
         tap(find("cancel_choice"));
         CHECK_FALSE(chosen.has_value());
         CHECK_FALSE(picker.is_visible());
+        CHECK(dismissed == 1);
+    }
+    SECTION("the backdrop dismisses; a hide from code does not") {
+        FilamentSlotPicker::backdrop_cb(nullptr);
+        CHECK(dismissed == 1);
+        show(slots(2), options);
+        picker.hide();
+        CHECK(dismissed == 1);
     }
 }
 

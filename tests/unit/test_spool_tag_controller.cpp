@@ -227,3 +227,59 @@ TEST_CASE("Spool tags: a scan reads as the tag reading a slot resets to", "[spoo
     bare.uid = "04AA";
     CHECK(st::tag_reading_from(bare).empty());
 }
+
+TEST_CASE("Spool tag controller: an armed slot takes the next tag read, and only that one",
+          "[spool_tags]") {
+    Rig rig;
+    rig.apply_result = std::optional<helix::lane_tags::SpoolRef>{};
+    rig.push();
+
+    SECTION("a read within the window goes straight to the slot") {
+        rig.controller.arm(3, "hh_gate_3");
+        CHECK(rig.controller.armed());
+        rig.producer.scan(tag());
+        rig.push();
+        CHECK(rig.applied_slots == std::vector<int>{3});
+        CHECK_FALSE(rig.controller.armed());
+        CHECK(rig.calls.back()["method"] == "printer.lanetag_klipper.consumed");
+    }
+    SECTION("the scan already waiting when it was armed is not taken") {
+        rig.producer.scan(tag());
+        rig.push();
+        rig.controller.arm(3, "hh_gate_3");
+        rig.advance(1);
+        CHECK(rig.applied_slots.empty());
+        rig.producer.scan(tag("04BBBBBBBBBBBB"));
+        rig.push();
+        CHECK(rig.applied_slots == std::vector<int>{3});
+    }
+    SECTION("a read after the window is offered as usual") {
+        rig.controller.arm(3, "hh_gate_3");
+        rig.advance(st::kArmS);
+        CHECK_FALSE(rig.controller.armed());
+        rig.producer.scan(tag());
+        rig.push();
+        CHECK(rig.applied_slots.empty());
+        CHECK(rig.controller.draws_picker());
+    }
+}
+
+TEST_CASE("Spool tag controller: a scan already picked is not offered again", "[spool_tags]") {
+    Rig rig;
+    rig.push();
+    rig.producer.scan(tag());
+    rig.push();
+    CHECK_FALSE(rig.controller.picked());
+    // The applier has not finished, so the source still says the scan waits.
+    CHECK(rig.controller.pick(1, "hh_gate_1"));
+    CHECK(rig.controller.state().pending);
+    CHECK(rig.controller.picked());
+    // A new read is a new offer.
+    rig.producer.scan(tag("04CCCCCCCCCCCC"));
+    rig.push();
+    CHECK_FALSE(rig.controller.picked());
+
+    CHECK(rig.controller.assign_source_slot(4));
+    CHECK(rig.calls.back() ==
+          json{{"method", "printer.lanetag_klipper.assign"}, {"params", {{"slot", 4}}}});
+}

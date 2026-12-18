@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "spool_tag_controller.h"
 
+#include <spdlog/fmt/fmt.h>
 #include <spdlog/spdlog.h>
 
 #include <chrono>
@@ -15,6 +16,14 @@ SpoolTagController& controller() {
         return duration<double>(steady_clock::now().time_since_epoch()).count();
     });
     return instance;
+}
+
+std::string scan_key(const ScanState& state) {
+    if (!state.pending || !state.last) {
+        return "";
+    }
+    const Scan& s = *state.last;
+    return fmt::format("{}|{}|{}", s.uid, s.time, s.spoolman_id.value_or(0));
 }
 
 SpoolTagController::SpoolTagController(Clock clock) : clock_(std::move(clock)) {}
@@ -42,6 +51,8 @@ void SpoolTagController::detach() {
     apply_ = nullptr;
     session_.reset();
     holding_ = false;
+    armed_.reset();
+    picked_key_.clear();
     state_ = ScanState{};
     if (was) {
         changed();
@@ -53,6 +64,7 @@ bool SpoolTagController::update_from_status(const nlohmann::json& status) {
         return false;
     }
     sync_lease();
+    take_armed_scan();
     changed();
     return true;
 }
@@ -88,6 +100,7 @@ bool SpoolTagController::pick(int slot_index, const std::string& lane) {
     if (!available() || !state_.pending || !state_.last) {
         return false;
     }
+    picked_key_ = scan_key(state_);
     const PickPlan plan = plan_pick(state_, lane);
     if (plan.source_assigns) {
         spdlog::info("[SpoolTags] slot {} ({}): the tag source assigns its slot {}", slot_index,
@@ -109,6 +122,53 @@ bool SpoolTagController::pick(int slot_index, const std::string& lane) {
                send(Call::Consumed, consumed_params(lane, uid, spool));
            });
     return true;
+}
+
+bool SpoolTagController::assign_source_slot(int source_slot) {
+    if (!available() || !state_.pending || !state_.last) {
+        return false;
+    }
+    picked_key_ = scan_key(state_);
+    send(Call::Assign, assign_params(source_slot));
+    return true;
+}
+
+void SpoolTagController::arm(int slot_index, const std::string& lane) {
+    armed_ = Armed{slot_index, lane, clock_() + kArmS, scan_key(state_)};
+    changed();
+}
+
+void SpoolTagController::disarm() {
+    if (armed_) {
+        armed_.reset();
+        changed();
+    }
+}
+
+bool SpoolTagController::armed() const {
+    return armed_ && clock_() < armed_->until;
+}
+
+bool SpoolTagController::picked() const {
+    const std::string key = scan_key(state_);
+    return !key.empty() && key == picked_key_;
+}
+
+void SpoolTagController::take_armed_scan() {
+    if (!armed_) {
+        return;
+    }
+    if (clock_() >= armed_->until) {
+        armed_.reset();
+        return;
+    }
+    const std::string key = scan_key(state_);
+    if (key.empty() || key == armed_->stale_key) {
+        return;
+    }
+    const Armed a = *armed_;
+    armed_.reset();
+    pick(a.slot_index, a.lane);
 }
 
 void SpoolTagController::cancel() {

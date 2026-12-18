@@ -21,6 +21,11 @@ inline constexpr int kLeaseS = 300;
 inline constexpr int kRenewS = 240;
 /// The soonest a lease the source dropped (a Klipper restart) is claimed again.
 inline constexpr int kReclaimS = 5;
+/// How long "Scan tag for this slot" waits for a tag.
+inline constexpr int kArmS = 60;
+
+/// One tag read, told apart from the next: a new read, or the same read gaining a spool.
+[[nodiscard]] std::string scan_key(const ScanState& state);
 
 class SpoolTagController {
   public:
@@ -65,6 +70,15 @@ class SpoolTagController {
     /// The person picked backend slot @p slot_index, whose lane the tag reader calls
     /// @p lane. Returns false when no scan is waiting.
     bool pick(int slot_index, const std::string& lane);
+    /// The source applies the waiting scan to its slot @p source_slot (a printer with no
+    /// filament system here, where the source's own slots are the rows).
+    bool assign_source_slot(int source_slot);
+    /// The next tag read within kArmS goes to backend slot @p slot_index without a picker.
+    void arm(int slot_index, const std::string& lane);
+    void disarm();
+    [[nodiscard]] bool armed() const;
+    /// A pick went out for the scan waiting now: nothing should offer it again.
+    [[nodiscard]] bool picked() const;
     void cancel();
     void create_spool();
     void rescan(std::optional<int> source_slot = std::nullopt);
@@ -76,6 +90,7 @@ class SpoolTagController {
 
   private:
     bool wants_lease() const;
+    void take_armed_scan();
     void sync_lease();
     void send_lease(int seconds);
     void send(Call call, nlohmann::json params,
@@ -94,6 +109,15 @@ class SpoolTagController {
     double claimed_at_ = 0.0;
     /// Ends with the session, so an answer from an earlier one does nothing.
     std::shared_ptr<int> session_;
+    struct Armed {
+        int slot_index;
+        std::string lane;
+        double until;
+        /// The scan waiting when it was armed, which it never takes.
+        std::string stale_key;
+    };
+    std::optional<Armed> armed_;
+    std::string picked_key_;
     std::function<void()> on_change_;
 };
 

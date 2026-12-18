@@ -83,6 +83,9 @@ class FilamentSlotPicker {
         std::vector<std::string> reasons; ///< parallel to order
         /// Offer an Auto row first (Selection::is_auto).
         bool offer_auto = false;
+        /// Runs when the person closes the picker without an answer (the backdrop or the
+        /// cancel row); never when code hides it or another picker replaces it.
+        std::function<void()> on_dismiss;
     };
 
     /// @copydoc show(lv_obj_t*, lv_obj_t*, int, const std::string&, const
@@ -110,6 +113,8 @@ class FilamentSlotPicker {
     void publish(const Options& options, const std::vector<std::string>& reasons);
     void on_row(const char* choice);
     void select(const Selection& sel);
+    /// The person closed it without an answer.
+    void dismiss();
     /// Size the card to its widest row, capped at the screen width, with every
     /// row's label and material at the widest one's width so they align as
     /// columns. A card the screen caps keeps growing labels that ellipsize.
@@ -121,6 +126,7 @@ class FilamentSlotPicker {
     lv_obj_t* trigger_ = nullptr;
     bool trigger_highlighted_ = false;
     SelectCallback on_select_;
+    std::function<void()> on_dismiss_;
     std::vector<helix::AvailableSlot> slots_;
     /// Row k shows slots_[rows_[k]].
     std::vector<std::size_t> rows_;

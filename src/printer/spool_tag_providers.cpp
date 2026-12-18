@@ -7,10 +7,11 @@
 #include "printer_discovery.h"
 #include "utf8_validation.h"
 
+#include <spdlog/fmt/fmt.h>
+
 #include <algorithm>
 #include <cctype>
 #include <cmath>
-#include <fmt/format.h>
 
 #include "hv/json.hpp"
 
