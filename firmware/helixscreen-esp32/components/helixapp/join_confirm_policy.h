@@ -1,0 +1,42 @@
+// Copyright (C) 2026 356C LLC
+// SPDX-License-Identifier: GPL-3.0-or-later
+#pragma once
+
+// When a saved network that never joins brings the setup portal back. A network is "confirmed"
+// once a join with its credentials has got an address; writing credentials clears that. Each boot
+// on an unconfirmed saved network is counted as one that ended without a join until a join
+// confirms it. Free of ESP-IDF so the host suite tests it; the NVS reads and writes live in
+// wifi_backend_esp.cpp.
+
+#include <cstdint>
+
+namespace helix::esp::join_confirm {
+
+/// Boots on an unconfirmed saved network that end without a join before the portal reopens.
+constexpr uint32_t kBootsBeforePortal = 3;
+
+struct BootDecision {
+    bool open_portal = false;
+    /// The count to store for the boots that ended without a join, this one included.
+    uint32_t boots_without_join = 0;
+};
+
+/// @p ssid_saved: the "wifi" namespace holds an SSID. @p confirmed: a join with it has worked.
+/// @p boots_without_join: the stored count from the boots before this one.
+/// No saved network always opens the portal; a confirmed one never does, however long it takes
+/// to join.
+inline BootDecision decide_boot(bool ssid_saved, bool confirmed, uint32_t boots_without_join) {
+    BootDecision d;
+    if (!ssid_saved) {
+        d.open_portal = true;
+        return d;
+    }
+    if (confirmed) {
+        return d;
+    }
+    d.open_portal = boots_without_join >= kBootsBeforePortal;
+    d.boots_without_join = boots_without_join < UINT32_MAX ? boots_without_join + 1 : UINT32_MAX;
+    return d;
+}
+
+} // namespace helix::esp::join_confirm

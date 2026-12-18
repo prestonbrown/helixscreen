@@ -6,6 +6,7 @@
 // Under test: the K-Touch setup portal's page, as a phone receives it
 //             (firmware/helixscreen-esp32/components/helixapp/portal_page.h).
 
+#include "firmware/helixscreen-esp32/components/helixapp/join_confirm_policy.h"
 #include "firmware/helixscreen-esp32/components/helixapp/portal_page.h"
 
 #include "../catch_amalgamated.hpp"
@@ -101,6 +102,16 @@ TEST_CASE("portal page posts the fields the save handler reads", "[esp32][portal
     CHECK(has(page, "/state"));
 }
 
+TEST_CASE("portal page dims the Connect button and relabels it while a join runs",
+          "[esp32][portal_page]") {
+    const auto page = render_form_page("HelixScreen-AB12", {}, "", 7125);
+    CHECK(has(page, "button:disabled{opacity:"));
+    CHECK(has(page, "go.disabled=b;go.textContent=b?'Connecting...':'Connect'"));
+    // Submitting sets the busy state and a failed join clears it.
+    CHECK(has(page, "e.preventDefault();busy(true)"));
+    CHECK(has(page, "function fail(t){say(t,1);busy(false)}"));
+}
+
 TEST_CASE("portal page escapes the access point name it shows", "[esp32][portal_page]") {
     const auto page = render_form_page("a\"><b>", {}, "", 7125);
     CHECK(has(page, "data-ap=\"a&quot;&gt;&lt;b&gt;\""));
@@ -112,6 +123,47 @@ TEST_CASE("the join state the page polls", "[esp32][portal_page]") {
     CHECK(state_json(JoinPhase::Connected) == "{\"state\":\"connected\",\"error\":\"\"}");
     CHECK(state_json(JoinPhase::Failed, "bad \"x\" \\") ==
           "{\"state\":\"failed\",\"error\":\"bad \\\"x\\\" \\\\\"}");
+}
+
+TEST_CASE("a printer address off the station's network is reported", "[esp32][portal_page]") {
+    constexpr uint32_t kIp = (192u << 24) | (168u << 16) | (1u << 8) | 77u;
+    constexpr uint32_t kMask24 = 0xFFFFFF00u;
+    CHECK(host_outside_subnet("193.168.1.112", kIp, kMask24));
+    CHECK(host_outside_subnet("192.168.2.112", kIp, kMask24));
+    CHECK_FALSE(host_outside_subnet("192.168.1.112", kIp, kMask24));
+    // A wider mask takes the same address in.
+    CHECK_FALSE(host_outside_subnet("192.168.2.112", kIp, 0xFFFF0000u));
+    // Names, blanks, malformed literals and a station with nothing to compare are left alone.
+    for (const char* host : {"", "voron.local", "192.168.1", "192.168.1.256", "256.168.1.5",
+                             "192.168.1.1.1", "192.168.1.5x", "1.2.3.4:7125", "::1"}) {
+        INFO(host);
+        CHECK_FALSE(host_outside_subnet(host, kIp, kMask24));
+    }
+    CHECK_FALSE(host_outside_subnet("10.0.0.1", 0, kMask24));
+    CHECK_FALSE(host_outside_subnet("10.0.0.1", kIp, 0));
+}
+
+TEST_CASE("the subnet warning names the network and says what to do", "[esp32][portal_page]") {
+    constexpr uint32_t kIp = (192u << 24) | (168u << 16) | (1u << 8) | 77u;
+    CHECK(host_subnet_warning("193.168.1.112", kIp, 0xFFFFFF00u) ==
+          "The printer address 193.168.1.112 is not on this network (192.168.1.x); check it.");
+    CHECK(host_subnet_warning("10.1.1.1", kIp, 0xFFFF0000u) ==
+          "The printer address 10.1.1.1 is not on this network (192.168.x.x); check it.");
+    CHECK(host_subnet_warning("10.1.1.1", kIp, 0xFFFFFC00u) ==
+          "The printer address 10.1.1.1 is not on this network (192.168.0.0/22); check it.");
+    CHECK(host_subnet_warning("192.168.1.9", kIp, 0xFFFFFF00u).empty());
+    CHECK(host_subnet_warning("voron.local", kIp, 0xFFFFFF00u).empty());
+}
+
+TEST_CASE("the connected state carries the address warning and the page shows it",
+          "[esp32][portal_page]") {
+    CHECK(join_state_json(JoinPhase::Connected, "check it") ==
+          "{\"state\":\"connected\",\"error\":\"\",\"warning\":\"check it\"}");
+    CHECK(join_state_json(JoinPhase::Connected) == state_json(JoinPhase::Connected));
+    // Only a successful join has a warning to give.
+    CHECK(join_state_json(JoinPhase::Pending, "x") == state_json(JoinPhase::Pending));
+    CHECK(join_state_json(JoinPhase::Failed, "x") == join_state_json(JoinPhase::Failed));
+    CHECK(has(render_form_page("HelixScreen-AB12", {}, "", 7125), "(s.warning?' '+s.warning:'')"));
 }
 
 TEST_CASE("only a failed join carries text for the page", "[esp32][portal_page]") {
@@ -186,4 +238,40 @@ TEST_CASE("a connect request is taken only while the portal's join still stands"
     CHECK_FALSE(join_request_allowed(true, true, "Home", "pw", "Other", "pw"));
     // After a rollback cleared the credentials, even the same pair is refused.
     CHECK_FALSE(join_request_allowed(true, false, "Home", "pw", "Home", "pw"));
+}
+
+TEST_CASE("a saved network that never joins brings the portal back after three boots",
+          "[esp32][portal_page]") {
+    using helix::esp::join_confirm::decide_boot;
+    // The first three boots on a new, unconfirmed network retry quietly and are counted.
+    for (uint32_t before : {0u, 1u, 2u}) {
+        INFO(before);
+        const auto d = decide_boot(true, false, before);
+        CHECK_FALSE(d.open_portal);
+        CHECK(d.boots_without_join == before + 1);
+    }
+    // The fourth boot follows three that ended without a join.
+    CHECK(decide_boot(true, false, 3).open_portal);
+    CHECK(decide_boot(true, false, 40).open_portal);
+    CHECK(decide_boot(true, false, UINT32_MAX).boots_without_join == UINT32_MAX);
+}
+
+TEST_CASE("a confirmed network never reopens the portal and a missing one always does",
+          "[esp32][portal_page]") {
+    using helix::esp::join_confirm::decide_boot;
+    for (uint32_t boots : {0u, 3u, 100u}) {
+        INFO(boots);
+        const auto d = decide_boot(true, true, boots);
+        CHECK_FALSE(d.open_portal);
+        CHECK(d.boots_without_join == 0);
+        CHECK(decide_boot(false, false, boots).open_portal);
+        CHECK(decide_boot(false, true, boots).open_portal);
+    }
+}
+
+TEST_CASE("portal page prefills the saved network name, escaped", "[esp32][portal_page]") {
+    CHECK(has(render_form_page("HelixScreen-AB12", {}, "", 7125, "Home\"><b>"),
+              "autocomplete=off value=\"Home&quot;&gt;&lt;b&gt;\">"));
+    CHECK_FALSE(has(render_form_page("HelixScreen-AB12", {}, "", 7125),
+                    "id=ssid name=ssid required autocapitalize=off autocomplete=off value="));
 }

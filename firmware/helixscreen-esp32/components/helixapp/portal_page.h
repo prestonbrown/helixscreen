@@ -107,18 +107,102 @@ inline std::string json_string(const std::string& s) {
     return out + "\"";
 }
 
-/// The body of GET /state and of a refused /save: {"state":..., "error":...}.
-inline std::string state_json(JoinPhase phase, const std::string& error = "") {
+/// The body of GET /state and of a refused /save: {"state":..., "error":...}, plus a "warning"
+/// when there is one.
+inline std::string state_json(JoinPhase phase, const std::string& error = "",
+                              const std::string& warning = "") {
     const char* name = phase == JoinPhase::Pending     ? "pending"
                        : phase == JoinPhase::Connected ? "connected"
                        : phase == JoinPhase::Failed    ? "failed"
                                                        : "idle";
-    return std::string("{\"state\":\"") + name + "\",\"error\":" + json_string(error) + "}";
+    std::string out = std::string("{\"state\":\"") + name + "\",\"error\":" + json_string(error);
+    if (!warning.empty()) {
+        out += ",\"warning\":" + json_string(warning);
+    }
+    return out + "}";
 }
 
-/// The body of GET /state: a failed join carries the text the page shows.
-inline std::string join_state_json(JoinPhase phase) {
-    return state_json(phase, phase == JoinPhase::Failed ? kJoinFailedText : "");
+/// The body of GET /state: a failed join carries the text the page shows, a successful one the
+/// warning about the saved printer address, if any.
+inline std::string join_state_json(JoinPhase phase, const std::string& warning = "") {
+    return state_json(phase, phase == JoinPhase::Failed ? kJoinFailedText : "",
+                      phase == JoinPhase::Connected ? warning : "");
+}
+
+/// A strict dotted-quad IPv4 literal, as a host-order number. False for anything else
+/// (hostnames, short forms, octets over 255, stray characters).
+inline bool parse_ipv4(const std::string& text, uint32_t& out) {
+    uint32_t value = 0;
+    int octets = 0;
+    size_t i = 0;
+    while (octets < 4) {
+        size_t digits = 0;
+        uint32_t octet = 0;
+        while (i < text.size() && text[i] >= '0' && text[i] <= '9' && digits < 4) {
+            octet = octet * 10 + static_cast<uint32_t>(text[i] - '0');
+            ++i;
+            ++digits;
+        }
+        if (digits == 0 || digits > 3 || octet > 255) {
+            return false;
+        }
+        value = (value << 8) | octet;
+        ++octets;
+        if (octets < 4) {
+            if (i >= text.size() || text[i] != '.') {
+                return false;
+            }
+            ++i;
+        }
+    }
+    if (i != text.size()) {
+        return false;
+    }
+    out = value;
+    return true;
+}
+
+/// True when @p host is an IPv4 literal outside the subnet of the station address @p ip under
+/// @p mask (both host order). A hostname, an empty host, or a station without an address or mask
+/// is never outside: there is nothing to compare.
+inline bool host_outside_subnet(const std::string& host, uint32_t ip, uint32_t mask) {
+    uint32_t addr = 0;
+    if (ip == 0 || mask == 0 || !parse_ipv4(host, addr)) {
+        return false;
+    }
+    return (addr & mask) != (ip & mask);
+}
+
+/// The subnet as the page names it: "192.168.1.x" for a /8, /16 or /24, else "192.168.1.0/22".
+inline std::string subnet_label(uint32_t ip, uint32_t mask) {
+    const uint32_t net = ip & mask;
+    auto octet = [&](int shift) { return std::to_string((net >> shift) & 0xFF); };
+    switch (mask) {
+    case 0xFF000000u:
+        return octet(24) + ".x.x.x";
+    case 0xFFFF0000u:
+        return octet(24) + "." + octet(16) + ".x.x";
+    case 0xFFFFFF00u:
+        return octet(24) + "." + octet(16) + "." + octet(8) + ".x";
+    default:
+        break;
+    }
+    int prefix = 0;
+    for (uint32_t m = mask; m & 0x80000000u; m <<= 1) {
+        ++prefix;
+    }
+    return octet(24) + "." + octet(16) + "." + octet(8) + "." + octet(0) + "/" +
+           std::to_string(prefix);
+}
+
+/// The note under "Connected" when the saved printer address cannot be on the station's network;
+/// "" when it can, or when there is nothing to compare.
+inline std::string host_subnet_warning(const std::string& host, uint32_t ip, uint32_t mask) {
+    if (!host_outside_subnet(host, ip, mask)) {
+        return "";
+    }
+    return "The printer address " + host + " is not on this network (" + subnet_label(ip, mask) +
+           "); check it.";
 }
 
 /// A join result belongs to the attempt that started it; one from an earlier attempt is dropped.
@@ -171,7 +255,8 @@ inline LoopStep portal_loop_step(JoinPhase phase, bool station_connected, uint64
 }
 
 inline std::string render_form_page(const std::string& ap_ssid, const std::vector<Network>& scanned,
-                                    const std::string& saved_host, int port) {
+                                    const std::string& saved_host, int port,
+                                    const std::string& saved_ssid = "") {
     std::string rows;
     const auto nets = tidy_scan(scanned);
     for (const auto& n : nets) {
@@ -209,6 +294,7 @@ inline std::string render_form_page(const std::string& ap_ssid, const std::vecto
         "button{background:var(--accent);color:var(--accent-ink);border:0;font-weight:650;"
         "cursor:pointer;margin-top:14px}"
         "button:focus-visible{outline:2px solid var(--fg);outline-offset:2px}"
+        "button:disabled{opacity:.55;cursor:default}"
         ".row{display:flex;gap:10px}.row>*{flex:1;min-width:0}.row>.port{flex:0 0 7.5em}"
         ".msg{min-height:1.4em;margin:10px 0 0;color:var(--muted);font-size:.92em}"
         ".err{color:var(--err)}"
@@ -237,7 +323,9 @@ inline std::string render_form_page(const std::string& ap_ssid, const std::vecto
         wmsg + "</div><div id=nets class=list>" + rows +
         "</div>"
         "<label for=ssid>Network name</label>"
-        "<input id=ssid name=ssid required autocapitalize=off autocomplete=off>"
+        "<input id=ssid name=ssid required autocapitalize=off autocomplete=off" +
+        (saved_ssid.empty() ? std::string() : " value=\"" + html_escape(saved_ssid) + "\"") +
+        ">"
         "<label for=password>Password</label>"
         "<div class=pw><input id=password name=password type=password autocapitalize=off "
         "autocomplete=off><button type=button class=eye id=showpw aria-label=\"Show password\" "
@@ -276,17 +364,19 @@ inline std::string render_form_page(const std::string& ap_ssid, const std::vecto
         // the join moves the SoftAP's channel and can drop the phone for a few seconds.
         "var m=d.getElementById('cmsg'),go=d.getElementById('go'),f=d.getElementById('f');"
         "function say(t,bad){m.textContent=t;m.className='msg'+(bad?' err':'')}"
-        "function fail(t){say(t,1);go.disabled=false}"
+        "function busy(b){go.disabled=b;go.textContent=b?'Connecting...':'Connect'}"
+        "function fail(t){say(t,1);busy(false)}"
         "function poll(n,lost){fetch('/state').then(function(r){return r.json()})"
         ".then(function(s){if(s.state=='connected'){say('Connected. The panel is on your "
-        "network now. Reconnect your phone to your WiFi.');return}"
+        "network now. Reconnect your phone to your WiFi.'+(s.warning?' '+s.warning:''),"
+        "!!s.warning);return}"
         "if(s.state=='failed'||s.state=='idle'){fail(s.error||'The panel did not get that. "
         "Try again.');return}setTimeout(function(){poll(n+1,0)},1000)})"
         ".catch(function(){if(lost>=15){fail('The panel may have joined your network: check its "
         "screen. If it still shows setup, rejoin '+"
         "d.querySelector('main').getAttribute('data-ap')+' and reload.');return}"
         "setTimeout(function(){poll(n+1,lost+1)},2000)})}"
-        "f.onsubmit=function(e){e.preventDefault();go.disabled=true;say('Connecting...');"
+        "f.onsubmit=function(e){e.preventDefault();busy(true);say('Connecting...');"
         "fetch('/save',{method:'POST',headers:{'Content-Type':"
         "'application/x-www-form-urlencoded','X-Portal':'1'},"
         "body:new URLSearchParams(new FormData(f)).toString()})"

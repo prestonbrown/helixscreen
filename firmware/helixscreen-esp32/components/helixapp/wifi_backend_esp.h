@@ -8,6 +8,7 @@
 
 #include "esp_wifi_types.h"
 
+#include <cstdint>
 #include <string>
 
 namespace helix {
@@ -55,6 +56,13 @@ void wifi_backend_esp_portal_join_end();
 // screen, which joins the network before the app (and its WiFiManager) can start. False when
 // no SSID is stored. NVS must already be initialized.
 bool wifi_backend_esp_read_stored_credentials(std::string& ssid, std::string& psk);
+
+// Whether a join with the stored credentials has worked, and how many boots since then ended
+// without one (join_confirm_policy.h). Both are cleared whenever credentials are written or erased.
+void wifi_backend_esp_read_join_state(bool& confirmed, uint32_t& boots_without_join);
+void wifi_backend_esp_store_boots_without_join(uint32_t boots);
+// Called once the station has an address: the stored network works.
+void wifi_backend_esp_mark_join_confirmed();
 
 // The station settings every join uses: the credentials, the weakest auth mode accepted, and an
 // all-channel scan that joins the strongest AP for the SSID. False when a credential is longer

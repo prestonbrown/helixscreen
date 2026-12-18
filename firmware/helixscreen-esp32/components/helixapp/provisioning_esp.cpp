@@ -34,6 +34,7 @@
 
 #include "ui_wifi_setup_hint.h"
 
+#include "join_confirm_policy.h"
 #include "portal_common.h"
 #include "portal_page.h"
 #include "recovery_handoff.h"
@@ -140,6 +141,9 @@ std::atomic<uint64_t> s_join_started_us{0};
 // Bumped by every /save; a join result carries the number it started under, and one from an
 // earlier attempt is ignored.
 std::atomic<uint32_t> s_join_generation{0};
+// What the page adds to "Connected" about the saved printer address. Written before the state
+// becomes Connected and read only after it has, so the state's ordering covers it.
+std::string s_join_warning;
 // Set once the loop has queued the give-up for the current join.
 std::atomic<bool> s_give_up_queued{false};
 
@@ -373,8 +377,10 @@ esp_err_t root_get_handler(httpd_req_t* req) {
     // Also the catch-all target for OS captive-portal probes
     // (/generate_204, /hotspot-detect.html, /ncsi.txt, ...) registered below
     // via the "/*" wildcard — every unmatched GET opens straight to the form.
+    std::string saved_ssid, saved_psk;
+    helix::wifi_backend_esp_read_stored_credentials(saved_ssid, saved_psk);
     std::string page = helix::esp::portal_page::render_form_page(
-        s_ap_ssid, s_scan_results, current_moonraker_host(), current_moonraker_port());
+        s_ap_ssid, s_scan_results, current_moonraker_host(), current_moonraker_port(), saved_ssid);
     httpd_resp_set_type(req, "text/html");
     httpd_resp_send(req, page.c_str(), static_cast<ssize_t>(page.size()));
     return ESP_OK;
@@ -395,6 +401,18 @@ void send_json(httpd_req_t* req, const std::string& body) {
 void fail_join() {
     helix::wifi_backend_esp_abandon_join();
     s_connect_state.store(JoinPhase::Failed);
+}
+
+// The warning for the saved Moonraker host against the station's address and netmask; "" when
+// the host is a name, is on the network, or the station has no address yet.
+std::string station_host_warning() {
+    esp_netif_t* sta = esp_netif_get_handle_from_ifkey("WIFI_STA_DEF");
+    esp_netif_ip_info_t info{};
+    if (!sta || esp_netif_get_ip_info(sta, &info) != ESP_OK) {
+        return "";
+    }
+    return helix::esp::portal_page::host_subnet_warning(
+        current_moonraker_host(), ntohl(info.ip.addr), ntohl(info.netmask.addr));
 }
 
 esp_err_t save_post_handler(httpd_req_t* req) {
@@ -479,6 +497,7 @@ esp_err_t save_post_handler(httpd_req_t* req) {
     helix::wifi_backend_esp_portal_join_begin(ssid, password);
     s_connected_told_us.store(0);
     s_give_up_queued.store(false);
+    s_join_warning.clear();
     s_join_started_us.store(static_cast<uint64_t>(esp_timer_get_time()));
     s_connect_state.store(JoinPhase::Pending);
     auto wifi = helix::get_wifi_manager();
@@ -493,6 +512,7 @@ esp_err_t save_post_handler(httpd_req_t* req) {
                 return; // a result from an attempt the portal has since abandoned
             }
             if (success) {
+                s_join_warning = station_host_warning();
                 s_join_succeeded.store(true);
                 s_connect_state.store(JoinPhase::Connected);
             } else {
@@ -509,7 +529,8 @@ esp_err_t state_get_handler(httpd_req_t* req) {
     if (phase == JoinPhase::Connected) {
         s_connected_told_us.store(static_cast<uint64_t>(esp_timer_get_time()));
     }
-    send_json(req, helix::esp::portal_page::join_state_json(phase));
+    send_json(req, helix::esp::portal_page::join_state_json(
+                       phase, phase == JoinPhase::Connected ? s_join_warning : ""));
     return ESP_OK;
 }
 
@@ -558,7 +579,15 @@ void stop_httpd() {
 namespace helix {
 
 bool provisioning_needed() {
-    return !read_stored_ssid_present();
+    bool confirmed = false;
+    uint32_t boots_without_join = 0;
+    wifi_backend_esp_read_join_state(confirmed, boots_without_join);
+    const auto decision = helix::esp::join_confirm::decide_boot(read_stored_ssid_present(),
+                                                                confirmed, boots_without_join);
+    if (!confirmed && decision.boots_without_join != 0) {
+        wifi_backend_esp_store_boots_without_join(decision.boots_without_join);
+    }
+    return decision.open_portal;
 }
 
 bool provisioning_run_portal() {
