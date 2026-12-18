@@ -18,7 +18,6 @@
 
 #include <spdlog/spdlog.h>
 
-#include <chrono>
 #include <string>
 
 #include "hv/json.hpp"
@@ -36,11 +35,6 @@ bool s_bump_pending = false;
 /// Ends with each printer's session, so an answer from an earlier one does nothing.
 AsyncLifetimeGuard s_session;
 helix::ui::LvglTimerGuard s_tick_timer;
-
-double steady_seconds() {
-    using namespace std::chrono;
-    return duration<double>(steady_clock::now().time_since_epoch()).count();
-}
 
 void on_change() {
     if (s_available.is_live()) {
@@ -112,11 +106,6 @@ void apply_scan(IMoonrakerAPI* api, int slot_index, const Scan& scan,
 }
 
 } // namespace
-
-SpoolTagController& controller() {
-    static SpoolTagController instance(steady_seconds);
-    return instance;
-}
 
 void init_subjects() {
     s_subjects.ensure_init(

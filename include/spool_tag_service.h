@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
-// The app's one SpoolTagController and what ties it to the session: its subjects, the
+// What ties the app's SpoolTagController (controller()) to the session: its subjects, the
 // lease renewal timer, the RPC path through the api and the slot commit through AmsState.
 // Main thread only.
 
@@ -15,8 +15,6 @@ class IMoonrakerAPI;
 } // namespace helix
 
 namespace helix::spool_tags {
-
-[[nodiscard]] SpoolTagController& controller();
 
 /// spool_tags_available (1 while a source this build talks to is on the printer) and
 /// spool_tags_version (bumps once per update-queue drain after any change).

@@ -3,9 +3,19 @@
 
 #include <spdlog/spdlog.h>
 
+#include <chrono>
+
 #include "hv/json.hpp"
 
 namespace helix::spool_tags {
+
+SpoolTagController& controller() {
+    static SpoolTagController instance([] {
+        using namespace std::chrono;
+        return duration<double>(steady_clock::now().time_since_epoch()).count();
+    });
+    return instance;
+}
 
 SpoolTagController::SpoolTagController(Clock clock) : clock_(std::move(clock)) {}
 

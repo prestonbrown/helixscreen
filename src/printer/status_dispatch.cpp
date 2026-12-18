@@ -10,7 +10,7 @@
 #include "printer_state.h"
 #include "printer_temperature_state.h"
 #include "sensor_manager.h"
-#include "spool_tag_service.h"
+#include "spool_tag_controller.h"
 #include "standalone_dryer.h"
 #include "tool_state.h"
 

@@ -97,4 +97,7 @@ class SpoolTagController {
     std::function<void()> on_change_;
 };
 
+/// The app's one controller, on a steady clock.
+[[nodiscard]] SpoolTagController& controller();
+
 } // namespace helix::spool_tags
