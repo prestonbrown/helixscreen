@@ -392,30 +392,30 @@ bool PrintStartProfile::parse_json(const json& j, const std::string& source_path
 
     // Signal formats (optional)
     if (const json* signal_formats = json_util::find_array(j, "signal_formats")) {
-        for (const auto& sf_json : *signal_formats) {
+        json_util::for_each_element(*signal_formats, [&](const json& sf_json) {
             if (!sf_json.is_object()) {
                 spdlog::warn("[PrintStartProfile] Skipping non-object signal_format in {}",
                              source_path);
-                continue;
+                return;
             }
 
             auto prefix = json_util::read_field<std::string>(sf_json, "prefix");
             if (!prefix) {
                 spdlog::warn("[PrintStartProfile] Signal format missing 'prefix' in {}",
                              source_path);
-                continue;
+                return;
             }
 
             SignalFormat fmt;
             fmt.prefix = std::move(*prefix);
 
             if (const json* mappings = json_util::find_object(sf_json, "mappings")) {
-                for (auto it = mappings->begin(); it != mappings->end(); ++it) {
-                    const auto& mapping = it.value();
+                json_util::for_each_member(*mappings, [&](const std::string& key,
+                                                          const json& mapping) {
                     if (!mapping.is_object()) {
                         spdlog::warn("[PrintStartProfile] Skipping non-object mapping '{}' in {}",
-                                     it.key(), source_path);
-                        continue;
+                                     key, source_path);
+                        return;
                     }
 
                     MatchResult mr;
@@ -423,25 +423,25 @@ bool PrintStartProfile::parse_json(const json& j, const std::string& source_path
                     // Parse phase (required)
                     const auto phase = json_util::read_field<std::string>(mapping, "phase");
                     if (!phase) {
-                        spdlog::warn("[PrintStartProfile] Mapping '{}' missing 'phase' in {}",
-                                     it.key(), source_path);
-                        continue;
+                        spdlog::warn("[PrintStartProfile] Mapping '{}' missing 'phase' in {}", key,
+                                     source_path);
+                        return;
                     }
                     mr.phase = parse_phase_name(*phase);
 
                     // Parse message (optional, default to key name)
                     mr.message =
-                        json_util::read_field<std::string>(mapping, "message").value_or(it.key());
+                        json_util::read_field<std::string>(mapping, "message").value_or(key);
 
                     // Parse progress (optional, default 0)
                     mr.progress = json_util::read_field<int>(mapping, "progress").value_or(0);
 
-                    fmt.mappings[it.key()] = std::move(mr);
-                }
+                    fmt.mappings[key] = std::move(mr);
+                });
             }
 
             signal_formats_.push_back(std::move(fmt));
-        }
+        });
     }
 
     // Response patterns (optional)
@@ -516,18 +516,18 @@ bool PrintStartProfile::parse_json(const json& j, const std::string& source_path
     // for firmwares that run cleaning/purge as silent macros (no gcode
     // response between heat-complete and first layer).
     if (const json* silent_progression = json_util::find_array(j, "silent_progression")) {
-        for (const auto& entry_json : *silent_progression) {
+        json_util::for_each_element(*silent_progression, [&](const json& entry_json) {
             if (!entry_json.is_object()) {
                 spdlog::warn(
                     "[PrintStartProfile] Skipping non-object silent_progression entry in {}",
                     source_path);
-                continue;
+                return;
             }
             const auto phase = json_util::read_field<std::string>(entry_json, "phase");
             if (!phase) {
                 spdlog::warn("[PrintStartProfile] silent_progression entry missing 'phase' in {}",
                              source_path);
-                continue;
+                return;
             }
             SilentPhaseEntry e;
             e.phase = parse_phase_name(*phase);
@@ -537,7 +537,7 @@ bool PrintStartProfile::parse_json(const json& j, const std::string& source_path
             e.message =
                 json_util::read_field<std::string>(entry_json, "message").value_or(e.message);
             silent_progression_.push_back(std::move(e));
-        }
+        });
         helix::sort_small(silent_progression_.begin(), silent_progression_.end(),
                           [](const SilentPhaseEntry& a, const SilentPhaseEntry& b) {
                               return a.after_temps_ready_seconds < b.after_temps_ready_seconds;
@@ -554,16 +554,16 @@ bool PrintStartProfile::parse_json(const json& j, const std::string& source_path
 void PrintStartProfile::parse_pattern_array(const nlohmann::json& array,
                                             std::vector<ResponsePattern>& out, const char* kind,
                                             const std::string& source_path) {
-    for (const auto& rp_json : array) {
+    json_util::for_each_element(array, [&](const json& rp_json) {
         if (!rp_json.is_object()) {
             spdlog::warn("[PrintStartProfile] Skipping non-object {} in {}", kind, source_path);
-            continue;
+            return;
         }
 
         auto pattern = json_util::read_field<std::string>(rp_json, "pattern");
         if (!pattern) {
             spdlog::warn("[PrintStartProfile] {} missing 'pattern' in {}", kind, source_path);
-            continue;
+            return;
         }
 
         ResponsePattern rp;
@@ -590,7 +590,7 @@ void PrintStartProfile::parse_pattern_array(const nlohmann::json& array,
         if (!rp.pattern.ok()) {
             spdlog::warn("[PrintStartProfile] Invalid regex '{}' in {}: {}", pattern_str,
                          source_path, rp.pattern.error());
-            continue;
+            return;
         }
 
         // Parse phase (required)
@@ -598,7 +598,7 @@ void PrintStartProfile::parse_pattern_array(const nlohmann::json& array,
         if (!phase) {
             spdlog::warn("[PrintStartProfile] {} missing 'phase' for regex '{}' in {}", kind,
                          pattern_str, source_path);
-            continue;
+            return;
         }
         rp.phase = parse_phase_name(*phase);
 
@@ -646,7 +646,7 @@ void PrintStartProfile::parse_pattern_array(const nlohmann::json& array,
                 spdlog::warn("[PrintStartProfile] Ignoring non-array owns for {} '{}' in {}", kind,
                              pattern_str, source_path);
             } else {
-                for (const auto& name : owns) {
+                json_util::for_each_element(owns, [&](const json& name) {
                     std::optional<PrintStartPhase> phase;
                     if (name.is_string()) {
                         phase = helix::print_start_phase_from_name(
@@ -657,17 +657,17 @@ void PrintStartProfile::parse_pattern_array(const nlohmann::json& array,
                         *phase == PrintStartPhase::COMPLETE) {
                         spdlog::warn("[PrintStartProfile] Ignoring owns entry {} for {} '{}' in {}",
                                      name.dump(), kind, pattern_str, source_path);
-                        continue;
+                        return;
                     }
                     if (std::find(rp.owns.begin(), rp.owns.end(), *phase) == rp.owns.end()) {
                         rp.owns.push_back(*phase);
                     }
-                }
+                });
             }
         }
 
         out.push_back(std::move(rp));
-    }
+    });
 }
 
 void PrintStartProfile::parse_status_signals(const json& array, const std::string& source_path) {
@@ -687,16 +687,16 @@ void PrintStartProfile::parse_status_signals(const json& array, const std::strin
         return true;
     };
 
-    for (const auto& rule_json : array) {
+    json_util::for_each_element(array, [&](const json& rule_json) {
         if (!rule_json.is_object()) {
             spdlog::warn("[PrintStartProfile] Skipping non-object status_signal in {}",
                          source_path);
-            continue;
+            return;
         }
         const auto name_field = json_util::read_field<std::string>(rule_json, "name");
         if (!name_field || name_field->empty()) {
             spdlog::warn("[PrintStartProfile] status_signal missing 'name' in {}", source_path);
-            continue;
+            return;
         }
         const std::string name = *name_field;
         const auto skip = [&](const char* why) {
@@ -707,30 +707,30 @@ void PrintStartProfile::parse_status_signals(const json& array, const std::strin
         auto object = json_util::read_field<std::string>(rule_json, "object");
         if (!object || object->empty()) {
             skip("missing 'object'");
-            continue;
+            return;
         }
         const json* when = json_util::find_array(rule_json, "when");
         if (!when || when->empty()) {
             skip("'when' must be a non-empty array");
-            continue;
+            return;
         }
         const auto phase_field = json_util::read_field<std::string>(rule_json, "phase");
         if (!phase_field) {
             skip("missing 'phase'");
-            continue;
+            return;
         }
         // A rule targeting IDLE has nothing to say — the phase stream starts
         // at INITIALIZING — so it is a malformed target, not a mapping.
         const std::string phase_name = *phase_field;
         if (helix::text_io::to_upper(phase_name) == "IDLE") {
             skip("phase may not be IDLE");
-            continue;
+            return;
         }
         if (std::any_of(
                 status_signals_.begin(), status_signals_.end(),
                 [&name](const StatusSignalRule& existing) { return existing.name == name; })) {
             skip("duplicate name (the name is the edge-trigger latch key)");
-            continue;
+            return;
         }
 
         StatusSignalRule rule;
@@ -739,18 +739,18 @@ void PrintStartProfile::parse_status_signals(const json& array, const std::strin
         rule.phase = parse_phase_name(phase_name);
 
         bool predicates_ok = true;
-        for (const auto& predicate_json : *when) {
+        json_util::any_element(*when, [&](const json& predicate_json) {
             if (!predicate_json.is_object()) {
                 skip("'when' contains a non-object predicate");
                 predicates_ok = false;
-                break;
+                return true;
             }
             StatusPredicate predicate;
             auto field = json_util::read_field<std::string>(predicate_json, "field");
             if (!field || field->empty()) {
                 skip("predicate missing 'field'");
                 predicates_ok = false;
-                break;
+                return true;
             }
             predicate.field = std::move(*field);
 
@@ -758,13 +758,13 @@ void PrintStartProfile::parse_status_signals(const json& array, const std::strin
                 if (!index->is_number_integer()) {
                     skip("predicate 'index' must be an integer");
                     predicates_ok = false;
-                    break;
+                    return true;
                 }
                 predicate.index = index->get<int>();
                 if (predicate.index < 0) {
                     skip("predicate 'index' must be >= 0");
                     predicates_ok = false;
-                    break;
+                    return true;
                 }
             }
 
@@ -772,7 +772,7 @@ void PrintStartProfile::parse_status_signals(const json& array, const std::strin
             if (!op || !op_from_name(*op, predicate.op)) {
                 skip("predicate 'op' must be one of eq/ne/gt/lt/near");
                 predicates_ok = false;
-                break;
+                return true;
             }
 
             const auto value = json_util::read_field<double>(predicate_json, "value");
@@ -782,12 +782,12 @@ void PrintStartProfile::parse_status_signals(const json& array, const std::strin
             if (has_value && has_ref) {
                 skip("predicate has both 'value' and 'ref_field'");
                 predicates_ok = false;
-                break;
+                return true;
             }
             if (!has_value && !has_ref) {
                 skip("predicate needs a 'value' or a 'ref_field'");
                 predicates_ok = false;
-                break;
+                return true;
             }
             if (has_value) {
                 predicate.value = *value;
@@ -799,7 +799,7 @@ void PrintStartProfile::parse_status_signals(const json& array, const std::strin
                 if (!offset->is_number()) {
                     skip("predicate 'offset' must be a number");
                     predicates_ok = false;
-                    break;
+                    return true;
                 }
                 predicate.offset = offset->get<double>();
             }
@@ -809,15 +809,16 @@ void PrintStartProfile::parse_status_signals(const json& array, const std::strin
                 if (!tolerance || *tolerance <= 0.0) {
                     skip("'near' needs a positive 'tolerance'");
                     predicates_ok = false;
-                    break;
+                    return true;
                 }
                 predicate.tolerance = *tolerance;
             }
 
             rule.when.push_back(std::move(predicate));
-        }
+            return false;
+        });
         if (!predicates_ok || rule.when.empty()) {
-            continue;
+            return;
         }
 
         rule.message =
@@ -834,7 +835,7 @@ void PrintStartProfile::parse_status_signals(const json& array, const std::strin
         }
 
         status_signals_.push_back(std::move(rule));
-    }
+    });
 }
 
 PrintStartPhase PrintStartProfile::parse_phase_name(const std::string& name) {
