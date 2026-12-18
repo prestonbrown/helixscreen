@@ -51,7 +51,7 @@ std::optional<int> calibration_axis_microns(std::string_view body, std::string_v
 }
 
 /// The summary's "// T<n>: X=.. Y=.. Z=.." line, or nullopt.
-std::optional<ZmodCalibrationStep> parse_calibration_summary_line(std::string_view line) {
+std::optional<ChangerCalibrationStep> parse_calibration_summary_line(std::string_view line) {
     constexpr std::string_view kFraming = "// ";
     if (line.substr(0, kFraming.size()) == kFraming) {
         line.remove_prefix(kFraming.size());
@@ -70,8 +70,8 @@ std::optional<ZmodCalibrationStep> parse_calibration_summary_line(std::string_vi
         return std::nullopt;
     }
     const std::string_view body = line.substr(colon + 1);
-    ZmodCalibrationStep step;
-    step.kind = ZmodCalibrationStep::Kind::Stored;
+    ChangerCalibrationStep step;
+    step.kind = ChangerCalibrationStep::Kind::Stored;
     step.tool = *index;
     if (body.find(" X=") == std::string_view::npos) {
         return std::nullopt;
@@ -651,11 +651,11 @@ std::optional<ToolReading> parse_zmod_marker(const std::string& line) {
     return std::nullopt;
 }
 
-std::optional<std::vector<ZmodHeadOffset>>
-zmod_calibration_offsets(const std::vector<ZmodCalibrationStep>& stored) {
-    std::vector<const ZmodCalibrationStep*> by_head(kCalibrationSummaryHeads, nullptr);
-    for (const ZmodCalibrationStep& step : stored) {
-        if (step.kind != ZmodCalibrationStep::Kind::Stored || step.tool < 0 ||
+std::optional<std::vector<ChangerHeadOffset>>
+changer_calibration_offsets(const std::vector<ChangerCalibrationStep>& stored) {
+    std::vector<const ChangerCalibrationStep*> by_head(kCalibrationSummaryHeads, nullptr);
+    for (const ChangerCalibrationStep& step : stored) {
+        if (step.kind != ChangerCalibrationStep::Kind::Stored || step.tool < 0 ||
             step.tool >= kCalibrationSummaryHeads || !step.x_um || !step.y_um || !step.z_um ||
             by_head[static_cast<size_t>(step.tool)] != nullptr) {
             return std::nullopt;
@@ -665,18 +665,18 @@ zmod_calibration_offsets(const std::vector<ZmodCalibrationStep>& stored) {
     if (std::find(by_head.begin(), by_head.end(), nullptr) != by_head.end()) {
         return std::nullopt;
     }
-    const ZmodCalibrationStep& base = *by_head.front();
-    std::vector<ZmodHeadOffset> offsets;
+    const ChangerCalibrationStep& base = *by_head.front();
+    std::vector<ChangerHeadOffset> offsets;
     offsets.reserve(by_head.size());
-    for (const ZmodCalibrationStep* head : by_head) {
+    for (const ChangerCalibrationStep* head : by_head) {
         offsets.push_back({head->tool, *head->x_um - *base.x_um, *head->y_um - *base.y_um,
                            *head->z_um - *base.z_um, head == &base});
     }
     return offsets;
 }
 
-std::optional<ZmodCalibrationStep> parse_zmod_calibration_line(const std::string& line) {
-    using Kind = ZmodCalibrationStep::Kind;
+std::optional<ChangerCalibrationStep> parse_changer_calibration_line(const std::string& line) {
+    using Kind = ChangerCalibrationStep::Kind;
     constexpr std::string_view kTag = "[CALIB] ";
     // "Калибровка завершена." as UTF-8.
     constexpr std::string_view kCompleteRu =
@@ -687,7 +687,7 @@ std::optional<ZmodCalibrationStep> parse_zmod_calibration_line(const std::string
     if (tag == std::string_view::npos) {
         if (view.find("Calibration complete.") != std::string_view::npos ||
             view.find(kCompleteRu) != std::string_view::npos) {
-            ZmodCalibrationStep step;
+            ChangerCalibrationStep step;
             step.kind = Kind::Complete;
             return step;
         }
@@ -699,7 +699,7 @@ std::optional<ZmodCalibrationStep> parse_zmod_calibration_line(const std::string
     if (colon == std::string_view::npos || colon < 2 || rest.front() != 'T') {
         return std::nullopt;
     }
-    ZmodCalibrationStep step;
+    ChangerCalibrationStep step;
     const std::string_view target = rest.substr(1, colon - 1);
     if (target == "S") {
         step.station = true;
