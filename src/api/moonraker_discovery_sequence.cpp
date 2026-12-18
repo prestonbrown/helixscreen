@@ -1717,10 +1717,7 @@ json MoonrakerDiscoverySequence::build_subscription_objects(const PrinterDiscove
     // temperature kind because Moonraker omits it for sensors that do not report
     // it. An extruder (hw::extruder_status_fields()) also carries pressure
     // advance and its model, which the tuning screens read back as the truth of
-    // what is in effect, and the fitted nozzle's
-    // diameter and flow type, which the fit check prefers to the config's where
-    // the firmware reports them (a field an object lacks comes back null or not
-    // at all). Probes are subscribed below through the sensor managers, whose
+    // what is in effect. Probes are subscribed below through the sensor managers, whose
     // fields vary per probe type.
     for (const auto& [name, kind] : hw.object_kinds()) {
         const auto fields = kind == helix::hw::ObjectKind::Heater && is_extruder_name(name)

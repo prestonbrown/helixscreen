@@ -161,26 +161,6 @@ std::string known_printer_model(const std::string& name) {
     return {};
 }
 
-/// What each extruder reports about its nozzle, by extruder number.
-std::vector<FitLiveNozzle> live_nozzles(const PrinterTemperatureState& temperatures) {
-    std::vector<FitLiveNozzle> live;
-    for (const auto& [name, info] : temperatures.extruders()) {
-        const std::optional<int> n = tool_number_for_extruder(name);
-        if (!n) {
-            continue;
-        }
-        if (live.size() <= static_cast<size_t>(*n)) {
-            live.resize(static_cast<size_t>(*n) + 1);
-        }
-        FitLiveNozzle& nozzle = live[static_cast<size_t>(*n)];
-        if (info.nozzle_diameter > 0.0) {
-            nozzle.diameter = info.nozzle_diameter;
-        }
-        nozzle.volume_type = info.nozzle_volume_type;
-    }
-    return live;
-}
-
 /// @p live with each head's flow type by the one live-over-stored rule, so a printer that
 /// reports none still has the type the user gave its head.
 std::vector<FitLiveNozzle> nozzles_with_flow(std::vector<FitLiveNozzle> live, PrinterState& state) {
@@ -213,8 +193,6 @@ std::optional<FitMachine> current_fit_machine() {
     }
     AmsState& ams = AmsState::instance();
     FitMachine machine = fit_machine_with_live_nozzles(
-        fit_machine_for_screen(*base, known_printer_model(state.profile_state().printer_type()),
-                               ams.is_available(), ams.printable_y_shrink_mm()),
         nozzles_with_flow(live_nozzles(state.temperature_state()), state));
     // Where tool numbers name lanes, a file's T<n> prints on the head its lane feeds.
     const ToolState& tools = ToolState::instance();

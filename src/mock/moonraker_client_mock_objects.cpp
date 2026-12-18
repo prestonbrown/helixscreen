@@ -829,7 +829,6 @@ void register_object_handlers(std::unordered_map<std::string, MethodHandler>& re
                 status_obj["extruder"]["nozzle_diameter"] = self->impl().nozzle_properties(0).first;
             }
 
-            // The U1 reports each head's calibrated offset and its fitted nozzle
             // (kept outside the config; printer.control.nozzle_properties changes
             // it) on its extruder, and the offset calibration state on
             // machine_state_manager.

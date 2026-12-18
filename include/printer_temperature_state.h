@@ -52,12 +52,6 @@ struct ExtruderInfo {
     float last_nonzero_target = 0.0f;
     /// The pressure-advance model and its values as the extruder reports them.
     helix::pa::PaModel pa_model;
-    /// The fitted nozzle as the extruder reports it at runtime, which firmware
-    /// that tracks swappable nozzles keeps outside configfile.settings: the
-    /// diameter in mm (0 until reported) and the flow type as reported ("" until
-    /// reported). Stock Klipper reports neither.
-    double nozzle_diameter = 0.0;
-    std::string nozzle_volume_type;
     std::unique_ptr<helix::Subject> temp_subject;   ///< Decidegrees (value * 10)
     std::unique_ptr<helix::Subject> target_subject; ///< Decidegrees
     std::unique_ptr<helix::Subject> power_subject;  ///< Duty in whole percent, -1 until reported

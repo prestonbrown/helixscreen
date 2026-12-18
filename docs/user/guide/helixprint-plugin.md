@@ -108,13 +108,12 @@ print is running.
 
 Before a print starts, HelixScreen compares the file with your printer's own limits: how far
 each axis can travel (or a delta's radius), the highest temperature the nozzle and bed may be
-set to, which tools exist, and the nozzle size and type and printer model your slicer profile
-names. Where the printer reports the nozzle each toolhead has fitted (the Snapmaker U1 does),
-the file is compared with that nozzle.
+set to, which tools exist, and the nozzle size and printer model your slicer profile
+names.
 
 - A file that would move past the travel, heat past a limit, or use a tool the printer does
   not have is stopped with **File Does Not Fit This Printer**, naming each problem. Re-slice it with a profile made for this printer.
-- A file sliced for a different nozzle size or nozzle type (High Flow or standard) gets
+- A file sliced for a different nozzle size gets
   the softer **Sliced for a Different Setup** warning, with **Start Anyway**. So does a file using a tool that exists only as a tool-change
   macro, since HelixScreen cannot be sure the printer lacks it.
 - A file sliced for a different printer model only shows a note in the file's details. It
